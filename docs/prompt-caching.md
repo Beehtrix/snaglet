@@ -6,8 +6,8 @@ cheaper and faster.
 
 ## How a request is laid out
 
-Caches match an exact leading byte sequence, in the order tools, system, messages. Snaglet sends
-the parts stable to volatile:
+A cache matches from the first byte, in the order tools, system, messages. Snaglet sends the parts
+stable to volatile:
 
 | #   | Part                                 | Changes when                         |
 | --- | ------------------------------------ | ------------------------------------ |
@@ -55,7 +55,7 @@ Anthropic (`ProviderChatService/providers/anthropic.ts`, `anthropicMessagePrep.t
   line (`ProviderChatService/shared.ts`).
 
 OpenAI (`ProviderChatService/providers/shared/promptCacheKey.ts`): the key is a hash of the agent
-id, so an agent's threads share one warm cache. Only `api.openai.com` and the Codex backend get it.
+id, so an agent's threads share one warm cache.
 
 ## What breaks the cache
 

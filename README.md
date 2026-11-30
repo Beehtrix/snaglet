@@ -56,7 +56,6 @@ One page per part of Snaglet. Each covers how to use it and how it is built.
 - You need macOS 14 or later on Apple Silicon. Nothing else: Snaglet brings its own database.
 - 16 GB of memory is recommended if you link large folders. See [Status](docs/status.md).
 - The app is signed and notarized by Apple.
-- Your data lives in `~/.snaglet`.
 - Snaglet tells you when a newer release is out. Click the notification, or open
   **Settings → Updates**, to install it and restart; your data stays.
 
@@ -88,27 +87,22 @@ The pages under [Features](#features) cover the rest of the app.
 
 ## Your data
 
-- Everything lives in the Snaglet home: the database, snapshots, images, skills, hooks, logs and
-  downloaded models. Linked project folders stay where they are.
-- **Settings → Backups** creates snapshots, exports a portable SQL copy and restores a snapshot.
+- Everything lives in one folder, the Snaglet home: `~/.snaglet`. Linked project folders stay
+  where they are.
+- **Settings → Backups** creates and restores snapshots. See [Backups](docs/backups.md).
 - Don't keep the Snaglet home in iCloud Drive, Dropbox or another sync folder: syncing a running
   database can corrupt it.
-- Back up the credential key with your data: `credential.key` in the Snaglet home, or
-  `CREDENTIAL_ENCRYPTION_KEY` in a source checkout's `.env`. Saved credentials can't be read
+- Back up `credential.key` in the Snaglet home with your data. Saved credentials can't be read
   without it.
 
 Network access, what agents can do with your account, and how to report a vulnerability are in
 [SECURITY.md](SECURITY.md). Read it before you give agents broad access.
 
-## Uninstall or reset
+## Uninstall
 
-- **Reset from inside Snaglet.** **Settings → Backups → Reset to clean slate…** wipes workspace
-  content, after taking a snapshot.
-- **Remove a source checkout's data.** Stop `pnpm dev`, then delete `~/.snaglet-dev` and the
-  checkout's `.env` together.
-- **Remove the app.** Quit Snaglet, then delete `Snaglet.app`, `~/.snaglet`, `~/.snaglet.json`,
-  `~/.local/bin/snaglet` and `~/Library/Application Support/com.snaglet.app`. If you moved the Snaglet home,
-  delete the folder that `homePath` in `~/.snaglet.json` points to instead of `~/.snaglet`.
+Quit Snaglet and drag it from **Applications** to the Trash. Your workspace stays in `~/.snaglet`,
+ready if you install Snaglet again. To remove your data too, or to start over without
+uninstalling, see [Uninstall](docs/uninstall.md).
 
 ## Documentation
 

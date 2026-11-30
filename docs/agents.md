@@ -25,10 +25,8 @@ Open an agent from the **Agents** view.
 - The page updates live when anything else changes the agent. If you are typing in the changed
   field, your text stays until you pick **Reload to see it** or **Keep mine**. Nothing saves until
   you pick. An archived or deleted agent's page says so.
-- Tool access (**All**, **Allow list**, **Deny list**) and approvals are covered in
-  [Tools](./tools.md). A notification tells you when an agent waits for your approval or answer.
-- When an agent uses your Mac's pointer, a flower with its name follows it; see
-  [Tools](./tools.md).
+- Tool access (**All**, **Allow list**, **Deny list**), approvals, and the flower that follows an
+  agent using your Mac's pointer are covered in [Tools](./tools.md).
 
 ### Instructions for all agents
 
@@ -71,8 +69,8 @@ Paths are relative to `apps/server/src/services/` unless they start with `apps/`
 
 Tables: `agents` (name, role, identity, system prompt, model and fallbacks, tool access, MCP
 servers; `parent_agent_id` marks a helper; agents are not tree nodes), `thread_participants`
-(per-thread overrides, via `members`), `skill_registry` and `skill_assignments`, `subagents`, and
-`memories`. Every agent write sends `agent.updated`
+(per-thread overrides, via `members`), `skill_registry` and `agent_skill_assignments`,
+`subagents`, and `memories`. Every agent write sends `agent.updated`
 ([Architecture](./architecture.md#agent-changes)).
 
 ### A turn

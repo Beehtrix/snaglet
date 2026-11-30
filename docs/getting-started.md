@@ -37,16 +37,17 @@ the agent. Its Context Index, the notes it keeps as it learns, is a doc of its o
 
 ## First steps
 
-1. **Connect a model provider** on **Get started**: sign in with a subscription you already have
-   (Claude Code, GitHub Copilot or Codex), paste an API key, or run models on this Mac (Ollama,
-   LM Studio, Apple On-Device). **Skip for now** lets you look around first. Get started stays
-   in **Settings → Get started**.
-2. **Choose a model for Patty and Clio.** They start with no model. Step 2 suggests one from a
+1. **Set your name** on **Get started**. Your agents and the workspace call you by it.
+2. **Connect a provider**: sign in with a subscription you already have (Claude Code, GitHub
+   Copilot or Codex), paste an API key, or run models on this Mac (Ollama, LM Studio, Apple
+   On-Device). **Skip for now** lets you look around first. Get started stays in
+   **Settings → Get started**.
+3. **Choose a model for Patty and Clio.** They start with no model. The step suggests one from a
    connected provider, and **Use for Patty and Clio** saves it on both. To give one its own
    model, open the agent's **Overview** tab, under **Model**.
-3. **Say hello to Patty.** This opens her Onboarding thread with the Welcome guide beside it.
-4. **Create a thread** from the Workspace **+** menu and add an agent to it.
-5. Optionally create a project and link a folder on your computer.
+4. **Say hello to Patty.** This opens her Onboarding thread with the Welcome guide beside it.
+5. **Create a thread** from the Workspace **+** menu and add an agent to it.
+6. Optionally create a project and link a folder on your computer.
 
 Setup for each provider is in [Providers](./providers.md).
 

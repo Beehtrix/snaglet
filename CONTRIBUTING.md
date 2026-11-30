@@ -34,6 +34,7 @@ packages/
   shared/           Shared types, constants and utilities
   snaglet-sdk/      SDK that hooks and custom tools import
   snaglet-cli/      The `snaglet` command line
+  theme/            Color theme tokens
   ui/               Shared React components
 tests/              Unit, integration, end-to-end and build tests
 build/              Desktop packaging
@@ -60,7 +61,7 @@ Run these locally before you open a pull request:
 ```bash
 pnpm verify:changed   # checks related to the files you changed
 pnpm test:unit        # fast, no database
-pnpm typecheck        # shared, db, sdk and server
+pnpm typecheck        # theme, shared, db, sdk and server
 pnpm lint             # ESLint, realtime boundaries and the docs gate
 pnpm format:check     # Prettier
 ```

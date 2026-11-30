@@ -1,13 +1,12 @@
 # Windows development and verification
 
 > [!WARNING]
-> **Windows support is not done.** It is still in progress: the Windows build is
-> not release-verified, and parts of it may not work. Use macOS on Apple Silicon
-> to run Snaglet.
+> **Windows support is in progress.** The Windows build is not release-verified,
+> and parts of it may not work. Use macOS on Apple Silicon to run Snaglet.
 
 How to build, package and verify the Windows x64 desktop app on your own
 machine. Snaglet uses the same Tauri, React, Node and PostgreSQL stack as on macOS.
-The Windows job in `.github/workflows/ci.yml` defines the same steps; see
+The Windows job in `.github/workflows/ci.yml`, started only by hand, defines the same steps; see
 [GitHub Actions workflows](./release-process.md#github-actions-workflows).
 
 ## Prerequisites
@@ -15,7 +14,7 @@ The Windows job in `.github/workflows/ci.yml` defines the same steps; see
 - Windows 10 version 1903 or newer, x64.
 - Node.js 22 or newer and pnpm through Corepack.
 - Rust with the MSVC target, from [rustup](https://rustup.rs). The repo pins
-  the version.
+  the version in `apps/desktop/src-tauri/rust-toolchain.toml`.
 - Visual Studio 2022 Build Tools with **Desktop development with C++** and a
   Windows SDK. Installing them needs administrator rights.
 - The WebView2 runtime. Open a new terminal after installing these so `cargo`

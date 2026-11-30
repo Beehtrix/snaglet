@@ -28,7 +28,8 @@ Every agent in a thread adds to the cost of each message, so agents keep the roo
 
 ### Thread settings
 
-- **General**: project, text size, thread instructions, limits, **Compress all contexts**.
+- **General**: project, text size, thread instructions, notifications, limits, **Compress all
+  contexts**.
 - **Routing**: who answers. **Folder**: the folder agents start in.
 - **Agents**: each agent's model, tools and instructions in this thread, its memories and summaries
   (see [Memories](./memories.md)).

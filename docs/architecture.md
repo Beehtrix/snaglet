@@ -1,8 +1,8 @@
 # Architecture
 
-This page explains how Snaglet is built: the processes that run, where data lives, how the data model
-fits together, how a message wakes agents, and how changes reach the UI. Each section names the
-code to open next; details live in code comments.
+This page explains how Snaglet is built: the processes that run, where data lives, the data model,
+how a message wakes agents, and how changes reach the UI. Each section names the code to open
+next; details live in code comments.
 
 How agents build their prompt, call tools, run subagents and keep memory is in
 [agents.md](./agents.md). Setup and commands are in
@@ -115,15 +115,12 @@ The UI is a React app in `apps/desktop-ui/src/`.
 ### The color theme
 
 `@snaglet/theme` (`packages/theme/`) holds the default theme, Soft Pastel Garden, as one typed
-constant in `src/index.ts`, with no runtime dependencies. Its generate script writes the package
-entry (`index.js`, `index.d.ts`), `defaultTheme.json` (token key to color), `theme.css` and
-`tokens.scss` (the app's whole color layer: the palette, the tokens derived from it and every
-`--color-*` role), and they are committed. The UI's stylesheet loads `tokens.scss`
-(`packages/ui/styles/_tokens.scss`), the shared token list and the server's reset take their
-defaults from the constant, `index.html` and the native windows paint its canvas color first, and
-the website syncs its colors from `defaultTheme.json`. Change a default color in `src/index.ts`,
-then run `pnpm --filter @snaglet/theme generate`; `pnpm --filter @snaglet/theme check` (and the
-package's unit test) fails while a committed file is stale. See
+constant in `src/index.ts`. Its generate script writes the package entry, `defaultTheme.json`,
+`theme.css` and `tokens.scss`, which are committed. The UI's stylesheet loads `tokens.scss`
+(`packages/ui/styles/_tokens.scss`), and the server's theme reset takes its defaults from the
+constant. Change a default color in `src/index.ts`, then run
+`pnpm --filter @snaglet/theme generate`; `pnpm --filter @snaglet/theme check` fails while a
+committed file is stale. The token keys are in
 [packages/theme/README.md](../packages/theme/README.md).
 
 A saved theme (`appearance.colors`) holds only the colors someone changed, set inline on the root
@@ -182,14 +179,14 @@ Each file and its ledger row commit in one transaction, so a failed file rolls b
 retried.
 
 - The packaged app takes a snapshot, then applies pending migrations.
-- A source checkout leaves them pending until you run `pnpm db:migrate`; `/health` reports them.
+- A source checkout leaves them pending until you run `pnpm db:migrate`; `/health/ready` reports
+  them.
 - An older build refuses to open data from a newer one, and a build refuses a database whose
   ledger names a migration it does not ship.
 
 Never edit a released migration, `0001_init.sql` included; add a new one. A change to catalog rows
 also updates the matching file in `packages/db/migrations/seeds/`, which `ensureBuiltinCatalog`
-replays on every boot. Never run two Snaglet servers that write to the same
-database.
+replays on every boot. Never run two Snaglet servers that write to the same database.
 
 ### Snapshots and restore
 
@@ -346,8 +343,8 @@ error. Mentions in agents' replies, and in a message that reaches a run already 
 not held to that limit; the per-agent dispatch ceilings bound them instead.
 
 **Waves and budgets.** A wave is one round of agent turns; mentions in its replies wake agents for
-the next one. `ConversationBudget.ts` tracks everything one user message starts. Output tokens
-come from a shared pool: when it runs out, no new turn starts, but a reply is never cut short. A
+the next one. `services/ConversationBudget.ts` tracks everything one user message starts. Output
+tokens come from a shared pool: when it runs out, no new turn starts, but a reply is never cut short. A
 wave cap is optional and off by default, so the token pool is the guard against runaway loops.
 Thread overrides are columns on `threads`, resolved in `services/ConfigResolverService.ts`.
 
@@ -426,14 +423,13 @@ write, so the revision is the new one; leave the revision out when the write doe
 
 In the app, the bridge puts each `agent.updated` on the agent bus (`utils/agentEvents.ts`), and
 sends `agents.invalidated` after every reconnect, because events missed while offline are not
-replayed. An open agent pane (`views/AgentView/useLiveAgent.ts`) refetches its agent on either,
-waits for its own saves first, and skips an event whose revision it already holds (its own
-save's echo). A field the user is not editing takes the new value with a brief highlight. A text
-field they are editing (role, identity, system prompt) keeps their text and shows "Updated by …
-just now" with Reload and Keep mine; nothing is saved over the other change until they pick.
-Saves of a text field also wait from the moment an event names it until its refetch lands, so a
-draft cannot overwrite a change the pane has not seen yet. The sidebar roster and pane titles
-follow the same events.
+replayed. An open agent pane (`views/AgentView/useLiveAgent.ts`) refetches its agent on either
+and skips an event whose revision it already holds (its own save's echo). A field the user is not
+editing takes the new value. A text field they are editing (role, identity, system prompt) keeps
+their text and shows "Updated by … just now" with **Reload to see it** and **Keep mine**; nothing
+is saved over the other change until they pick. Saves of a text field also wait from the moment
+an event names it until its refetch lands, so a draft cannot overwrite a change the pane has not
+seen yet. The sidebar roster and pane titles follow the same events.
 
 ## Search and embeddings
 
@@ -467,13 +463,11 @@ below apply to all three.
   the palette, and a thread-recall trigger in the agent's semantic lane.
 - Table rows are searched by keyword across custom tables
   (`packages/db/tables/table_entries/entrySearch.ts`) and, for tables with it on, by meaning
-  (`table_semantic_search`, `table_entry_embeddings`). It is on by default up to 10,000 rows: a
-  new table gets its `table_semantic_search` row at creation, and older tables got theirs once at
-  boot (`services/tableSemantic/defaultOn.ts`, marker setting `search.table_semantic_default_on`).
-  A bigger table needs a person's `confirm`, and the cap holds as a table grows: the sweep skips a
-  table past it with no `confirmed_rows` (its vectors stay) until someone confirms. A table a
-  person turned off is kept in the `search.table_semantic_off` setting so the default never turns
-  it back on.
+  (`table_semantic_search`, `table_entry_embeddings`). It is on by default up to 10,000 rows
+  (`services/tableSemantic/defaultOn.ts`). A bigger table needs a person's `confirm`, and the cap
+  holds as a table grows: the sweep skips a table past it with no `confirmed_rows` (its vectors
+  stay) until someone confirms. A table a person turned off is kept in the
+  `search.table_semantic_off` setting so the default never turns it back on.
 - Code search uses ripgrep when it can and falls back to plain-text matching
   (`services/ToolService/handlers/search/codeSearch.ts`).
 
@@ -489,8 +483,9 @@ it is written and `workers/EmbeddingWorker.ts` sweeps every minute for anything 
 ## Feature flags
 
 A feature flag shows or hides a UI surface. It is not an access check: routes enforce their own
-rules. Flags are rows in `feature_flags`, seeded by a migration: `false`, except `hub_home`, which ships on. The UI reads them from
-`GET /api/feature-flags` (`apps/server/src/services/FeatureFlagService.ts`) through
+rules. Flags are rows in `feature_flags`, seeded by a migration: `false`, except `hub_home`, which
+ships on. The UI reads them from `GET /api/feature-flags`
+(`apps/server/src/services/FeatureFlagService.ts`) through
 `useFeatureFlag` (`apps/desktop-ui/src/features/featureFlags/FeatureFlagsContext.tsx`), sees only
 the names in `FRONTEND_FEATURE_FLAG_NAMES` (`packages/shared/types/feature-flags.ts`), and fails
 closed: an error or a missing row means off.
@@ -537,6 +532,7 @@ UI paths are under `apps/desktop-ui/src/`; server paths are under `apps/server/s
 | Providers or MCP                     | [providers.md](./providers.md), [mcp.md](./mcp.md)                                                 |
 
 Before you open a pull request, run the checks in [dev-environment.md](./dev-environment.md), at
-least `pnpm verify:changed`. Run `pnpm lint:realtime` after changing how events are emitted, and
-`pnpm --filter @snaglet/db pg:migration:verify` and `pnpm --filter @snaglet/server db:backup:verify` after changing migrations, boot or backups.
+least `pnpm verify:changed`. Run `pnpm lint:realtime` after changing how events are emitted,
+and `pnpm --filter @snaglet/db pg:migration:verify` and
+`pnpm --filter @snaglet/server db:backup:verify` after changing migrations, boot or backups.
 Code style is in [conventions.md](./conventions.md).
