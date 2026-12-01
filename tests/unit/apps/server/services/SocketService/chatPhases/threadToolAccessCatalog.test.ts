@@ -118,7 +118,12 @@ beforeEach(() => {
   mockResolveSets.mockReset();
   mockResolveSets.mockImplementation(async (_agentId: string, { access }) => {
     const allowedTools = applyAccess(access);
-    return { allowedTools, executionTools: allowedTools, advertisedTools: allowedTools };
+    return {
+      allowedTools,
+      executionTools: allowedTools,
+      advertisedTools: allowedTools,
+      onDemandBuiltinTools: [],
+    };
   });
 });
 

@@ -6,42 +6,57 @@
  * set. Keep changes deliberate: every entry adds its full JSON schema to each
  * model request.
  *
- * The array order is the order core tools are sent to the model. The original
- * tools are most-used first, by live usage; the block added
- * later follows them in a fixed order, not by usage. Non-core
- * tools follow in catalog order.
+ * The array order is the order core tools are sent to the model, most-used
+ * first. Non-core tools follow in catalog order.
+ *
+ * ON_DEMAND_BUILTIN_TOOL_ORDER lists the other built-in tools, used on
+ * demand: their schemas are not sent, but the system prompt names each one in
+ * one line (builtinToolsBlock), so an agent reaches it in two calls, `tool` op schema then the `action` gateway. An agent
+ * without `action` gets them advertised natively instead (AgentToolResolver).
  */
 export const CORE_TOOL_ORDER: readonly string[] = Object.freeze([
   'action',
   'search',
   'file',
   'shell',
-  'node',
   'doc',
   'table',
   'memory',
   'get_current_datetime',
   'tool',
-  'container',
   'ask',
-  'thread',
-  'subagent',
-  'update_plan',
-  'resolve_path',
   'web_fetch',
-  'web_search',
-  // Added later, in a fixed order (not by usage).
-  'hook',
-  'automation',
-  'agent',
-  'model',
-  'mcp',
-  'custom_tool',
-  'calendar',
-  'orient',
   // Advertised only to agents with a skill assigned (AgentToolResolver).
   'skill',
 ]);
+
+/**
+ * Built-in tools named in the system prompt's "More built-in tools" block
+ * instead of sent as schemas, in the order the block lists them. Disjoint
+ * from CORE_TOOL_ORDER.
+ */
+export const ON_DEMAND_BUILTIN_TOOL_ORDER: readonly string[] = Object.freeze([
+  'thread',
+  'subagent',
+  'calendar',
+  'automation',
+  'node',
+  'container',
+  'agent',
+  'web_search',
+  'hook',
+  'custom_tool',
+  'mcp',
+  'model',
+  'update_plan',
+  'resolve_path',
+  'orient',
+]);
+
+/** Membership view of ON_DEMAND_BUILTIN_TOOL_ORDER. */
+export const ON_DEMAND_BUILTIN_TOOL_IDS: ReadonlySet<string> = new Set(
+  ON_DEMAND_BUILTIN_TOOL_ORDER
+);
 
 /**
  * Membership view of CORE_TOOL_ORDER. Order lives only in CORE_TOOL_ORDER:

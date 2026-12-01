@@ -8,6 +8,9 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 - Right-click a web link in a doc and pick **Open link** to open it in your browser.
+- Each agent request sends 12 tool definitions instead of 27, which makes requests smaller.
+  The other 15 built-in tools, such as `thread`, `subagent` and `calendar`, are named in the
+  system prompt and called through `action`; they show as **On demand** under **Tools**.
 
 ## [1.0.0] - 2026-11-18
 

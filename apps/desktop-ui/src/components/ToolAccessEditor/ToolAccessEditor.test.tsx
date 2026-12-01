@@ -132,6 +132,6 @@ describe('ToolAccessEditor grouping', () => {
         new RegExp(`${CORE_TOOL_IDS.size} core tools are advertised every turn`, 'i')
       )
     ).toBeVisible();
-    expect(screen.getByText(/the rest are discovered on demand/i)).toBeVisible();
+    expect(screen.getByText(/the rest are loaded on demand/i)).toBeVisible();
   });
 });

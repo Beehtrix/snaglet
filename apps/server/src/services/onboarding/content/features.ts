@@ -457,7 +457,7 @@ Tools are how agents act: search, read and write docs, change tables, run comman
 
 ## The built-in tools
 
-The **Tools** view in the activity bar lists every tool, grouped by category: Agents, Automations, Calendar, Containers, Database, Docs, Files, Hooks, Integrations, Media, Memory, Shell, Skills, System, Threads, Web and Workspace. Tools marked **Core** are always in front of an agent; it finds the others when it needs them.
+The **Tools** view in the activity bar lists every tool, grouped by category: Agents, Automations, Calendar, Containers, Database, Docs, Files, Hooks, Integrations, Media, Memory, Shell, Skills, System, Threads, Web and Workspace. Tools marked **Core** are always in front of an agent; the others it loads when it needs them.
 
 Some of the main ones:
 

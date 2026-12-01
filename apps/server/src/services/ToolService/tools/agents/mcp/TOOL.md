@@ -14,7 +14,7 @@ MCP servers; the verb is `op`. Same rules as Settings → MCP
 | `test`           | One-shot connection check: connects, counts tools, disconnects   | `id`                                                                                               |
 | `set_credential` | Save the server's credential and reconnect                       | `id` + `secret` and/or `bundle`                                                                    |
 
-The advertised schema leaves out, to keep every turn small, create and
+The advertised schema leaves out, to keep it small, create and
 update's `scope` (`shared`, the default: one connection for all agents, or
 `per-agent`), `enabled` (default true), `autoload` (load its tools without a
 search), `requires_confirmation` (ask before each of its tool calls, default

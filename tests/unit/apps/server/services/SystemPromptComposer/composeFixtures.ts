@@ -213,6 +213,8 @@ export const PROJECT_RUN_PARAMS: Record<string, unknown> = {
 export interface CtxOptions {
   isGroup?: boolean;
   agentTools?: ResolvedAgentTool[];
+  /** Built-ins named in builtinToolsBlock instead of sent. Absent → none. */
+  onDemandBuiltinTools?: ResolvedAgentTool[];
   runParams?: Record<string, unknown>;
   systemPrompt?: string;
   threadSystemPrompt?: string;
@@ -237,6 +239,7 @@ export function makeCtx(opts: CtxOptions = {}): SystemPromptContext {
     isGroup: opts.isGroup ?? false,
     dispatchMode: opts.dispatchMode ?? 'all',
     agentTools: opts.agentTools ?? MINIMAL_TOOLS,
+    ...(opts.onDemandBuiltinTools ? { onDemandBuiltinTools: opts.onDemandBuiltinTools } : {}),
     participantAgentIds: opts.participantAgentIds ?? ['agent-self'],
     replyAgentId: 'agent-self',
     mentionContext: undefined,

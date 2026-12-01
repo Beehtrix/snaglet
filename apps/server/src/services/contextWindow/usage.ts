@@ -174,6 +174,7 @@ export async function estimateThreadUsage(
     modelSupportsTools,
   });
   const { advertisedTools } = baseSets;
+  const { onDemandBuiltinTools } = baseSets;
   // The thread's EXECUTION set, as contextAssembly computes it — it gates the
   // skill catalog (thread segment), so the estimate matches the real prompt.
   const effectiveToolAccess = threadAgentOverride?.toolAccess ?? baseToolAccess;
@@ -204,6 +205,7 @@ export async function estimateThreadUsage(
     isDm: thread.kind === 'dm',
     isHelperThread: Boolean(thread.parentThreadId),
     agentTools: advertisedTools,
+    onDemandBuiltinTools,
     participantAgentIds,
     replyAgentId: agentId,
     agentSoftThresholdNotified: new Set<string>(),

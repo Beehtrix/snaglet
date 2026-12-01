@@ -270,8 +270,14 @@ export async function assembleAgentTurnContext({
           warmMcpServers: true,
         });
   const { allowedTools: agentTools, executionTools } = effectiveSets;
-  const advertisedTools = baseSets.advertisedTools;
-  const threadBlockedTools = threadBlockedAdvertisedTools(advertisedTools, executionTools);
+  const { advertisedTools } = baseSets;
+  const { onDemandBuiltinTools } = baseSets;
+  // The prompt names the on-demand built-ins too, so one this thread blocks
+  // is reported in the tail the same way as a blocked native tool.
+  const threadBlockedTools = threadBlockedAdvertisedTools(
+    [...advertisedTools, ...onDemandBuiltinTools],
+    executionTools
+  );
   if (!modelSupportsTools) {
     logger.info('[chat-only] model does not support tools — running agent tool-less', {
       agentName: agent.name,
@@ -291,6 +297,7 @@ export async function assembleAgentTurnContext({
     isDm: deps.isDm === true,
     isHelperThread: deps.isHelperThread === true,
     agentTools: advertisedTools,
+    onDemandBuiltinTools,
     participantAgentIds: deps.participantAgentIds,
     replyAgentId,
     mentionContext: deps.isGroup ? deps.buildMentionContext(replyAgentId) : undefined,

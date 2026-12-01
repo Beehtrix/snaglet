@@ -27,7 +27,7 @@ import {
   type ResolvedAgentTool,
 } from '@server/services/AgentToolResolver';
 import type { ToolRow } from '@snaglet/db/tables/tools';
-import { CORE_TOOL_IDS } from '@snaglet/shared/constants';
+import { CORE_TOOL_IDS, ON_DEMAND_BUILTIN_TOOL_IDS } from '@snaglet/shared/constants';
 
 function tool(
   id: string,
@@ -89,10 +89,14 @@ describe('AgentToolResolver always-available tools', () => {
 });
 
 describe('selectAdvertisedAgentTools', () => {
-  it('keeps the ratified stable core in one shared constant (memory, shell, file, node, doc, container and table merged; subagent added; pane on demand; web_search core; owner selection adds hook, automation, agent, model, mcp, custom_tool, calendar and orient)', () => {
-    expect(CORE_TOOL_IDS.size).toBe(27);
-    expect(CORE_TOOL_IDS.has('web_search')).toBe(true);
+  it('keeps the stable core in one shared constant; the other built-ins are on demand', () => {
+    expect(CORE_TOOL_IDS.size).toBe(12);
+    expect(ON_DEMAND_BUILTIN_TOOL_IDS.size).toBe(15);
+    for (const id of ['action', 'search', 'file', 'shell', 'doc', 'table', 'tool', 'skill']) {
+      expect(CORE_TOOL_IDS.has(id)).toBe(true);
+    }
     for (const id of [
+      'web_search',
       'hook',
       'automation',
       'agent',
@@ -102,9 +106,11 @@ describe('selectAdvertisedAgentTools', () => {
       'calendar',
       'orient',
     ]) {
-      expect(CORE_TOOL_IDS.has(id)).toBe(true);
+      expect(CORE_TOOL_IDS.has(id)).toBe(false);
+      expect(ON_DEMAND_BUILTIN_TOOL_IDS.has(id)).toBe(true);
     }
     expect(CORE_TOOL_IDS.has('pane')).toBe(false);
+    expect(ON_DEMAND_BUILTIN_TOOL_IDS.has('pane')).toBe(false);
   });
 
   it('uses the shared core set instead of mutable definition tiers', () => {

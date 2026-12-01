@@ -368,7 +368,7 @@ test.describe('progressive tool disclosure (isolated managed server)', () => {
       // the whole calculation: feed it the CORE_TOOL_IDS rows and read the two
       // numbers back. estimated_tokens is just ceil(bytes / 4).
       expect(scratch.logTail()).toMatch(
-        /tool-catalog-metrics.*tools=21.*serialized_bytes=39902.*estimated_tokens=9976/
+        /tool-catalog-metrics.*tools=11.*serialized_bytes=20701.*estimated_tokens=5176/
       );
     } finally {
       ws?.close();

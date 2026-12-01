@@ -95,6 +95,12 @@ describe('toolDiscoveryBlock', () => {
     expect(unnamed).toContain('Agents → your agent → Capabilities');
   });
 
+  it('offers to create a tool when custom_tool is named in the built-in tools block only', async () => {
+    const native = await render(named(WITH_CUSTOM_TOOL));
+    const ctx = { ...named(MINIMAL_TOOLS), onDemandBuiltinTools: [CUSTOM_TOOL] };
+    expect(await render(ctx as SystemPromptContext)).toBe(native);
+  });
+
   it('without custom_tool, points the user to New tool instead of telling the agent to create one', async () => {
     const text = await render(named(MINIMAL_TOOLS));
     expect(text).not.toContain('custom_tool({op:');
