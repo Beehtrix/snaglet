@@ -118,6 +118,8 @@ export default {
   collectCoverage: process.env.SNAGLET_COVERAGE === '1',
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov', 'html'],
+  // Console output prints only for test files that fail; see the reporter.
+  reporters: ['<rootDir>/tests/support/quietPassReporter.cjs', 'summary'],
   projects: [
     // Unit test projects
     {

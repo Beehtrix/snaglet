@@ -71,6 +71,11 @@ Run `pnpm test:integration` when you touch database code. Run
 
 - To run part of a suite, pass a path or a name pattern:
   `pnpm test:unit tests/unit/packages/shared`.
+- A test that passes prints no log or console output; a test that fails prints all of it. To
+  see the output of passing tests too, set `SNAGLET_TEST_LOGS=true`:
+  `SNAGLET_TEST_LOGS=true pnpm test:unit tests/unit/packages/shared`.
+- The end-to-end dictation test is skipped by default because dictation is in beta. Set
+  `SNAGLET_TEST_VOICE=true` to run it.
 - `pnpm typecheck` builds `@snaglet/shared` before it checks the other packages. To
   typecheck a single package with `pnpm --filter`, run
   `pnpm --filter @snaglet/shared build` first.
