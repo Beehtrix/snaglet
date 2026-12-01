@@ -1,24 +1,10 @@
 # Snaglet
 
-Snaglet is a desktop app where you and a team of AI agents share one workspace: threads, docs,
-tables, a calendar, automations and your project folders. Everything it stores stays on your
-machine.
+Snaglet is a free desktop app where docs, threads, summaries, projects and database tables live together in a local Postgres database. Link an existing project folder, then keep plans, conversations and agent memories in the workspace beside it. Agents can search docs, records, memories and messages by keyword and by meaning through a local embeddings model.
 
 [Download for macOS](https://snaglet.com) · macOS 14+ on Apple Silicon · [MIT license](LICENSE)
 
 ![Snaglet on first launch: the Workspace sidebar, the Onboarding thread with Patty, and Home](docs/images/first-launch.png)
-
-## The problem—and how Snaglet addresses it
-
-**Currently, AI agents can do more than ever—but the way we work with them hasn’t caught up.**
-
-| The problem                                                                                                                                                        | With Snaglet                                                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Work is scattered.** Files, chat histories and disconnected tools leave you carrying information between agents and digging for past decisions.                  | **A connected workspace.** Organize conversations, docs and tables around projects. Agents can search previous work instead of relying only on the current conversation.                                       |
-| **Different kinds of knowledge become one pile of context.** Discussions, reference material, structured records and learned preferences serve different purposes. | **Different homes for different context.** Threads hold conversations, docs hold written knowledge, tables organize structured records, and private agent memories retain preferences and lessons across runs. |
-| **Humans need more than an output to review.** It can be difficult to inspect the information agents use, edit shared context or redirect the work.                | **An interface for working alongside agents.** Explore and organize information, edit shared docs and records, and participate in project conversations.                                                       |
-| **Cloud-based workspaces keep your knowledge in someone else’s service.**                                                                                          | **A database on your machine.** Snaglet stores workspace data locally. Project files stay on disk and can be linked to the workspace.                                                                          |
-| **A fixed agent setup may not fit your work.** You need control over the team, models and tools you use.                                                           | **A team you configure.** Choose agents’ roles, instructions, models and tool access. Work with one agent or several, and connect external tools and clients through MCP.                                      |
 
 _Local storage does not mean every interaction stays offline: hosted models and external tools
 receive the information sent to them. See [Network access](SECURITY.md#network-access)._
@@ -101,8 +87,8 @@ Network access, what agents can do with your account, and how to report a vulner
 ## Uninstall
 
 Quit Snaglet and drag it from **Applications** to the Trash. Your workspace stays in `~/.snaglet`,
-ready if you install Snaglet again. To remove your data too, or to start over without
-uninstalling, see [Uninstall](docs/uninstall.md).
+ready if you install Snaglet again. To delete your data too, see [Uninstall](docs/uninstall.md).
+To reset your workspace but keep the app, see [Clean slate](docs/backups.md#clean-slate).
 
 ## Documentation
 

@@ -22,7 +22,7 @@ and points at the code that owns it.
 - [Providers](./providers.md) - model providers, signing in and stored credentials.
 - [MCP: client and server](./mcp.md) - MCP servers your agents use, and outside MCP clients.
 - [Getting started](./getting-started.md) - install, first run and troubleshooting.
-- [Uninstall](./uninstall.md) - remove the app, your data or the terminal command.
+- [Uninstall](./uninstall.md) - remove the app and, optionally, its data.
 - [Security](../SECURITY.md) - what agents can do, network access and reporting a vulnerability.
 - [Status](./status.md) - what works today, what is in progress and what is not built yet.
 
