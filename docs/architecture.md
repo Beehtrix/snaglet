@@ -58,8 +58,7 @@ flowchart LR
 shell starts no sidecar.
 
 macOS on Apple Silicon is supported. Windows support is in progress
-([windows-development.md](./windows-development.md)). Linux does not work yet
-([linux-development.md](./linux-development.md)).
+([windows-development.md](./windows-development.md)). Linux is [not supported](./linux-development.md).
 
 ### The desktop shell
 

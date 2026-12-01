@@ -33,8 +33,7 @@ How to set up, run and check Snaglet from a source checkout.
   overrides it.
 - Windows x64 (in progress): see
   [Windows development](./windows-development.md).
-- Linux (not supported yet): see
-  [Linux development](./linux-development.md).
+- Linux is [not supported](./linux-development.md).
 
 You do not install PostgreSQL. Snaglet builds and runs its own pinned runtime
 (PostgreSQL 17 with pgvector), without Homebrew, Postgres.app or Docker.

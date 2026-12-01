@@ -37,8 +37,8 @@ finishes, quit and reopen Snaglet.
 
 - **Keep config** keeps your account, providers, API keys, models and settings.
 - **Wipe everything** removes those too.
-- Snaglet backs up first unless you turn that off.
-- A reset does not empty your Database tables.
+
+Neither option deletes rows from your custom tables. Snaglet backs up before a reset unless you turn that off.
 
 ## How it's built
 

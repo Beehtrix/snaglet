@@ -18,9 +18,9 @@ What works today, what is in progress and what Snaglet does not do yet.
 - **The UI, tools and APIs.** They still change between versions. Database migrations carry an
   existing workspace forward.
 
-## Not yet
+## Not yet (yet)
 
-- **Linux.** It does not work yet. See [Linux development](./linux-development.md).
+- **Linux.**
 - **Intel Macs.**
 - **Sync between machines.**
 - **Google Calendar sync.**

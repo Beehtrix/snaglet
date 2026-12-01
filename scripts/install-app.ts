@@ -218,7 +218,7 @@ export function installerInstructions(
     const packages = files.filter((file) => file.endsWith('.deb'));
     if (packages.length === 0) throw new Error(missingBuild(artifactsDir));
     return [
-      'Snaglet does not work on Linux yet; see docs/linux-development.md.',
+      'Snaglet does not work on Linux yet; see docs/status.md.',
       'The build wrote a Debian package. To install it anyway:',
       ...packages.map((file) => `  sudo apt install ${join(artifactsDir, file)}`),
     ];
