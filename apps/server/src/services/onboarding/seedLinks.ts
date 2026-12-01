@@ -30,10 +30,8 @@ function target(ids: SeedIds, scheme: string, key: string): string | null {
       return ids.docs[key] ?? null;
     case 'onboarding-folder':
       return ids.folders[key] ?? null;
-    case 'onboarding-table': {
-      const id = ids.tables[key];
-      return id ? `table:${id}` : null;
-    }
+    case 'onboarding-table':
+      return ids.tables[key] ?? null;
     case 'onboarding-thread':
       return ids.threads[key] ?? null;
     default:

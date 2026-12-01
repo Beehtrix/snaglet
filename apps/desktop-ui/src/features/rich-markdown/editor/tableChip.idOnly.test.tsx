@@ -3,8 +3,8 @@
  *
  * Id-keyed consumers (e.g. a related-table field comparing `table.id ===
  * value`) need the bare catalog id, so an id-only input stores a table chip as
- * `table-…` and must read that bare value back as the same chip. Prose inputs
- * store `[Name](table:<id>)` and never chip a bare `table-…`.
+ * `table-…` and reads that value back as the same chip. Prose inputs store
+ * `[Name](<id>)`, chip a bare `table-…`, and keep a `table:<id>` link as written.
  */
 import { useState } from 'react';
 import { getSchema } from '@tiptap/core';
@@ -85,7 +85,7 @@ describe('id-only table chip markdown', () => {
       for (const id of [TABLE_ID, BUILTIN_ID]) {
         const doc = toDoc(id, schema, { parseBareIds: true, parseBareTableIds: true });
         expect(chipsOf(doc)).toEqual([
-          expect.objectContaining({ href: `table:${id}`, kind: 'table', include: false }),
+          expect.objectContaining({ href: id, kind: 'table', include: false }),
         ]);
         expect(toMd(asEditor(doc), { passIdOnly: true })).toBe(id);
       }
@@ -96,12 +96,22 @@ describe('id-only table chip markdown', () => {
     ['plain', plainSchema, markdownToDoc, docToMarkdown],
     ['rich', richSchema, richMarkdownToDoc, docToRichMarkdown],
   ] as const)(
-    '%s: prose keeps a bare catalog id as text and chips only `table:` links',
+    '%s: prose chips a bare catalog id and a link in either form',
     (_, schema, toDoc, toMd) => {
-      const prose = `Ids like ${TABLE_ID} stay text.`;
+      const prose = `See ${TABLE_ID} for more.`;
       const proseDoc = toDoc(prose, schema, { parseBareIds: true });
-      expect(chipsOf(proseDoc)).toEqual([]);
-      expect(toMd(asEditor(proseDoc))).toBe(prose);
+      expect(chipsOf(proseDoc)).toEqual([
+        expect.objectContaining({ href: TABLE_ID, kind: 'table', include: false }),
+      ]);
+      // An untitled chip saves as an empty-title link, as a bare node id does.
+      expect(toMd(asEditor(proseDoc))).toBe(`See [](${TABLE_ID}) for more.`);
+
+      const bareLink = `[Reading list](${TABLE_ID})`;
+      const bareLinkDoc = toDoc(bareLink, schema, { parseBareIds: true });
+      expect(chipsOf(bareLinkDoc)).toEqual([
+        expect.objectContaining({ href: TABLE_ID, kind: 'table', title: 'Reading list' }),
+      ]);
+      expect(toMd(asEditor(bareLinkDoc))).toBe(bareLink);
 
       const link = `[Reading list](table:${TABLE_ID})`;
       const linkDoc = toDoc(link, schema, { parseBareIds: true });
@@ -190,26 +200,23 @@ describe('ChipEditableInput id-only table chips', () => {
     render(<Harness initial={TABLE_ID} passIdOnly onValue={vi.fn()} />);
     const input = await screen.findByRole('textbox', { name: 'Related table' });
     await waitFor(() =>
-      expect(input.querySelector(`[data-node-url="table:${TABLE_ID}"]`)).toHaveTextContent(
-        'Reading list'
-      )
+      expect(input.querySelector(`[data-node-url="${TABLE_ID}"]`)).toHaveTextContent('Reading list')
     );
   });
 
-  it('leaves a bare catalog id as text in a prose input', async () => {
+  it('chips a bare catalog id in a prose input', async () => {
     render(<Harness initial={TABLE_ID} passIdOnly={false} onValue={vi.fn()} />);
     const input = await screen.findByRole('textbox', { name: 'Related table' });
-    await waitFor(() => expect(input).toHaveTextContent(TABLE_ID));
-    expect(input.querySelector('.md-chip')).toBeNull();
+    await waitFor(() =>
+      expect(input.querySelector('.md-chip-table')).toHaveTextContent('Reading list')
+    );
   });
 
-  it('stores a dropped table chip as a `table:` link in a prose input', async () => {
+  it('stores a dropped table chip as a link to its catalog id in a prose input', async () => {
     const onValue = vi.fn();
     render(<Harness initial="" passIdOnly={false} onValue={onValue} />);
     const input = await screen.findByRole('textbox', { name: 'Related table' });
     drop(input, tableChip);
-    await waitFor(() =>
-      expect(onValue).toHaveBeenLastCalledWith(`[Reading list](table:${TABLE_ID})`)
-    );
+    await waitFor(() => expect(onValue).toHaveBeenLastCalledWith(`[Reading list](${TABLE_ID})`));
   });
 });

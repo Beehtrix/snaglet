@@ -2,8 +2,8 @@ import { fetchData, getApiUrl } from './core';
 
 /**
  * An assignable principal (agent or human user), resolved to a member id +
- * display name. Doc work-item `assignedTo` stores the `id` here. Powers the
- * assignee picker in the doc Properties panel.
+ * display name. Resolves the created-by and edited-by ids shown in the doc
+ * and container Properties panels.
  */
 export interface MemberOption {
   id: string;

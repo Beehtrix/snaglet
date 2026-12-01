@@ -16,7 +16,7 @@
  *   2. Path-shaped multi-segment token      apps/server/src, packages/db/tables
  *      (2+ separators AND (an extension OR a known code-root prefix))
  *   3. camelCase / PascalCase (>=2 humps)   getUserById, ContainerTreeService
- *   4. snake_case identifier                resolve_doc_subtype, DEFAULT_SEARCH_KINDS
+ *   4. snake_case identifier                resolve_doc_path, DEFAULT_SEARCH_KINDS
  *   5. scope-resolution / method form        Foo::bar, std::vector
  *   6. code keyword                          function, const, import/export syntax, ...
  *   7. explicit "I mean code/files" phrase   file, files, code, repo, codebase, source code

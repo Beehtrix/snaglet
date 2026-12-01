@@ -1,24 +1,10 @@
 # Snaglet
 
-Snaglet is a desktop app where you and a team of AI agents share one workspace: threads, docs,
-tables, a calendar, automations and your project folders. Everything it stores stays on your
-machine.
+Snaglet is a free desktop app where docs, threads, summaries, projects and database tables live together in a local Postgres database. Link an existing project folder, then keep plans, conversations and agent memories in the workspace beside it. Agents can search docs, records, memories and messages by keyword and by meaning through a local embeddings model.
 
 [Download for macOS](https://snaglet.com) · macOS 14+ on Apple Silicon · [MIT license](LICENSE)
 
 ![Snaglet on first launch: the Workspace sidebar, the Onboarding thread with Patty, and Home](docs/images/first-launch.png)
-
-## The problem—and how Snaglet addresses it
-
-**Currently, AI agents can do more than ever—but the way we work with them hasn’t caught up.**
-
-| The problem                                                                                                                                                        | With Snaglet                                                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Work is scattered.** Files, chat histories and disconnected tools leave you carrying information between agents and digging for past decisions.                  | **A connected workspace.** Organize conversations, docs and tables around projects. Agents can search previous work instead of relying only on the current conversation.                                       |
-| **Different kinds of knowledge become one pile of context.** Discussions, reference material, structured records and learned preferences serve different purposes. | **Different homes for different context.** Threads hold conversations, docs hold written knowledge, tables organize structured records, and private agent memories retain preferences and lessons across runs. |
-| **Humans need more than an output to review.** It can be difficult to inspect the information agents use, edit shared context or redirect the work.                | **An interface for working alongside agents.** Explore and organize information, edit shared docs and records, and participate in project conversations.                                                       |
-| **Cloud-based workspaces keep your knowledge in someone else’s service.**                                                                                          | **A database on your machine.** Snaglet stores workspace data locally. Project files stay on disk and can be linked to the workspace.                                                                          |
-| **A fixed agent setup may not fit your work.** You need control over the team, models and tools you use.                                                           | **A team you configure.** Choose agents’ roles, instructions, models and tool access. Work with one agent or several, and connect external tools and clients through MCP.                                      |
 
 _Local storage does not mean every interaction stays offline: hosted models and external tools
 receive the information sent to them. See [Network access](SECURITY.md#network-access)._
@@ -56,7 +42,6 @@ One page per part of Snaglet. Each covers how to use it and how it is built.
 - You need macOS 14 or later on Apple Silicon. Nothing else: Snaglet brings its own database.
 - 16 GB of memory is recommended if you link large folders. See [Status](docs/status.md).
 - The app is signed and notarized by Apple.
-- Your data lives in `~/.snaglet`.
 - Snaglet tells you when a newer release is out. Click the notification, or open
   **Settings → Updates**, to install it and restart; your data stays.
 
@@ -88,27 +73,22 @@ The pages under [Features](#features) cover the rest of the app.
 
 ## Your data
 
-- Everything lives in the Snaglet home: the database, snapshots, images, skills, hooks, logs and
-  downloaded models. Linked project folders stay where they are.
-- **Settings → Backups** creates snapshots, exports a portable SQL copy and restores a snapshot.
+- Everything lives in one folder, the Snaglet home: `~/.snaglet`. Linked project folders stay
+  where they are.
+- **Settings → Backups** creates and restores snapshots. See [Backups](docs/backups.md).
 - Don't keep the Snaglet home in iCloud Drive, Dropbox or another sync folder: syncing a running
   database can corrupt it.
-- Back up the credential key with your data: `credential.key` in the Snaglet home, or
-  `CREDENTIAL_ENCRYPTION_KEY` in a source checkout's `.env`. Saved credentials can't be read
+- Back up `credential.key` in the Snaglet home with your data. Saved credentials can't be read
   without it.
 
 Network access, what agents can do with your account, and how to report a vulnerability are in
 [SECURITY.md](SECURITY.md). Read it before you give agents broad access.
 
-## Uninstall or reset
+## Uninstall
 
-- **Reset from inside Snaglet.** **Settings → Backups → Reset to clean slate…** wipes workspace
-  content, after taking a snapshot.
-- **Remove a source checkout's data.** Stop `pnpm dev`, then delete `~/.snaglet-dev` and the
-  checkout's `.env` together.
-- **Remove the app.** Quit Snaglet, then delete `Snaglet.app`, `~/.snaglet`, `~/.snaglet.json`,
-  `~/.local/bin/snaglet` and `~/Library/Application Support/com.snaglet.app`. If you moved the Snaglet home,
-  delete the folder that `homePath` in `~/.snaglet.json` points to instead of `~/.snaglet`.
+Quit Snaglet and drag it from **Applications** to the Trash. Your workspace stays in `~/.snaglet`,
+ready if you install Snaglet again. To delete your data too, see [Uninstall](docs/uninstall.md).
+To reset your workspace but keep the app, see [Clean slate](docs/backups.md#clean-slate).
 
 ## Documentation
 

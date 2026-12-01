@@ -1,8 +1,6 @@
 # Development environment
 
-How to set up, run and check Snaglet from a source checkout: prerequisites, first
-run, ports, environment and database modes, local models, resetting, and every
-root script.
+How to set up, run and check Snaglet from a source checkout.
 
 ## Prerequisites
 
@@ -26,18 +24,16 @@ root script.
 - Apple's on-device dictation: it runs on macOS 26 or later, and its helper
   (`apps/server/native/apple-stt`) builds only with the macOS 26 SDK, from
   Xcode 26 or its Command Line Tools (they need macOS 15.6 or later). With an
-  older SDK, `pnpm build:desktop` still succeeds: it logs that it skipped the
-  helper and records that in `native/helpers.json`, and that app dictates with
-  Snaglet's own voice models on every macOS. On macOS 14 and 15, Snaglet always uses
-  them. Snaglet offers to download them the first time you dictate.
+  older SDK, `pnpm build:desktop` skips the helper and records that in
+  `native/helpers.json`. Without the helper, and on macOS 14 and 15, Snaglet
+  dictates with its own voice models, which it offers to download the first
+  time you dictate.
 - Memory for `pnpm build:desktop`: 8 GB is enough. The desktop UI build sets
-  Node's heap limit to 4 GB itself, and its heap peaks near 2 GB (3 GB for
-  profiles that keep source maps). A `--max-old-space-size` in your
-  `NODE_OPTIONS` overrides the limit.
-- Windows x64 (still in progress): see
+  Node's heap limit to 4 GB; a `--max-old-space-size` in your `NODE_OPTIONS`
+  overrides it.
+- Windows x64 (in progress): see
   [Windows development](./windows-development.md).
-- Linux: not supported yet, still in progress; see
-  [Linux development](./linux-development.md).
+- Linux is [not supported](./linux-development.md).
 
 You do not install PostgreSQL. Snaglet builds and runs its own pinned runtime
 (PostgreSQL 17 with pgvector), without Homebrew, Postgres.app or Docker.
@@ -108,9 +104,6 @@ install in `~/.snaglet`. Never point a development server at `~/.snaglet`.
 | Packaged app, `pnpm install:app`       | unset         | `~/.snaglet`     | `snaglet`         |
 | `pnpm simulate:first-run`              | unset         | throwaway        | `snaglet`         |
 
-`pnpm simulate:first-run` only simulates a first launch in a throwaway home; it
-installs nothing. `pnpm install:app` builds the app and installs it.
-
 Settings are read from, highest first: the shell, `.env.local`, `.env.dev` or
 `.env.preview`, `.env`, then the mode default (`packages/db/runtime/snaglet-env.ts`).
 Dev and preview share one cluster, and quitting the preview desktop app stops
@@ -156,7 +149,7 @@ values listed in `.env.example`.
 ## Local models
 
 Semantic search uses a local ONNX embedder (`nomic-embed-text-v1.5`, about
-137 MB). It is not in the repo. In development, background model work is off
+137 MB). In development, background model work is off
 unless you set `SNAGLET_LOCAL_INTELLIGENCE=true`; with it on, the server downloads
 the embedder when it is missing and embeds content in the background. The
 packaged app turns it on. `pnpm embedder:fetch` downloads the model from a
@@ -210,7 +203,7 @@ pnpm dev:setup              # create .env and the credential key
 pnpm preview                # build and serve the browser preview in preview mode
 pnpm preview:desktop        # build and launch the desktop preview in preview mode
 pnpm preview:scratch        # built browser preview on a fresh throwaway database
-pnpm simulate:first-run        # simulate a first launch in a throwaway home (installs nothing)
+pnpm simulate:first-run     # simulate a first launch in a throwaway home (installs nothing)
 pnpm install:app            # build the desktop app, install it in /Applications, open it
 # Build
 pnpm build                  # workspace packages: shared, db, sdk, server
@@ -238,7 +231,7 @@ pnpm tool                   # list, inspect or run a built-in tool
 pnpm snaglet                # the snaglet command line (run sandbox scripts)
 # Check while working
 pnpm verify:changed         # typecheck touched packages, run related tests
-pnpm typecheck              # shared, db, sdk, server
+pnpm typecheck              # theme, shared, db, sdk, server
 pnpm typecheck:all          # everything, including UI and build scripts
 pnpm lint                   # lint:eslint + lint:realtime + lint:docs
 pnpm lint:eslint            # ESLint
@@ -265,6 +258,9 @@ pnpm test:desktop-stage     # desktop staging is complete and repeatable
 pnpm verify                 # build, typecheck:all, exports, tool registry, all tests
 pnpm verify:artifacts --profile <name>  # check a built artifact
 pnpm prepare                # install the git pre-commit hook (runs on install)
+# Release
+pnpm version:set <version>      # write the version everywhere it is recorded
+pnpm release:next-tag <branch>  # print the tag a commit on that branch gets
 ```
 
 `pnpm verify:changed` is the everyday check; after `--` it takes file paths,

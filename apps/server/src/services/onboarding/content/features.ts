@@ -430,7 +430,7 @@ On macOS 26 or later, Snaglet uses your Mac's built-in speech recognition, and m
 
 ## Voice mode
 
-**Voice mode**, the waveform button next to the microphone, sends what you say and reads agents' replies aloud. It needs Snaglet's voice models and at least one voice.
+**Voice mode (early beta)**, the waveform button next to the microphone, sends what you say and reads agents' replies aloud. It needs Snaglet's voice models and at least one voice.
 
 To hear a single message, click **Listen** on it.
 

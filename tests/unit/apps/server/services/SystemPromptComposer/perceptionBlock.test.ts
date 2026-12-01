@@ -135,7 +135,7 @@ describe('perceptionBlock — Docs and tables', () => {
 
   test('carries no kanban, subtask or category vocabulary', async () => {
     const text = (await textFor(['search', 'memory', 'table', 'doc'])) ?? '';
-    for (const stale of ['kanban', 'subtype', 'subtask', '- `status`', 'fixed at creation']) {
+    for (const stale of ['kanban', 'subtask', '- `status`', 'fixed at creation']) {
       expect(text).not.toContain(stale);
     }
     expect(text).not.toContain('## Structured data');

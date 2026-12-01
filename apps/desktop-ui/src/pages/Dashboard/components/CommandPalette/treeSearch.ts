@@ -1,7 +1,6 @@
 import {
   AGENT_ID_PREFIX,
   idPrefixAlternation,
-  LEGACY_ID_PREFIX,
   NODE_KIND,
 } from '@snaglet/shared/constants/nodeKinds';
 import type { LibraryTreeChild } from '@desktop/utils/api';
@@ -9,13 +8,12 @@ import { labelOf, type Kind } from './paletteResultMappers';
 
 /**
  * Returns true when the query looks like a bare node ID
- * (e.g. "task-1780088587092-pp0bo1z09", "doc-178...", "container-178...").
+ * (e.g. "doc-1780088587092-pp0bo1z09", "thread-178...", "container-178...").
  * We match a known kind prefix followed by digits and an optional alphanumeric
- * suffix so that partial IDs like "task-178" also resolve.
+ * suffix so that partial IDs like "doc-178" also resolve.
  */
 const NODE_ID_RE = new RegExp(
   `^(${idPrefixAlternation([
-    LEGACY_ID_PREFIX.TASK,
     NODE_KIND.DOC,
     NODE_KIND.THREAD,
     NODE_KIND.MESSAGE,
@@ -103,8 +101,7 @@ export function treeHitsFor(
   const scored: Array<{ node: LibraryTreeChild; score: number }> = [];
   for (const node of nodes) {
     // Projects are containers (category='project') and surface as ordinary
-    // container hits. Task ids belong to docs, so a pasted `task-…` id
-    // matches via the node-id prefix below.
+    // container hits.
     if (kinds && !kinds.includes(node.kind)) continue;
     if (!trimmedTerm) {
       scored.push({ node, score: 0 });

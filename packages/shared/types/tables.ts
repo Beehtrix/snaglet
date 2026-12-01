@@ -23,8 +23,8 @@ export const CUSTOM_TABLE_ID_PATTERN = /^table-\d{13}-[a-z0-9]{1,12}$/;
 
 /**
  * Any catalog id: a seeded built-in (`table-builtin-<slug>`) or a custom id.
- * Table chips are `table:<catalog id>` links; id-only chip inputs store the
- * bare catalog id. Catalog ids are never workspace node ids.
+ * A table chip's link is its catalog id (`table:<catalog id>` parses too).
+ * Catalog ids are never workspace node ids.
  */
 export const TABLE_CATALOG_ID_PATTERN = /^table-(?:builtin-[a-z][a-z0-9-]*|\d{13}-[a-z0-9]{1,12})$/;
 

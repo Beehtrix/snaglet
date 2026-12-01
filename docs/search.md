@@ -26,9 +26,8 @@ pricing" can find a doc that never uses those words.
 
 - Results list keyword matches first, then the five closest matches by meaning, even when none
   is close.
-- **Settings → Embeddings** shows how much is indexed.
-- It also lists each table with its **Search by meaning** switch. Tables up to 10,000 rows are
-  indexed automatically. Bigger ones are off until you turn them on.
+- **Settings → Embeddings** shows how much is indexed, and lists each table with its
+  [**Search by meaning**](./tables.md#search-by-meaning) switch.
 - Keyword search uses English word stemming.
 
 ## How it's built

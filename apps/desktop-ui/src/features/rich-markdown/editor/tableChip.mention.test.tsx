@@ -1,7 +1,6 @@
 /**
- * `@` mentions of Database tables. A table hit carries a catalog id, so the
- * inserted chip must take the `table:` href — never the bare id a workspace
- * node chip would use — and `@table:` must narrow the search to tables.
+ * `@` mentions of Database tables. A table hit carries a catalog id, which is
+ * the inserted chip's href, and `@table:` must narrow the search to tables.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -85,7 +84,7 @@ describe('@ mentions of tables', () => {
     }));
   });
 
-  it('narrows `@table:` to tables and inserts a `table:` chip titled by the name', async () => {
+  it('narrows `@table:` to tables and inserts a chip to the table id, titled by the name', async () => {
     const onChange = vi.fn();
     render(<ChipEditableInput value="" onChange={onChange} ariaLabel="Notes" />);
     const input = await screen.findByRole('textbox', { name: 'Notes' });
@@ -98,11 +97,7 @@ describe('@ mentions of tables', () => {
     );
 
     fireEvent.mouseDown(option);
-    await waitFor(() =>
-      expect(onChange).toHaveBeenLastCalledWith(`[Reading list](table:${TABLE_ID}) `)
-    );
-    expect(input.querySelector(`[data-node-url="table:${TABLE_ID}"]`)).toHaveTextContent(
-      'Reading list'
-    );
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(`[Reading list](${TABLE_ID}) `));
+    expect(input.querySelector(`[data-node-url="${TABLE_ID}"]`)).toHaveTextContent('Reading list');
   });
 });

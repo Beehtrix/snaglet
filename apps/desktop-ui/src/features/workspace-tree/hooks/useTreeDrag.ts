@@ -27,7 +27,7 @@ export interface UseTreeDragArgs {
   expanded: Set<string>;
   /** Surfaces a move failure without disturbing the tree. */
   reportError: (message: string) => void;
-  /** Bumps the tree refetch key after non-task moves. */
+  /** Bumps the tree refetch key after a move. */
   setReloadKey: Dispatch<SetStateAction<number>>;
   /** The loaded table catalog (`null` before it loads) — resolves a dropped `table` chip. */
   tables: TableCatalogEntry[] | null;

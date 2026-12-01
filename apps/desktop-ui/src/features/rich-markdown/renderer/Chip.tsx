@@ -37,7 +37,7 @@ import { useChipCopy } from './useChipCopy';
 import { useWorkspaceAncestors } from './useWorkspaceAncestors';
 
 interface ChipProps {
-  /** Lowercased node kind ('doc', 'thread', 'task', etc.). */
+  /** Lowercased node kind ('doc', 'thread', 'memory', etc.). */
   kind: string;
   /** Bare node id (scheme/prefix stripped if applicable). */
   nodeId: string;

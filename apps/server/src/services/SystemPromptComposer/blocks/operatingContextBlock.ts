@@ -60,7 +60,7 @@ const CREATING_SKILLS = `### Creating skills
 To make or improve a skill, write \`${SNAGLET_SKILLS_DIR}/<slug>/SKILL.md\` with \`file\` (lowercase slug), holding frontmatter \`name\` and \`description\` (when to use it, at most 1,024 characters; every prompt lists it), then the steps. Assign it with \`agent\` op \`update\`, \`add_skills: [slug]\`.`;
 
 const LINKING = `### Linking
-Link what you mention instead of pasting its content: a link, \`[Title](id)\`, renders for the user as a clickable reference they can preview or open in a pane beside the conversation. Take the id from a tool result, never a guess (\`doc-…\`, \`thread-…\`, \`memory-…\`, …). An agent is \`[Clio](clio)\`, a table \`table:<id>\`, a row \`entry:<tableId>/<entryId>\`, a file \`file:src/app.ts\`. Escape \`[\` and \`]\` in a title.`;
+Link what you mention instead of pasting its content: a link, \`[Title](id)\`, renders for the user as a clickable reference they can preview or open in a pane beside the conversation. Take the id from a tool result, never a guess (\`doc-…\`, \`thread-…\`, \`table-…\`, \`memory-…\`, …). An agent is \`[Clio](clio)\`, a row \`entry:<tableId>/<entryId>\`, a file \`file:src/app.ts\`. Escape \`[\` and \`]\` in a title.`;
 
 const TRANSCLUSIONS = `**Transclusions.** \`![title](doc-id)\` shows another doc's content in place, kept in sync; when you read the doc, it appears inside \`<transcluded-doc>\` tags. That text belongs to the other doc: editing it changes that doc and every doc that transcludes it. Transclude only content that must stay identical in several docs; otherwise link. A doc cannot transclude itself or any doc that transcludes it.`;
 

@@ -1,12 +1,12 @@
 /**
  * Members API routes
  *
- * GET /api/members — list assignable principals (agents + human users) as
+ * GET /api/members — list principals (agents + human users) as
  *                    { id, kind, displayName }, ordered kind then name.
  *
  * `members` is the unified principal-identity registry (one row per agent,
- * one per user). Doc work-item fields store an assignee as a `members.id`, so
- * the UI's assignee picker needs member ids paired with a human-readable name.
+ * one per user). Docs and containers store their creator and last editor as a
+ * `members.id`, so the UI needs member ids paired with a human-readable name.
  * This joins each member to its underlying agent/user to resolve that name.
  */
 

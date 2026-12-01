@@ -19,7 +19,6 @@ const CHIP_KIND_ALT = idPrefixAlternation([
   NODE_KIND.MESSAGE,
   NODE_KIND.MEMORY,
   AGENT_ID_PREFIX,
-  LEGACY_ID_PREFIX.TASK,
   LEGACY_ID_PREFIX.PROJECT,
   NODE_KIND.TOOL,
   NODE_KIND.IMAGE,
@@ -60,16 +59,13 @@ export function chipMd(label: string, kind: string, id: string): string {
  *  (`kind:uuid`) and the prefixed-id form (`kind-uuid`); the latter keeps the
  *  full prefixed id, the shape APIs expect. */
 export function parseChipUrl(url: string): { kind: WikiNodeKind; id: string } | null {
-  // A `task` chip names a doc with the same id, so it previews as `page`.
-  const normalize = (kind: string): WikiNodeKind =>
-    (kind === 'task' ? 'page' : kind) as WikiNodeKind;
   const scheme = CHIP_URL_RE.exec(url);
   if (scheme) {
-    return { kind: normalize(scheme[1].toLowerCase()), id: scheme[2] };
+    return { kind: scheme[1].toLowerCase() as WikiNodeKind, id: scheme[2] };
   }
   const prefixed = CHIP_PREFIXED_ID_RE.exec(url);
   if (prefixed) {
-    return { kind: normalize(prefixed[1].toLowerCase()), id: url };
+    return { kind: prefixed[1].toLowerCase() as WikiNodeKind, id: url };
   }
   return null;
 }

@@ -89,7 +89,7 @@ export const CommandPalette: FC<CommandPaletteProps> = ({
   onOpenFile,
 }) => {
   // `term` is the raw text in the input; `filterKinds` is the array of active
-  // kind chips (can have multiple, e.g. ['task', 'project']).
+  // kind chips (can have multiple, e.g. ['doc', 'project']).
   const [term, setTerm] = useState('');
   const [filterKinds, setFilterKinds] = useState<Kind[]>([]);
   // The highlighted row's key. It pins the row the user moved to (arrow keys
@@ -170,7 +170,7 @@ export const CommandPalette: FC<CommandPaletteProps> = ({
         setTerm(entry.remainder);
         return;
       }
-      // Detect trailing `word:` — e.g. user typed "task:"
+      // Detect trailing `word:` — e.g. user typed "doc:"
       const parsed = parsePalettePrefix(newTerm);
       if (parsed) {
         const prefix = parsed.prefix;

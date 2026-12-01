@@ -20,8 +20,8 @@ interface ThreadAgentsGroupProps {
 
 /**
  * Nested "Agents" group revealed under an expanded thread row. The group is
- * a single dropdown leaf — mirrors the "Tasks" group under project-home
- * rows: same chevron, same indentation, same row chrome. Lazy-loaded on
+ * a single dropdown leaf with the same chevron, indentation and row chrome
+ * as the other tree groups. Lazy-loaded on
  * first expand; the cache hit/miss drives the loading / empty states. We
  * deliberately do not render the group when there are zero participants
  * (per spec: "If the thread has zero agents, the 'Agents' leaf does not
@@ -41,7 +41,7 @@ export function ThreadAgentsGroup({
   if (loading) {
     return (
       <div
-        className={styles.taskHint}
+        className={styles.groupHint}
         style={{ paddingLeft: rowIndent(depth + 1) }}
         aria-live="polite"
       >

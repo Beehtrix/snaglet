@@ -44,12 +44,6 @@ interface KindDefaults {
 // override any of them. Defaults shared by every kind live on the props
 // destructuring below.
 const KIND_DEFAULTS: Record<WorkspaceEditorKind, KindDefaults> = {
-  'task-description': {
-    placeholder: 'Add a description…',
-    ariaLabel: 'Task description',
-    allowInlineParse: true,
-    defaultMode: 'preview',
-  },
   'doc-body': {
     placeholder: 'Write the doc…',
     ariaLabel: 'Doc body',

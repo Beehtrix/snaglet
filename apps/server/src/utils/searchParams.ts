@@ -7,7 +7,7 @@ export function parseDelimitedStringList(input: unknown): string[] {
     raw = input;
   } else if (typeof input === 'string') {
     const trimmed = input.trim();
-    // Tolerate a JSON-stringified array (e.g. '["doc", "task"]') — a common
+    // Tolerate a JSON-stringified array (e.g. '["doc", "thread"]') — a common
     // failure mode for smaller models that serialize array params as a string.
     if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
       try {

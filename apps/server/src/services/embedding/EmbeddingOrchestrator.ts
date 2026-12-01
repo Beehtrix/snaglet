@@ -333,7 +333,7 @@ export async function embedNode(input: EmbedNodeInput): Promise<EmbedNodeResult>
 }
 
 /**
- * Fire-and-forget immediate embed for a discrete write (doc/task create,
+ * Fire-and-forget immediate embed for a discrete write (doc create,
  * agent tool writes, etc.). Automatic write-side inference is policy-gated;
  * explicit embed routes call `embedNode` directly and remain available.
  */

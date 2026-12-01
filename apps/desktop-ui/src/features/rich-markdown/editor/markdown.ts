@@ -6,13 +6,11 @@
 import type { Editor } from '@tiptap/react';
 import type { Node as PMNode, Schema } from '@tiptap/pm/model';
 import {
-  BARE_TABLE_ID_SOURCE,
   NODE_HREF_SOURCE,
   TOOL_HREF_SOURCE,
   canonicalNodeHref,
   idOnlyChipValue,
   parseNodeRef,
-  tableChipHrefForBareId,
 } from '@desktop/features/rich-markdown/renderer/nodeRef';
 import { agentMentionMarkdown, findAgentMentionTokens } from '@desktop/utils/agentMentionMarkdown';
 import { getAgentsCached } from './agentMentionCache';
@@ -23,12 +21,9 @@ const CHIP_RE = /(!?)\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)\)/g;
 // Matches a bare node-ref id anywhere in text, in the same scheme and
 // prefixed forms `parseNodeRef` accepts, so hyphenated words don't match.
 const BARE_ID_RE = new RegExp(NODE_HREF_SOURCE, 'g');
-// Id-only inputs also store a table chip as its bare catalog id and a tool
-// chip as its `tool:<slug id>` href; prose chips neither.
-const ID_ONLY_BARE_RE = new RegExp(
-  `${TOOL_HREF_SOURCE}|${NODE_HREF_SOURCE}|${BARE_TABLE_ID_SOURCE}`,
-  'g'
-);
+// Id-only inputs also store a tool chip as its `tool:<slug id>` href; prose
+// does not chip that form.
+const ID_ONLY_BARE_RE = new RegExp(`${TOOL_HREF_SOURCE}|${NODE_HREF_SOURCE}`, 'g');
 
 interface BareIdOptions {
   parseBareIds: boolean;
@@ -83,7 +78,7 @@ function tokenizeLine(value: string, { parseBareIds, parseBareTableIds }: BareId
     let mm: RegExpExecArray | null;
     while ((mm = bareRe.exec(t.text))) {
       const match = mm[0];
-      const href = tableChipHrefForBareId(match) ?? match;
+      const href = match;
       if (mm.index > cursor) out.push({ type: 'text', text: t.text.slice(cursor, mm.index) });
       out.push({ type: 'chip', href, title: '', include: false });
       cursor = mm.index + match.length;

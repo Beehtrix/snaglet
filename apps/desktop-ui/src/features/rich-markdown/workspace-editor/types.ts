@@ -2,7 +2,7 @@ import type { DocLineLinkOptions } from '../lineLinks/useDocLineLinks';
 import type { DocOutlineStore } from '../outline/docOutline';
 /**
  * Props and ref handle for WorkspaceEditor, the chip-aware autosave editor
- * shared by workspace surfaces (task description, doc body, prompts). Loading a
+ * shared by workspace surfaces (doc body, prompts). Loading a
  * value programmatically never fires a save. The chat composer is not a
  * consumer: it submits and clears instead of autosaving.
  */
@@ -15,7 +15,6 @@ import type { ReactNode } from 'react';
  * entry in `WorkspaceEditor.tsx`.
  */
 export type WorkspaceEditorKind =
-  | 'task-description'
   | 'doc-body'
   | 'thread-system-prompt'
   | 'agent-system-prompt'

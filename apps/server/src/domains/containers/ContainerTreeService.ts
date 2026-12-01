@@ -183,7 +183,5 @@ export async function buildContainerTree(projectId: string | null): Promise<Tree
     }
   }
 
-  // Tasks are table rows, not nodes, so nothing task-specific is placed here;
-  // a doc a task row links to is an ordinary doc and already surfaces above.
   return [...roots, ...looseDocs, ...flatThreads, ...looseImages];
 }

@@ -23,7 +23,7 @@ describe('resolveSeedLinks', () => {
       )
     ).toBe(
       '[Setup](doc-1111111111111-aaaaaaaaa) [Start](container-1) ' +
-        '[Ideas](table:catalog-1) [Onboarding](thread-1111111111111-bbbbbbbbb)'
+        '[Ideas](catalog-1) [Onboarding](thread-1111111111111-bbbbbbbbb)'
     );
   });
 

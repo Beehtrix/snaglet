@@ -111,7 +111,7 @@ export interface ReplayMessageRow {
    */
   userId?: string | null;
   /**
-   * Message subtype ('message' | 'thread_event' | …). 'thread_event' rows are
+   * Message type ('message' | 'thread_event' | …). 'thread_event' rows are
    * server-built narration (roster changes, lifecycle markers) — trusted, so
    * they render plain rather than relay-framed.
    */

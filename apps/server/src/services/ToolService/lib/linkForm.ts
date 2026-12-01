@@ -50,10 +50,6 @@ const FALLBACK_TITLE: Partial<Record<LinkFormType, string>> = {
  * Matches any id whose prefix corresponds to a `public.node_type`, which
  * decides whether the id is already self-identifying and the `<scheme>:`
  * prefix can be dropped.
- *
- * `task` is not a `public.node_type`, but docs converted from tasks keep their
- * `task-…` ids, so that prefix still counts as self-identifying (no `doc:`
- * scheme).
  */
 const PREFIXED_NODE_ID_RE = new RegExp(
   `^(?:${idPrefixAlternation([
@@ -65,7 +61,6 @@ const PREFIXED_NODE_ID_RE = new RegExp(
     LEGACY_ID_PREFIX.SKETCH,
     AGENT_ID_PREFIX,
     NODE_KIND.IMAGE,
-    LEGACY_ID_PREFIX.TASK,
     NODE_KIND.DOC,
     NODE_KIND.FILE,
   ])})-`

@@ -2,7 +2,7 @@
  * candidateCards — shadow evidence. Pins the contracts that matter:
  * scope-fit resolution (thread/project/out-of-scope/global), the freshness
  * heuristic (including archived ⇒ stale), novelty against caller context,
- * node lifecycle/completion (docs read 'active' with no due date), and the
+ * node lifecycle (a live node reads 'active', an archived one 'archived'), and the
  * batched-SQL constraint (query count must not grow with candidate count).
  */
 
@@ -140,9 +140,7 @@ describe('candidateCards', () => {
     });
   });
 
-  it('maps node lifecycle and completion; superseded summaries read stale', async () => {
-    // Tasks are docs (no task status column). A non-archived node reads
-    // 'active', completion is always false, and there is no due date.
+  it('maps node lifecycle; superseded summaries read stale', async () => {
     fixtures.nodes = [nodeRow('doc-1', 'doc'), nodeRow('sum-1', 'thread_summary')];
     fixtures.summaries = [
       {
@@ -165,8 +163,6 @@ describe('candidateCards', () => {
     );
 
     expect(cards.get('doc-1')?.status.lifecycle).toBe('active');
-    expect(cards.get('doc-1')?.status.isCompleted).toBe(false);
-    expect(cards.get('doc-1')?.freshness.dueAt).toBeNull();
     expect(cards.get('sum-1')?.status.isSuperseded).toBe(true);
     expect(cards.get('sum-1')?.freshness.freshnessFit).toBe('stale');
     expect(cards.get('sum-1')?.provenance.sourceMessageId).toBe('message-99');
