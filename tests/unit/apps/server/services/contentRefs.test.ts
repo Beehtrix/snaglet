@@ -91,12 +91,20 @@ describe('syncContentRefLinks — post- prefixed ids', () => {
 });
 
 describe('syncContentRefLinks — table: chips', () => {
-  // Database tables are catalog rows, not nodes: a `table:` chip is never a
-  // `links` edge target, whatever the catalog id looks like.
+  // Database tables are catalog rows, not nodes: a table chip is never a
+  // `links` edge target, in either link form.
   it('harvests nothing from builtin or custom table chips', () => {
     syncContentRefLinks(
       'doc-1',
       'See [Docs](table:table-builtin-docs) and [Test Table](table:table-1111111111111-abcdefghi).'
+    );
+    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', []);
+  });
+
+  it('harvests nothing from a table chip linked by its bare catalog id', () => {
+    syncContentRefLinks(
+      'doc-1',
+      'See [Docs](table-builtin-docs), [Test Table](table-1111111111111-abcdefghi) and table-1111111111111-abcdefghi.'
     );
     expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', []);
   });

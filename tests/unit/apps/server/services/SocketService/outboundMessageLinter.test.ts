@@ -222,6 +222,25 @@ describe('table: chips', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it('leaves table chips linked by their bare catalog id unchanged', async () => {
+    const query = mockNodesQuery([]);
+    const content =
+      'Rows live in [Docs](table-builtin-docs), [Test Table](table-1111111111111-abcdefghi) and table-1111111111111-abcdefghi.';
+
+    expect(extractWorkspaceReferencesFromText(content)).toEqual([]);
+    await expect(lintWorkspaceReferencesInMessage(content)).resolves.toEqual({
+      content,
+      issues: [],
+      infrastructureError: false,
+    });
+    await expect(lintCanonicalWorkspaceReferencesInContent(content)).resolves.toEqual({
+      content,
+      issues: [],
+      infrastructureError: false,
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it('validates node chips beside a table chip and leaves the table chip intact', async () => {
     const query = mockNodesQuery([]);
     const result = await lintWorkspaceReferencesInMessage(

@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version
 numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- A table's id, `table-*`, becomes a link wherever a doc or thread id does: typed, pasted or
+  written as a link. Links in the `(table:table-*)` form keep working.
+
 ## [1.0.0] - 2026-11-18
 
 First release of Snaglet: a desktop app where you and a team of AI agents share one workspace,

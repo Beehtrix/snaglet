@@ -65,7 +65,8 @@ A transclusion shows another doc's content inside this one, kept in sync.
   `apps/desktop-ui/src/features/rich-markdown/`. The pane is
   `apps/desktop-ui/src/pages/Dashboard/views/DocView/`.
 - Chips are Markdown links to node ids. Saving syncs them into `references` rows in `links`
-  (`apps/server/src/services/contentRefs.ts`).
+  (`apps/server/src/services/contentRefs.ts`). A table chip links to its table id, `table-…`,
+  which is not a node id and makes no `links` row.
 - Every doc write runs `packages/db/tables/docs/transclusionLoop.ts`.
   `apps/server/src/services/transclusions/` expands transclusions for readers and routes edits.
 - Agents use the `doc` tool (`apps/server/src/services/ToolService/tools/docs/doc/`).
