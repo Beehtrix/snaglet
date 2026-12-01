@@ -125,7 +125,11 @@ function loadServerConfig(): ParsedServerEnvironment {
 
     return parsedEnv;
   } catch (error) {
-    logger.error(`❌ Environment Configuration Error: ${getErrorMessage(error)}`);
+    // A test run has no .env by design and falls back to an empty config
+    // below, so the missing variables are not an error to report there.
+    if (process.env.NODE_ENV !== 'test') {
+      logger.error(`❌ Environment Configuration Error: ${getErrorMessage(error)}`);
+    }
     // Re-throw instead of process.exit(1): a config module must never kill the
     // process at import time. The entrypoint (index.ts) lets an uncaught throw
     // crash startup with a clear stack (fail-fast preserved in production),
