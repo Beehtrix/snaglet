@@ -110,7 +110,7 @@ The chain still carries through agent turns the hook starts. When a hook sends a
 
 ### Fields not listed in the schema
 
-To keep every turn small, `run`'s mock-event fields (`event_name`,
+To keep the schema small, `run`'s mock-event fields (`event_name`,
 `message_id`, `thread_id`, `table_id`, `entry_id`, `agent_id`, `run_id`,
 `payload`) and `force` are left out of the advertised schema. They work
 exactly as described under Ops: pass them as normal fields.

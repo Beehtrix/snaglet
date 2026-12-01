@@ -23,7 +23,8 @@ Paths below are relative to `apps/server/src/services/` unless they start with `
 
 - Tools are the core set in `CORE_TOOL_ORDER` (`packages/shared/constants/toolCatalog.ts`), in that
   order, plus tools an allow list pins. Others go through `tool` and `action`, so the list never
-  grows mid-run.
+  grows mid-run. The other built-in tools are named in the `## More built-in tools` block, in
+  `ON_DEMAND_BUILTIN_TOOL_ORDER` order.
 - Tools and tool-gated system text come from the agent's own access (`AgentToolResolver.ts`), so
   every thread gets the same bytes.
 - `SystemPromptComposer/composeSystemPrompt.ts` builds the system prompt
@@ -88,7 +89,7 @@ and the reference linter, since replies are stored as written
 - Block builders never set `cache_control`. `composeSystemPrompt` marks the last system block,
   which keeps Anthropic at four markers.
 - Keep the tool list fixed for a run and the same in every thread. Editing `CORE_TOOL_ORDER`
-  changes every agent's prefix.
+  or `ON_DEMAND_BUILTIN_TOOL_ORDER` changes every agent's prefix.
 - Never rewrite a stored message.
 
 Tests under `tests/unit/apps/server/services/` enforce this (`pnpm test:unit`):

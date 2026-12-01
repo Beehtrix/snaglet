@@ -158,6 +158,7 @@ beforeEach(() => {
     allowedTools: [],
     executionTools: [],
     advertisedTools: Array.from({ length: 30 }, (_, i) => ({ tool: toolRow(`tool_${i}`) })),
+    onDemandBuiltinTools: [],
   });
   mockComposeSystemPrompt.mockResolvedValue([{ type: 'text', text: COMPOSED_SYSTEM_PROMPT }]);
   mockBuildReplayPayload.mockResolvedValue({ messages: replayFixture(), watermark: null });
@@ -282,6 +283,7 @@ describe('estimateThreadUsage', () => {
       allowedTools: [],
       executionTools: [],
       advertisedTools: [],
+      onDemandBuiltinTools: [],
     });
 
     const result = await estimateThreadUsage(THREAD_ID, AGENT_ID);

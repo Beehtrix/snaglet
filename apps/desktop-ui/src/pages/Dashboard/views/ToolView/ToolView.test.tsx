@@ -374,10 +374,7 @@ describe('ToolView catalog exposure and capability operations', () => {
     expect(screen.getByText('core')).toHaveAttribute('title', 'Advertised to agents on every turn');
 
     rerender(<ToolView tool={makeTool({ id: 'google_gmail', name: 'Gmail', tier: 'core' })} />);
-    expect(screen.getByText('on demand')).toHaveAttribute(
-      'title',
-      'Discovered by agents when needed'
-    );
+    expect(screen.getByText('on demand')).toHaveAttribute('title', 'Loaded by agents when needed');
   });
 
   it('renders a capability operation enum as a select and executes the selected operation', async () => {

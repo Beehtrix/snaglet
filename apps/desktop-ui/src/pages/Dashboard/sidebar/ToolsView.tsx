@@ -308,7 +308,7 @@ export const ToolsView: FC<ToolsViewProps> = ({
               title={
                 CORE_TOOL_IDS.has(tool.id)
                   ? 'Advertised to agents on every turn'
-                  : 'Discovered by agents when needed'
+                  : 'Loaded by agents when needed'
               }
             >
               {CORE_TOOL_IDS.has(tool.id) ? 'Core' : 'On demand'}

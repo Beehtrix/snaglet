@@ -5,16 +5,18 @@
  * fixture per block) by measuring what a real agent sends, so growth in any
  * part is noticed.
  *
- *   A — a plain agent in its home thread (DM): the core tools and built-in skills.
+ *   A — a plain agent in its home thread (DM): the core tools and built-in skills;
+ *       the on-demand built-ins are named in builtinToolsBlock, not sent.
  *   B — the same agent in a group thread with three other agents (the normal
  *       agent; it calls found tools through the `action` gateway).
  *   C — many tools: core plus a small MCP roster (12 pinned tools on two
  *       servers), user skills on top of the built-ins, a project with a folder,
  *       workspace and thread instructions, and a long custom system prompt.
  *   D — a subagent helper in its own thread: the core tools a helper keeps.
- *   E — tool discovery off: the core tools without `tool` (defensive variant).
- *   F — no gateway: the core tools without `action` (found tools are called
- *       by id).
+ *   E — tool discovery off: the built-ins without `tool` (defensive variant);
+ *       with no two-call path the on-demand built-ins are sent natively.
+ *   F — no gateway: the built-ins without `action` (found tools are called
+ *       by id); the on-demand built-ins are sent natively, so none is lost.
  *   G — a large MCP roster: 71 pinned tools on three servers, one of them a
  *       small server whose few descriptions are long.
  *
@@ -54,9 +56,15 @@ import { estimateTokens } from '@server/services/TokenEstimator';
 import { toAnthropicTools } from '@server/services/ToolService/ToolFormatService';
 import type { BuiltinToolDefinition } from '@server/services/ToolService/types';
 import { parseSkillMarkdown } from '@server/services/skills/skillFile';
-import { CORE_TOOL_ORDER, SUBAGENT_DENIED_TOOL_IDS } from '@snaglet/shared/constants';
+import {
+  CORE_TOOL_ORDER,
+  ON_DEMAND_BUILTIN_TOOL_ORDER,
+  SUBAGENT_DENIED_TOOL_IDS,
+} from '@snaglet/shared/constants';
+import { selectAgentToolCatalog, type ResolvedAgentTool } from '@server/services/AgentToolResolver';
 import { identityBlock } from '@server/services/SystemPromptComposer/blocks/identityBlock';
 import { toolDiscoveryBlock } from '@server/services/SystemPromptComposer/blocks/toolDiscoveryBlock';
+import { builtinToolsBlock } from '@server/services/SystemPromptComposer/blocks/builtinToolsBlock';
 import { operatingContextBlock } from '@server/services/SystemPromptComposer/blocks/operatingContextBlock';
 import { goldenRulesBlock } from '@server/services/SystemPromptComposer/blocks/goldenRulesBlock';
 import { howToActBlock } from '@server/services/SystemPromptComposer/blocks/howToActBlock';
@@ -86,6 +94,7 @@ const tokens = (text: string) => estimateTokens(text, 'anthropic');
 const BLOCKS: Array<[string, BlockBuilder]> = [
   ['identityBlock', identityBlock],
   ['toolDiscoveryBlock', toolDiscoveryBlock],
+  ['builtinToolsBlock', builtinToolsBlock],
   ['operatingContextBlock', operatingContextBlock],
   ['goldenRulesBlock', goldenRulesBlock],
   ['howToActBlock', howToActBlock],
@@ -116,8 +125,8 @@ function loadDefinitions(): Map<string, BuiltinToolDefinition> {
 
 const DEFS = loadDefinitions();
 
-/** The agent's real advertised set in access mode All: every core tool. */
-const CORE_TOOLS = CORE_TOOL_ORDER.map((id) => {
+/** Every built-in: the core set and the on-demand built-ins. */
+const BUILTIN_TOOLS = [...CORE_TOOL_ORDER, ...ON_DEMAND_BUILTIN_TOOL_ORDER].map((id) => {
   const def = DEFS.get(id)!;
   return makeTool({
     id,
@@ -127,6 +136,23 @@ const CORE_TOOLS = CORE_TOOL_ORDER.map((id) => {
     parametersSchema: def.parameters_schema,
   });
 });
+
+/**
+ * The real catalog selection in access mode All for the built-ins minus
+ * `drop`: the schemas sent (`agentTools`) and the ones builtinToolsBlock names.
+ */
+function builtins(
+  ...drop: string[]
+): Pick<SystemPromptContext, 'agentTools' | 'onDemandBuiltinTools'> {
+  const tools = BUILTIN_TOOLS.filter((at) => !drop.includes(at.tool.id)) as ResolvedAgentTool[];
+  const { advertisedTools, onDemandBuiltinTools } = selectAgentToolCatalog({
+    allowedTools: tools,
+    executionTools: tools,
+    access: { mode: 'all', allowList: [], denyList: [] },
+  });
+  return { agentTools: advertisedTools, onDemandBuiltinTools };
+}
+const ALL = builtins();
 
 const BUILTIN_SKILLS = readdirSync(path.join(REPO_ROOT, 'apps/server/builtin-skills')).map(
   (slug) => {
@@ -210,13 +236,13 @@ interface Case {
 const CASE_NAMES = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
 type CaseName = (typeof CASE_NAMES)[number];
 
-const without = (...ids: string[]) => CORE_TOOLS.filter((at) => !ids.includes(at.tool.id));
-
 /** A group-thread agent with the given advertised tools (B's shape). */
-function groupCtx(agentTools: typeof CORE_TOOLS): SystemPromptContext {
+function groupCtx(
+  tools: Pick<SystemPromptContext, 'agentTools' | 'onDemandBuiltinTools'>
+): SystemPromptContext {
   return {
     ...makeCtx({
-      agentTools,
+      ...tools,
       isGroup: true,
       dispatchMode: 'mentioned',
       participantAgentIds: ['agent-self', 'agent-2', 'agent-3', 'agent-4'],
@@ -227,13 +253,13 @@ function groupCtx(agentTools: typeof CORE_TOOLS): SystemPromptContext {
 
 function cases(): Record<CaseName, Case> {
   const A = {
-    ...makeCtx({ agentTools: CORE_TOOLS }),
+    ...makeCtx({ ...ALL }),
     isDm: true,
     skillCatalog: BUILTIN_SKILLS,
   } as SystemPromptContext;
   const B = {
     ...makeCtx({
-      agentTools: CORE_TOOLS,
+      ...ALL,
       isGroup: true,
       dispatchMode: 'mentioned',
       participantAgentIds: ['agent-self', 'agent-2', 'agent-3', 'agent-4'],
@@ -244,7 +270,8 @@ function cases(): Record<CaseName, Case> {
   } as SystemPromptContext;
   const C = {
     ...makeCtx({
-      agentTools: [...CORE_TOOLS, ...MCP_TOOLS],
+      ...ALL,
+      agentTools: [...ALL.agentTools, ...MCP_TOOLS],
       isGroup: true,
       dispatchMode: 'all',
       participantAgentIds: ['agent-self', 'agent-2', 'agent-3'],
@@ -266,7 +293,7 @@ function cases(): Record<CaseName, Case> {
     skillCatalog: [...BUILTIN_SKILLS, ...USER_SKILLS],
     embeddingsEnabled: true,
   } as SystemPromptContext;
-  const helperBase = makeCtx({ agentTools: without(...SUBAGENT_DENIED_TOOL_IDS) });
+  const helperBase = makeCtx({ ...builtins(...SUBAGENT_DENIED_TOOL_IDS) });
   const D = {
     ...helperBase,
     agent: { ...helperBase.agent, parentAgentId: 'agent-orchestrator' },
@@ -284,9 +311,12 @@ function cases(): Record<CaseName, Case> {
         ),
     },
     D: { ctx: D, instructions: '' },
-    E: { ctx: groupCtx(without('tool')), instructions: '' },
-    F: { ctx: groupCtx(without('action')), instructions: '' },
-    G: { ctx: groupCtx([...CORE_TOOLS, ...LARGE_MCP_TOOLS]), instructions: '' },
+    E: { ctx: groupCtx(builtins('tool')), instructions: '' },
+    F: { ctx: groupCtx(builtins('action')), instructions: '' },
+    G: {
+      ctx: groupCtx({ ...ALL, agentTools: [...ALL.agentTools, ...LARGE_MCP_TOOLS] }),
+      instructions: '',
+    },
   };
 }
 
@@ -328,6 +358,7 @@ async function measure({ ctx, instructions }: Case): Promise<Measured> {
 const BLOCK_CEILINGS: Record<string, number> = {
   identityBlock: 339, // measured 308 in C (its long custom prompt is user content); A 151
   toolDiscoveryBlock: 428, // measured 389; 107 with tool search off
+  builtinToolsBlock: 368, // measured 334 (297 for a helper); 0 without `action` or `tool`
   operatingContextBlock: 1265, // measured 1150 (1136 in a home thread)
   goldenRulesBlock: 980, // measured 891 (778 for a helper); was 1206 with the default attitude
   howToActBlock: 429, // measured 390 for a helper, 378 otherwise
@@ -345,13 +376,13 @@ const CASE_CEILINGS: Record<
   CaseName,
   { system: number; toolsArray: number; tail: number; total: number }
 > = {
-  A: { system: 4627, toolsArray: 16314, tail: 156, total: 21096 }, // measured 4206 / 14831 / 141 / 19178
-  B: { system: 5068, toolsArray: 16314, tail: 156, total: 21537 }, // measured 4607 / 14831 / 141 / 19579
-  C: { system: 6040, toolsArray: 17027, tail: 226, total: 23293 }, // measured 5491 / 15479 / 205 / 21175
-  D: { system: 3478, toolsArray: 13808, tail: 156, total: 17442 }, // measured 3162 / 12553 / 141 / 15856
-  E: { system: 4721, toolsArray: 15872, tail: 96, total: 20689 }, // measured 4292 / 14429 / 87 / 18808
-  F: { system: 5020, toolsArray: 16113, tail: 156, total: 21288 }, // measured 4564 / 14648 / 141 / 19353
-  G: { system: 5347, toolsArray: 24758, tail: 156, total: 30260 }, // measured 4861 / 22507 / 141 / 27509
+  A: { system: 4994, toolsArray: 6826, tail: 156, total: 11975 }, // measured 4540 / 6205 / 141 / 10886
+  B: { system: 5436, toolsArray: 6826, tail: 156, total: 12416 }, // measured 4941 / 6205 / 141 / 11287
+  C: { system: 6404, toolsArray: 7539, tail: 226, total: 14167 }, // measured 5821 / 6853 / 205 / 12879
+  D: { system: 3805, toolsArray: 5949, tail: 156, total: 9909 }, // measured 3459 / 5408 / 141 / 9008
+  E: { system: 4722, toolsArray: 15866, tail: 96, total: 20683 }, // measured 4292 / 14423 / 87 / 18802
+  F: { system: 5021, toolsArray: 16107, tail: 156, total: 21282 }, // measured 4564 / 14642 / 141 / 19347
+  G: { system: 5715, toolsArray: 15270, tail: 156, total: 21139 }, // measured 5195 / 13881 / 141 / 19217
 };
 
 const MEASURED = new Map<string, Measured>();
@@ -402,6 +433,18 @@ describe('prompt token budget for representative agents', () => {
         tokens: true,
       });
     }
+  });
+
+  test('an agent with no `action` gets the on-demand built-ins sent natively, no block', () => {
+    for (const name of ['E', 'F'] as const) {
+      const m = MEASURED.get(name)!;
+      expect({ name, block: m.blocks.builtinToolsBlock }).toEqual({ name, block: 0 });
+      for (const id of ON_DEMAND_BUILTIN_TOOL_ORDER) {
+        expect({ name, id, sent: m.tools[id] !== undefined }).toEqual({ name, id, sent: true });
+      }
+    }
+    const normal = MEASURED.get('B')!;
+    for (const id of ON_DEMAND_BUILTIN_TOOL_ORDER) expect(normal.tools[id]).toBeUndefined();
   });
 
   test('the measured blocks are exactly what composeSystemPrompt sends', async () => {

@@ -40,11 +40,13 @@ function model(over: Partial<ModelRow> & { modelId: string }): ModelRow {
 async function textFor(
   toolIds: string[],
   currentModelId = 'test-strong',
-  isDm = false
+  isDm = false,
+  onDemandIds: string[] = []
 ): Promise<string | null> {
   const ctx = {
     isDm,
     agentTools: toolIds.map((id) => ({ tool: { id } })),
+    onDemandBuiltinTools: onDemandIds.map((id) => ({ tool: { id } })),
     agent: { id: 'test-agent-a', provider: 'test-provider' },
     runtimeAgent: { id: 'test-agent-a', modelId: currentModelId },
     threadId: 'thread-1111111111111-aaaaaaaaa',
@@ -71,6 +73,12 @@ describe('subagentBlock', () => {
   test('is absent without the subagent tool (helpers never have it)', async () => {
     expect(await textFor(['search', 'thread'])).toBeNull();
     expect(mockModels).not.toHaveBeenCalled();
+  });
+
+  test('renders the same text when subagent is named in the built-in tools block only', async () => {
+    const native = await textFor(['subagent']);
+    expect(native).not.toBeNull();
+    expect(await textFor(['search'], 'test-strong', false, ['subagent'])).toBe(native);
   });
 
   test('says when to run helpers in parallel and when to delegate, and when not to', async () => {

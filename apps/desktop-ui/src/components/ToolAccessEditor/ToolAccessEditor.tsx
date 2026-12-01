@@ -872,8 +872,7 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
         <p className={styles.hint}>
           All tools are callable
           {alsoBlocked.length > 0 ? ', except what the deny list below still blocks' : ''}.{' '}
-          {CORE_TOOL_IDS.size} core tools are advertised every turn; the rest are discovered on
-          demand.
+          {CORE_TOOL_IDS.size} core tools are advertised every turn; the rest are loaded on demand.
         </p>
       ) : (
         <>
@@ -881,7 +880,7 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
             Core tools are advertised by default when access permits.{' '}
             {pending.mode === 'allow_list'
               ? 'Selected on-demand tools are pinned into every turn.'
-              : 'Other allowed tools are discovered when needed.'}
+              : 'Other allowed tools are loaded when needed.'}
           </p>
           <input
             type="search"
@@ -983,7 +982,7 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
                                     {tool.description || `Tool identifier: ${tool.id}.`}
                                     {CORE_TOOL_IDS.has(tool.id)
                                       ? ' This core tool is advertised every turn.'
-                                      : ' This tool is discovered when needed.'}
+                                      : ' This tool is loaded when needed.'}
                                     {kind ? ` Supports scoped ${kind} rules.` : ''}
                                     {always
                                       ? ' Agents always have it, to find tools and tell the time.'

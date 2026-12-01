@@ -111,7 +111,7 @@ People (the panel, the CLI) may also pass `thread_id` and `agent_id` on create
 
 ## Fields not listed in the schema
 
-To keep every turn small, the advertised schema leaves out `calendar_id`
+To keep it small, the advertised schema leaves out `calendar_id`
 (create, update), list's `status` and `mine`, runs' `limit` and `before`, and
 create's `thread_id` and `agent_id` (people only). They work exactly as
 described above: pass them as normal fields.

@@ -17,7 +17,7 @@ working. Its report comes back to you on its own.
 | `models` | The models your helpers can run on (your provider): ids, tags, yours  | none                                                         |
 
 `pause`'s `for` and `until` are left out of the advertised schema to keep
-every turn small; pass them as normal fields.
+it small; pass them as normal fields.
 `tool({op: "schema", name: "subagent"})` returns their full schemas as
 `unlisted_parameters`.
 

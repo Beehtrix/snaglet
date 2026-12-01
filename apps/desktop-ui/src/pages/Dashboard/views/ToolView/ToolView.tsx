@@ -354,9 +354,7 @@ export const ToolView: FC<ToolViewProps> = ({ tool, onEdit }) => {
               <span
                 className={`${styles.exposureBadge} ${isCoreTool ? styles.exposureCore : ''}`}
                 title={
-                  isCoreTool
-                    ? 'Advertised to agents on every turn'
-                    : 'Discovered by agents when needed'
+                  isCoreTool ? 'Advertised to agents on every turn' : 'Loaded by agents when needed'
                 }
               >
                 {isCoreTool ? 'core' : 'on demand'}

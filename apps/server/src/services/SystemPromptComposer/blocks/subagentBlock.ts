@@ -1,7 +1,8 @@
 /**
  * subagentBlock — when and how to hand work to subagent helpers.
  *
- * Gated on the `subagent` tool, so helpers themselves (denied it) and agents
+ * Gated on the `subagent` tool, advertised or named in builtinToolsBlock, so
+ * helpers themselves (denied it) and agents
  * without it never see it. It carries no model list: the agent looks the
  * models up with `subagent` op "models" (subagents/helperModels), the same set
  * `op:start` accepts, so the prompt stays small and never goes stale.
@@ -9,6 +10,7 @@
  * Constant text once the tool is present: stable per agent.
  */
 import type { BlockBuilder } from '../types';
+import { canReachBuiltin } from './builtinToolsBlock';
 
 // When and why to use a helper: it chooses a mechanism, not a management
 // style. What a helper is and the op mechanics (start several in one turn,
@@ -32,7 +34,8 @@ const GUIDANCE = `${PART_1}${TEAMMATE_LINE}${PART_2}`;
 const DM_GUIDANCE = `${PART_1}${PART_2}`;
 
 export const subagentBlock: BlockBuilder = async (ctx) => {
-  if (!ctx.agentTools?.some((at) => at.tool.id === 'subagent')) return null;
+  // Reachable natively or named in builtinToolsBlock.
+  if (!canReachBuiltin(ctx, 'subagent')) return null;
   // No cache_control here — composeSystemPrompt places the single system
   // breakpoint on whichever block renders last.
   return { type: 'text', text: ctx.isDm ? DM_GUIDANCE : GUIDANCE };

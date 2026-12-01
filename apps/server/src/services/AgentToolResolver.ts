@@ -24,6 +24,8 @@ import {
   ACCESS_GATED_CORE_TOOL_IDS,
   CORE_TOOL_IDS,
   CORE_TOOL_ORDER,
+  ON_DEMAND_BUILTIN_TOOL_IDS,
+  ON_DEMAND_BUILTIN_TOOL_ORDER,
 } from '@snaglet/shared/constants';
 import { getToolAvailability } from '@server/services/ToolAvailabilityService';
 import { mcpService, type McpToolDef } from '@server/services/McpService';
@@ -505,31 +507,56 @@ export function resolveAgentToolsForExecution(
   });
 }
 
+/** What one run's catalog selection produces. */
+export interface AgentToolCatalog {
+  /** The schemas sent to the model, in CORE_TOOL_ORDER then catalog order. */
+  advertisedTools: ResolvedAgentTool[];
+  /**
+   * ON_DEMAND_BUILTIN_TOOL_ORDER tools the agent reaches but is not sent as
+   * schemas: builtinToolsBlock names them in the system prompt. In
+   * ON_DEMAND_BUILTIN_TOOL_ORDER; never overlaps `advertisedTools`.
+   */
+  onDemandBuiltinTools: ResolvedAgentTool[];
+}
+
+/** Both are needed to call a tool that is not in the list: schema, then action. */
+const GATEWAY_TOOL_IDS = ['action', 'tool'] as const;
+
 /**
- * Select the schemas sent to the model for one run. Does not mutate access:
- * the stable core is advertised and explicit allow-list entries pin extras.
- * The set is fixed for the whole run (a tool fetched with tool(op:schema) goes
- * through the `action` gateway) so the cached prefix stays warm. In allow-list
- * mode the computer primitives stay hidden unless explicitly granted; other
- * core calls keep the call-time confirmation escalation.
+ * Select the schemas sent to the model for one run, and the built-in tools
+ * the prompt names instead. Does not mutate access: the stable core is
+ * advertised and explicit allow-list entries pin extras. The set is fixed for
+ * the whole run (a tool fetched with tool(op:schema) goes through the
+ * `action` gateway) so the cached prefix stays warm. In allow-list mode the
+ * computer primitives stay hidden unless explicitly granted; other core calls
+ * keep the call-time confirmation escalation.
+ *
+ * Whether the agent reaches an ON_DEMAND_BUILTIN_TOOL_IDS tool is decided by
+ * the same rule a core tool is advertised by: `(core && (allowed ||
+ * (allow_list && !accessGatedCore))) || (pinned && allowed)`, and in strict
+ * mode `(pinned && allowed) || rider`. A reached one is sent natively when it
+ * is pinned (explicitly listed and allowed) or when the agent lacks `action`
+ * or `tool` (no two-call path, so it could not call it on demand); otherwise
+ * it goes to `onDemandBuiltinTools` and the prompt names it.
  */
-export function selectAdvertisedAgentTools({
+export function selectAgentToolCatalog({
   allowedTools,
   executionTools,
   access,
   advertiseAllowedOnly = false,
-}: SelectAdvertisedAgentToolsOptions): ResolvedAgentTool[] {
+}: SelectAdvertisedAgentToolsOptions): AgentToolCatalog {
   const allowedById = new Map(allowedTools.map((entry) => [entry.tool.id, entry]));
   const activeToolIds = new Set(executionTools.map((entry) => entry.tool.id));
   const strict = advertiseAllowedOnly && access.mode === 'allow_list';
-  const selected: ResolvedAgentTool[] = [];
+  const reached: Array<{ entry: ResolvedAgentTool; pinnedAllowed: boolean }> = [];
 
   for (const entry of executionTools) {
     const { tool } = entry;
     const allowed = allowedById.has(tool.id);
-    const core = CORE_TOOL_IDS.has(tool.id);
+    // The on-demand built-ins are reached by the core rule.
+    const core = CORE_TOOL_IDS.has(tool.id) || ON_DEMAND_BUILTIN_TOOL_IDS.has(tool.id);
     const accessGatedCore = ACCESS_GATED_CORE_TOOL_IDS.has(tool.id);
-    const pinned = explicitlyListed(tool, access, activeToolIds);
+    const pinnedAllowed = allowed && explicitlyListed(tool, access, activeToolIds);
 
     if (strict) {
       // Opt-in small-model trim: exactly the allow list ∩ reachable tools,
@@ -537,7 +564,7 @@ export function selectAdvertisedAgentTools({
       // when they ride, so a strict advertisement is always a subset of the
       // default branch below — it can only ever narrow.
       const rider = STRICT_ADVERTISEMENT_RIDER_TOOL_IDS.has(tool.id) && !accessGatedCore;
-      if ((pinned && allowed) || rider) selected.push(entry);
+      if (pinnedAllowed || rider) reached.push({ entry, pinnedAllowed });
       continue;
     }
 
@@ -546,18 +573,47 @@ export function selectAdvertisedAgentTools({
     // tools stay visible but preserve the existing call-time ask escalation.
     const advertiseCore = core && (allowed || (access.mode === 'allow_list' && !accessGatedCore));
 
-    if (advertiseCore || (pinned && allowed)) selected.push(entry);
+    if (advertiseCore || pinnedAllowed) reached.push({ entry, pinnedAllowed });
   }
 
-  return orderAdvertisedTools(selected);
+  const reachedIds = new Set(reached.map(({ entry }) => entry.tool.id));
+  const twoCallPath = GATEWAY_TOOL_IDS.every((id) => reachedIds.has(id));
+  const advertised: ResolvedAgentTool[] = [];
+  const onDemand: ResolvedAgentTool[] = [];
+  for (const { entry, pinnedAllowed } of reached) {
+    const namedInPrompt =
+      twoCallPath && !pinnedAllowed && ON_DEMAND_BUILTIN_TOOL_IDS.has(entry.tool.id);
+    (namedInPrompt ? onDemand : advertised).push(entry);
+  }
+  return {
+    advertisedTools: orderAdvertisedTools(advertised),
+    onDemandBuiltinTools: onDemand.sort(
+      (a, b) => ON_DEMAND_POSITION.get(a.tool.id)! - ON_DEMAND_POSITION.get(b.tool.id)!
+    ),
+  };
 }
 
-const CORE_POSITION = new Map(CORE_TOOL_ORDER.map((id, index) => [id, index]));
+/** The schemas sent to the model for one run (selectAgentToolCatalog). */
+export function selectAdvertisedAgentTools(
+  options: SelectAdvertisedAgentToolsOptions
+): ResolvedAgentTool[] {
+  return selectAgentToolCatalog(options).advertisedTools;
+}
+
+const ON_DEMAND_POSITION = new Map(ON_DEMAND_BUILTIN_TOOL_ORDER.map((id, index) => [id, index]));
+
+// An on-demand built-in sent natively (no gateway, or pinned) sorts right
+// after the core tools, in ON_DEMAND_BUILTIN_TOOL_ORDER.
+const CORE_POSITION = new Map([
+  ...CORE_TOOL_ORDER.map((id, index) => [id, index] as const),
+  ...ON_DEMAND_BUILTIN_TOOL_ORDER.map((id, index) => [id, CORE_TOOL_ORDER.length + index] as const),
+]);
 
 /**
- * Core tools first, in CORE_TOOL_ORDER; every other tool after them in the
- * order it arrived (catalog order). Stable, so the cached tools prefix is the
- * same for every agent with the same core set.
+ * Core tools first, in CORE_TOOL_ORDER, then any natively sent on-demand
+ * built-ins in ON_DEMAND_BUILTIN_TOOL_ORDER; every other tool after them in
+ * the order it arrived (catalog order). Stable, so the cached tools prefix is
+ * the same for every agent with the same core set.
  */
 export function orderAdvertisedTools(tools: ResolvedAgentTool[]): ResolvedAgentTool[] {
   return tools
@@ -612,6 +668,8 @@ export interface AdvertisedAgentToolSets {
   executionTools: ResolvedAgentTool[];
   /** The schemas actually put on the wire. */
   advertisedTools: ResolvedAgentTool[];
+  /** Reached built-ins named in the prompt instead (selectAgentToolCatalog). */
+  onDemandBuiltinTools: ResolvedAgentTool[];
 }
 
 /**
@@ -625,7 +683,7 @@ export async function resolveAdvertisedAgentToolSets(
   { access, modelSupportsTools = true, ...options }: ResolveAdvertisedAgentToolSetsOptions
 ): Promise<AdvertisedAgentToolSets> {
   if (!modelSupportsTools) {
-    return { allowedTools: [], executionTools: [], advertisedTools: [] };
+    return { allowedTools: [], executionTools: [], advertisedTools: [], onDemandBuiltinTools: [] };
   }
   // `skill` exists only for agents with a skill assigned somewhere.
   // Keyed on the agent alone — never thread state — so the advertised
@@ -646,7 +704,7 @@ export async function resolveAdvertisedAgentToolSets(
   return {
     allowedTools,
     executionTools,
-    advertisedTools: selectAdvertisedAgentTools({
+    ...selectAgentToolCatalog({
       allowedTools,
       executionTools,
       access,

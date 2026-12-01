@@ -6,9 +6,9 @@ tools it may call and which ones ask you first.
 ## Using it
 
 - The **Tools** view lists every built-in tool. **New tool** there makes a custom tool.
-- An agent sees a core set of tools and searches for the rest, so it reaches any tool its access
-  allows. When nothing fits, it can write a custom tool. A guarded agent asks first, because the
-  code runs as you.
+- An agent is sent a core set of tools every turn, has the other built-in tools named in its
+  prompt, and searches for the rest, so it reaches any tool its access allows. When nothing fits,
+  it can write a custom tool. A guarded agent asks first, because the code runs as you.
 - Servers in the **MCP** view add their tools when enabled globally and for the agent.
 - If an agent says a tool is blocked by its permissions, allow it on its **Capabilities** tab.
 
@@ -217,17 +217,28 @@ Server paths are relative to `apps/server/src/services/`.
 
 ### Core and on-demand tools
 
-- `CORE_TOOL_ORDER` in `packages/shared/constants/toolCatalog.ts` lists the tools whose schemas
-  go to the model every turn.
-- Others are found on demand: `tool` with `op: "search"`, then `op: "schema"`, then
-  `action({ tool, params })`, which runs the same checks as a direct call.
+- `CORE_TOOL_ORDER` in `packages/shared/constants/toolCatalog.ts` lists the 12 tools whose
+  schemas go to the model every turn: `action`, `search`, `file`, `shell`, `doc`, `table`,
+  `memory`, `get_current_datetime`, `tool`, `ask`, `web_fetch`, `skill` (`skill` only for an
+  agent with a skill assigned).
+- `ON_DEMAND_BUILTIN_TOOL_ORDER` lists the other 15 built-in tools (`thread`, `subagent`,
+  `calendar`, `node`, `agent` and more). They send no schema. The `## More built-in tools` block
+  (`SystemPromptComposer/blocks/builtinToolsBlock.ts`) names each one the agent can reach, one
+  line per tool, in that fixed order. The agent calls `tool` with `op: "schema"`, then
+  `action({ tool, params })`, with no search.
+- All other tools (MCP, custom, the rest of the registry) are found on demand: `tool` with
+  `op: "search"`, then `op: "schema"`, then `action`.
+- `action` runs the same checks as a direct call. An allow list can pin any allowed tool into
+  the list.
 - Add a core tool only when most agents need it on most turns: each adds its schema to every
-  request.
+  request. A built-in tool most agents need only sometimes goes in the on-demand list, with a
+  one-line summary for the block.
 
 ### Tool discovery
 
 - Agents must search before saying they can't do something. The rule lives in
-  `SystemPromptComposer/blocks/toolDiscoveryBlock.ts` and the `tool` description.
+  `SystemPromptComposer/blocks/toolDiscoveryBlock.ts` and the `tool` description. The on-demand
+  built-ins skip the search: `builtinToolsBlock` already names them.
 - A call to a tool the run didn't load is looked up once
   (`SocketService/handlers/chatPhases/toolDispatch.ts`): a reachable tool runs, a blocked one is
   refused with where to allow it.

@@ -135,7 +135,12 @@ beforeEach(() => {
     async (_agentId: string, opts: { access: { denyList?: string[] } }) => {
       const deny = new Set(opts.access.denyList ?? []);
       const reachable = advertised.filter((at) => !deny.has(at.tool.id));
-      return { allowedTools: reachable, executionTools: reachable, advertisedTools: reachable };
+      return {
+        allowedTools: reachable,
+        executionTools: reachable,
+        advertisedTools: reachable,
+        onDemandBuiltinTools: [],
+      };
     }
   );
 });

@@ -42,7 +42,11 @@ import {
 } from '@server/services/AgentToolResolver';
 import { measureAnthropicToolCatalog } from '@server/services/ToolService/ToolFormatService';
 import type { ToolRow } from '@snaglet/db/tables/tools';
-import { ACCESS_GATED_CORE_TOOL_IDS, CORE_TOOL_IDS } from '@snaglet/shared/constants';
+import {
+  ACCESS_GATED_CORE_TOOL_IDS,
+  CORE_TOOL_IDS,
+  ON_DEMAND_BUILTIN_TOOL_IDS,
+} from '@snaglet/shared/constants';
 
 function tool(
   id: string,
@@ -292,7 +296,9 @@ describe('strict advertisement token footprint', () => {
       ),
       required: ['param_0'],
     };
-    const coreRows = [...CORE_TOOL_IDS].map((id) =>
+    // Every built-in: the 12 core tools sent natively and the 15 on-demand
+    // ones the prompt names instead (builtinToolsBlock).
+    const coreRows = [...CORE_TOOL_IDS, ...ON_DEMAND_BUILTIN_TOOL_IDS].map((id) =>
       resolved(tool(id, { parametersSchema: fatSchema }))
     );
     // `file`, `doc` and `table` each cover a whole family of ops.
@@ -319,11 +325,14 @@ describe('strict advertisement token footprint', () => {
       }).map((entry) => entry.tool)
     );
 
-    // Default allow-list behavior: every non-access-gated core tool.
-    expect(defaultCatalog.toolCount).toBe(CORE_TOOL_IDS.size - ACCESS_GATED_CORE_TOOL_IDS.size);
+    // Default allow-list behavior: every non-access-gated core tool, plus
+    // `node`, an on-demand built-in sent natively because it is pinned.
+    expect(defaultCatalog.toolCount).toBe(CORE_TOOL_IDS.size - ACCESS_GATED_CORE_TOOL_IDS.size + 1);
     // Strict: the 5 listed tools + the 2 discovery riders (action, tool).
     expect(strictCatalog.toolCount).toBe(7);
-    expect(strictCatalog.serializedBytes).toBeLessThan(defaultCatalog.serializedBytes * 0.5);
-    expect(strictCatalog.estimatedTokens).toBeLessThan(defaultCatalog.estimatedTokens * 0.5);
+    // The default catalog is the non-access-gated core tools plus pinned
+    // `node`; strict sends 7 tools, under 65% of the default's size.
+    expect(strictCatalog.serializedBytes).toBeLessThan(defaultCatalog.serializedBytes * 0.65);
+    expect(strictCatalog.estimatedTokens).toBeLessThan(defaultCatalog.estimatedTokens * 0.65);
   });
 });

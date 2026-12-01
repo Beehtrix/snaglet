@@ -23,7 +23,7 @@ restore's `container_id`, tree's `container_id`) are accepted too.
 
 ### Fields not listed in the schema
 
-To keep every turn small, the advertised schema leaves out `kind` (move,
+To keep it small, the advertised schema leaves out `kind` (move,
 rename and archive: a kind hint, `doc`, `container`, `thread` or `node`, when
 a path is ambiguous; archive with `container` checks the target is one),
 `include_archived` (get: return an archived node), `allow_archived` (move,

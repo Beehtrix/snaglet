@@ -4,7 +4,12 @@
  * their arrival order. One constant, so the cached tools prefix is the same
  * for every agent with the same core set.
  */
-import { CORE_TOOL_IDS, CORE_TOOL_ORDER } from '@snaglet/shared/constants';
+import {
+  CORE_TOOL_IDS,
+  CORE_TOOL_ORDER,
+  ON_DEMAND_BUILTIN_TOOL_IDS,
+  ON_DEMAND_BUILTIN_TOOL_ORDER,
+} from '@snaglet/shared/constants';
 import { orderAdvertisedTools } from '@server/services/AgentToolResolver';
 import type { ResolvedAgentTool } from '@server/services/AgentToolResolver';
 
@@ -30,8 +35,25 @@ describe('CORE_TOOL_ORDER', () => {
       'search',
       'file',
       'shell',
-      'node',
       'doc',
+      'table',
+    ]);
+  });
+
+  it('is exactly the twelve core tools, skill last', () => {
+    expect([...CORE_TOOL_ORDER]).toEqual([
+      'action',
+      'search',
+      'file',
+      'shell',
+      'doc',
+      'table',
+      'memory',
+      'get_current_datetime',
+      'tool',
+      'ask',
+      'web_fetch',
+      'skill',
     ]);
   });
 
@@ -40,7 +62,48 @@ describe('CORE_TOOL_ORDER', () => {
   });
 });
 
+describe('ON_DEMAND_BUILTIN_TOOL_ORDER', () => {
+  it('lists the fifteen on-demand built-ins in the block order', () => {
+    expect([...ON_DEMAND_BUILTIN_TOOL_ORDER]).toEqual([
+      'thread',
+      'subagent',
+      'calendar',
+      'automation',
+      'node',
+      'container',
+      'agent',
+      'web_search',
+      'hook',
+      'custom_tool',
+      'mcp',
+      'model',
+      'update_plan',
+      'resolve_path',
+      'orient',
+    ]);
+    expect(Object.isFrozen(ON_DEMAND_BUILTIN_TOOL_ORDER)).toBe(true);
+    expect([...ON_DEMAND_BUILTIN_TOOL_IDS].sort()).toEqual(
+      [...ON_DEMAND_BUILTIN_TOOL_ORDER].sort()
+    );
+  });
+
+  it('never overlaps the core set', () => {
+    for (const id of ON_DEMAND_BUILTIN_TOOL_ORDER) expect(CORE_TOOL_IDS.has(id)).toBe(false);
+  });
+});
+
 describe('orderAdvertisedTools', () => {
+  it('puts natively sent on-demand built-ins right after core, in their order', () => {
+    const input = ['zeta_tool', 'orient', 'doc', 'thread', 'action'].map(entry);
+    expect(ids(orderAdvertisedTools(input))).toEqual([
+      'action',
+      'doc',
+      'thread',
+      'orient',
+      'zeta_tool',
+    ]);
+  });
+
   it('sorts core tools by CORE_TOOL_ORDER regardless of catalog order', () => {
     const alphabetical = [...CORE_TOOL_ORDER].sort().map(entry);
     const reversed = [...CORE_TOOL_ORDER].reverse().map(entry);

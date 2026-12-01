@@ -56,7 +56,7 @@ import { resolveAdvertisedAgentToolSets } from '@server/services/AgentToolResolv
 import { composeSystemPrompt } from '@server/services/SystemPromptComposer/composeSystemPrompt';
 import type { ToolRow } from '@snaglet/db/tables/tools';
 import type { ToolAccessConfig } from '@snaglet/shared/types';
-import { CORE_TOOL_ORDER } from '@snaglet/shared/constants';
+import { CORE_TOOL_ORDER, ON_DEMAND_BUILTIN_TOOL_ORDER } from '@snaglet/shared/constants';
 import { makeCtx } from './composeFixtures';
 
 function row(id: string, tier: 'core' | 'standard' = 'core'): ToolRow {
@@ -80,10 +80,12 @@ function row(id: string, tier: 'core' | 'standard' = 'core'): ToolRow {
   } as ToolRow;
 }
 
-// The real core set (minus `skill`, which needs an assigned skill) plus two
-// on-demand tools, one of them the theme tool from the incident.
+// The real core set (minus `skill`, which needs an assigned skill), the
+// built-ins the prompt names instead of sending, plus two on-demand tools,
+// one of them the theme tool from the incident.
 const CATALOG = [
   ...CORE_TOOL_ORDER.filter((id) => id !== 'skill').map((id) => row(id)),
+  ...ON_DEMAND_BUILTIN_TOOL_ORDER.map((id) => row(id, 'standard')),
   row('change_color_theme', 'standard'),
   row('browser', 'standard'),
 ];
@@ -126,11 +128,19 @@ async function composeFor({ access, strict = false }: Case) {
     mcpServers: null,
     parentAgentId: null,
   });
-  const { advertisedTools } = await resolveAdvertisedAgentToolSets('agent-self', { access });
-  const ctx = makeCtx({ agentTools: advertisedTools });
+  const { advertisedTools, onDemandBuiltinTools } = await resolveAdvertisedAgentToolSets(
+    'agent-self',
+    { access }
+  );
+  const ctx = makeCtx({ agentTools: advertisedTools, onDemandBuiltinTools });
   ctx.agent = { ...ctx.agent, name: 'Clio' };
   const blocks = await composeSystemPrompt(ctx);
-  return { advertisedTools, blocks, text: blocks.map((b) => b.text).join('\n\n') };
+  return {
+    advertisedTools,
+    onDemandBuiltinTools,
+    blocks,
+    text: blocks.map((b) => b.text).join('\n\n'),
+  };
 }
 
 beforeEach(() => {
@@ -171,9 +181,17 @@ describe('tool discovery rule in the composed prompt', () => {
     expect(text).toContain('you can create one with `custom_tool` (op `create`');
   });
 
-  it('adapts when custom_tool is denied: the user adds the tool instead', async () => {
-    const { advertisedTools, text } = await composeFor(MODES[3]!);
+  it('offers it when custom_tool is reached only through the built-in tools block', async () => {
+    const { advertisedTools, onDemandBuiltinTools, text } = await composeFor(MODES[0]!);
     expect(advertisedTools.map((at) => at.tool.id)).not.toContain('custom_tool');
+    expect(onDemandBuiltinTools.map((at) => at.tool.id)).toContain('custom_tool');
+    expect(text).toContain('- `custom_tool`: write a new TypeScript tool.');
+  });
+
+  it('adapts when custom_tool is denied: the user adds the tool instead', async () => {
+    const { advertisedTools, onDemandBuiltinTools, text } = await composeFor(MODES[3]!);
+    expect(advertisedTools.map((at) => at.tool.id)).not.toContain('custom_tool');
+    expect(onDemandBuiltinTools.map((at) => at.tool.id)).not.toContain('custom_tool');
     expect(text).not.toContain('you can create one with `custom_tool`');
     expect(text).toContain('Tools view → New tool');
     expect(text).toContain('Agents → Clio → Capabilities');

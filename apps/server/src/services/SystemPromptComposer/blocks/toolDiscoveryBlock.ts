@@ -20,12 +20,14 @@
  * Branches only on agent-fixed facts, so the bytes stay in the cached prefix:
  * helper or not, the agent's name, and whether `tool`, `action` and
  * `custom_tool` are in its advertised set (the base-access catalog, identical
- * in every thread). A run whose model cannot call tools advertises nothing and
+ * in every thread; `custom_tool` also counts when builtinToolsBlock names
+ * it). A run whose model cannot call tools advertises nothing and
  * gets no block. Without `tool` the block never tells the agent to search.
  */
 
 import type { ResolvedAgentTool } from '@server/services/AgentToolResolver';
 import { isHelperRun } from '../helperRun';
+import { canReachBuiltin } from './builtinToolsBlock';
 import type { BlockBuilder } from '../types';
 
 /** Ids as they exist in the registry; the block test checks each one. */
@@ -104,7 +106,8 @@ export const toolDiscoveryBlock: BlockBuilder = async (ctx) => {
   const facts: Facts = {
     helper: isHelperRun(ctx),
     gateway: has(tools, GATEWAY_TOOL_ID),
-    create: has(tools, CREATE_TOOL_ID),
+    // Advertised, or named in builtinToolsBlock (same base-access source).
+    create: canReachBuiltin(ctx, CREATE_TOOL_ID),
     capabilities: capabilitiesPath(ctx.agent?.name),
   };
   // The heading and intro open the block without a blank line between them.
