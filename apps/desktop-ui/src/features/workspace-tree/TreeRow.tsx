@@ -719,7 +719,7 @@ export function TreeRow(props: TreeRowProps) {
           )}
           {projectIsEmpty && (
             <div role="group" className={styles.indentGuide} style={guideStyle(depth)}>
-              <div className={styles.taskHint} style={{ paddingLeft: rowIndent(depth + 1) }}>
+              <div className={styles.groupHint} style={{ paddingLeft: rowIndent(depth + 1) }}>
                 Empty project · use + to add
               </div>
             </div>

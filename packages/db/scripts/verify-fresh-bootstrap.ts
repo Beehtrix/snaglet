@@ -137,9 +137,9 @@ async function main(): Promise<void> {
     );
     assert(remote[0]?.count === '0', 'remote embedding models still active');
 
-    // 3c. Workspace taxonomy: container category (and no phase column), doc
-    // task fields (and no subtype column), the placement_events history table,
-    // and no tasks table.
+    // 3c. Workspace taxonomy: container category (and no phase column), no
+    // doc work-item columns, the placement_events history table, and no tasks
+    // table.
     const { rows: catCol } = await db.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
        WHERE table_schema='public' AND table_name='containers'
@@ -166,13 +166,7 @@ async function main(): Promise<void> {
        WHERE table_schema='public' AND table_name='docs'
          AND column_name IN ('due_at','assigned_to','priority')`
     );
-    assert(docCol[0]?.n === '3', 'docs task-field columns missing');
-
-    const { rows: subtypeCol } = await db.query<{ n: string }>(
-      `SELECT COUNT(*)::text AS n FROM information_schema.columns
-       WHERE table_schema='public' AND table_name='docs' AND column_name='subtype'`
-    );
-    assert(subtypeCol[0]?.n === '0', 'docs.subtype column must not exist');
+    assert(docCol[0]?.n === '0', 'docs must have no due_at, assigned_to or priority column');
 
     const { rows: peTable } = await db.query<{ present: boolean }>(
       `SELECT to_regclass('public.placement_events') IS NOT NULL AS present`
@@ -762,8 +756,8 @@ async function main(): Promise<void> {
         hnswIndex: true,
         hnswEfSearch: 100,
         localModelSeeded: true,
-        categoriesTaskFields: true,
-        docSubtypeDropped: true,
+        containerCategory: true,
+        docWorkItemFieldsDropped: true,
         placementEvents: true,
         projectScopes: true,
         nodeTypeEnumLabels: wantLabels.length,

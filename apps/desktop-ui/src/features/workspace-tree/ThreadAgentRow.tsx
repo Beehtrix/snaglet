@@ -97,7 +97,7 @@ export function ThreadAgentRow({ thread, entry, depth }: ThreadAgentRowProps) {
       aria-level={depth + 1}
     >
       <div
-        className={`${styles.row} ${styles.rowTask}`}
+        className={`${styles.row} ${styles.rowNested}`}
         style={{ paddingLeft: rowIndent(depth) }}
         onClick={(e) => {
           e.stopPropagation();
@@ -129,7 +129,7 @@ export function ThreadAgentRow({ thread, entry, depth }: ThreadAgentRowProps) {
         <div role="group">
           {/* Memories category */}
           <div
-            className={styles.taskGroupHeader}
+            className={styles.groupHeader}
             style={{ paddingLeft: 8 + (depth + 1) * 14 }}
             role="button"
             aria-expanded={memoriesOpen}
@@ -148,16 +148,16 @@ export function ThreadAgentRow({ thread, entry, depth }: ThreadAgentRowProps) {
             <span className={styles.chevron} aria-hidden>
               <LeafToggle open={memoriesOpen} className={styles.leafToggle} />
             </span>
-            <span className={styles.taskGroupLabel}>Memories</span>
-            {memories !== null && <span className={styles.taskGroupCount}>{memories.length}</span>}
+            <span className={styles.groupLabel}>Memories</span>
+            {memories !== null && <span className={styles.groupCount}>{memories.length}</span>}
           </div>
           {memoriesOpen && memories === null && (
-            <div className={styles.taskHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
+            <div className={styles.groupHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
               Loading…
             </div>
           )}
           {memoriesOpen && memories !== null && memories.length === 0 && (
-            <div className={styles.taskHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
+            <div className={styles.groupHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
               No memories
             </div>
           )}
@@ -167,7 +167,7 @@ export function ThreadAgentRow({ thread, entry, depth }: ThreadAgentRowProps) {
               return (
                 <div
                   key={m.id}
-                  className={`${styles.row} ${styles.rowTask}`}
+                  className={`${styles.row} ${styles.rowNested}`}
                   style={{ paddingLeft: 8 + (depth + 2) * 14 }}
                   draggable
                   onDragStart={(e) =>
@@ -197,7 +197,7 @@ export function ThreadAgentRow({ thread, entry, depth }: ThreadAgentRowProps) {
 
           {/* Thread summaries category */}
           <div
-            className={styles.taskGroupHeader}
+            className={styles.groupHeader}
             style={{ paddingLeft: 8 + (depth + 1) * 14 }}
             role="button"
             aria-expanded={summariesOpen}
@@ -216,18 +216,16 @@ export function ThreadAgentRow({ thread, entry, depth }: ThreadAgentRowProps) {
             <span className={styles.chevron} aria-hidden>
               <LeafToggle open={summariesOpen} className={styles.leafToggle} />
             </span>
-            <span className={styles.taskGroupLabel}>Thread summaries</span>
-            {summaries !== null && (
-              <span className={styles.taskGroupCount}>{summaries.length}</span>
-            )}
+            <span className={styles.groupLabel}>Thread summaries</span>
+            {summaries !== null && <span className={styles.groupCount}>{summaries.length}</span>}
           </div>
           {summariesOpen && summaries === null && (
-            <div className={styles.taskHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
+            <div className={styles.groupHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
               Loading…
             </div>
           )}
           {summariesOpen && summaries !== null && summaries.length === 0 && (
-            <div className={styles.taskHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
+            <div className={styles.groupHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
               No summaries
             </div>
           )}
@@ -238,7 +236,7 @@ export function ThreadAgentRow({ thread, entry, depth }: ThreadAgentRowProps) {
               return (
                 <div
                   key={s.id}
-                  className={`${styles.row} ${styles.rowTask}`}
+                  className={`${styles.row} ${styles.rowNested}`}
                   style={{ paddingLeft: 8 + (depth + 2) * 14 }}
                   draggable
                   onDragStart={(e) =>
@@ -268,7 +266,7 @@ export function ThreadAgentRow({ thread, entry, depth }: ThreadAgentRowProps) {
 
           {/* Runs category — drag-only chips (agent name + run id) */}
           <div
-            className={styles.taskGroupHeader}
+            className={styles.groupHeader}
             style={{ paddingLeft: 8 + (depth + 1) * 14 }}
             role="button"
             aria-expanded={runsOpen}
@@ -287,16 +285,16 @@ export function ThreadAgentRow({ thread, entry, depth }: ThreadAgentRowProps) {
             <span className={styles.chevron} aria-hidden>
               <LeafToggle open={runsOpen} className={styles.leafToggle} />
             </span>
-            <span className={styles.taskGroupLabel}>Runs</span>
-            {runs !== null && <span className={styles.taskGroupCount}>{runs.length}</span>}
+            <span className={styles.groupLabel}>Runs</span>
+            {runs !== null && <span className={styles.groupCount}>{runs.length}</span>}
           </div>
           {runsOpen && runs === null && (
-            <div className={styles.taskHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
+            <div className={styles.groupHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
               Loading…
             </div>
           )}
           {runsOpen && runs !== null && runs.length === 0 && (
-            <div className={styles.taskHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
+            <div className={styles.groupHint} style={{ paddingLeft: 8 + (depth + 2) * 14 }}>
               No runs
             </div>
           )}
@@ -310,7 +308,7 @@ export function ThreadAgentRow({ thread, entry, depth }: ThreadAgentRowProps) {
               return (
                 <div
                   key={run.id}
-                  className={`${styles.row} ${styles.rowTask}`}
+                  className={`${styles.row} ${styles.rowNested}`}
                   style={{ paddingLeft: 8 + (depth + 2) * 14 }}
                   draggable
                   data-run-id={run.id}

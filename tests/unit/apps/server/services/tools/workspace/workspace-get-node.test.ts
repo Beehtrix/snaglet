@@ -51,17 +51,4 @@ describe('get_node — generic node', () => {
     const result = await executeGetNode({ node_id: 'doc-1' });
     expect(result.rawContent.revision).toBeNull();
   });
-
-  it('does not select or return the legacy doc task fields (tasks are table rows)', async () => {
-    mockPoolQuery.mockResolvedValue({
-      rows: [nodeRow({ id: 'doc-1', type: 'doc', title: 'Notes' })],
-    });
-
-    const result = await executeGetNode({ node_id: 'doc-1' });
-    const sql = String(mockPoolQuery.mock.calls[0][0]);
-    for (const field of ['due_at', 'assigned_to', 'priority']) {
-      expect(sql).not.toContain(field);
-      expect(result.rawContent).not.toHaveProperty(field);
-    }
-  });
 });

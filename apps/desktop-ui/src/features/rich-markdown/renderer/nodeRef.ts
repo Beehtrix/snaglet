@@ -38,7 +38,7 @@ export const INCLUDABLE_KINDS = new Set(['page', 'doc']);
 // not become a chip. Runs aren't `public.nodes` rows, so they form no
 // `links` edge.
 const LEGACY_KINDS_ALT =
-  'page|container|library_node|thread_summary|thread|message|memory|agent|task|project|tool|doc|image|sketch|post|run';
+  'page|container|library_node|thread_summary|thread|message|memory|agent|project|tool|doc|image|sketch|post|run';
 
 // Longest prefixes first so `thread_summary` isn't matched as `thread`.
 // Exported for the bare-id remark plugin.
@@ -55,7 +55,6 @@ export const PREFIXED_KINDS = Object.freeze([
   // unavailable pill rather than raw text or a dead link.
   'sketch',
   'post',
-  'task',
   'tool',
   'doc',
 ] as const);
@@ -65,7 +64,7 @@ const LEGACY_SCHEME_RE = new RegExp(`^(${LEGACY_KINDS_ALT}):`, 'i');
 const PREFIXED_KIND_RE = new RegExp(`^(${PREFIXED_KINDS_ALT})-`, 'i');
 
 // The two id body shapes: `generateId` (timestamp millis + base36) and UUID
-// v4. Anything else after the prefix (`task-foo`, a half-typed id) stays
+// v4. Anything else after the prefix (`doc-foo`, a half-typed id) stays
 // plain text.
 const TIMESTAMP_ID_BODY_SOURCE = '\\d{10,}-[A-Za-z0-9]+';
 const UUID_BODY_SOURCE =
@@ -83,7 +82,7 @@ const TABLE_HREF_PREFIX = 'table:';
 const TABLE_HREF_SOURCE = `${TABLE_HREF_PREFIX}${TABLE_CATALOG_ID_SOURCE}`;
 /** Regex source (no anchors or flags) for a node-shaped href, scheme:body or
  *  kind-body, for embedding in larger patterns. Only valid id bodies match,
- *  so `task-foo` never becomes a chip. */
+ *  so `doc-foo` never becomes a chip. */
 export const NODE_HREF_SOURCE = `(?:${ENTRY_HREF_SOURCE}|${MODEL_HREF_SOURCE}|${TABLE_HREF_SOURCE}|(?:(?:${LEGACY_KINDS_ALT}):|(?:${PREFIXED_KINDS_ALT})-)${NODE_ID_BODY_SOURCE}(?:#(?:${LINE_FRAGMENT_SOURCE}|${HEADING_FRAGMENT_SOURCE}))?)`;
 
 // Tool ids are name slugs (`weather`, `weather_today`), so a `tool:` href takes
@@ -170,12 +169,6 @@ export interface NodeRef {
   anchor?: DocAnchor;
 }
 
-/**
- * A `task:` / `task-…` chip names a doc with the same id, so the `task` kind
- * parses as `doc`.
- */
-const normalizeChipKind = (kind: string): string => (kind === 'task' ? 'doc' : kind);
-
 export function parseNodeRef(href: string): NodeRef | null {
   if (!href) return null;
   // Doc line link: `doc-…#L12-L20`. Only docs carry lines; the fragment never
@@ -213,7 +206,7 @@ export function parseNodeRef(href: string): NodeRef | null {
     // kind (`doc:doc-1782…-abc`, as agents write `[Title](kind:id)`). In the
     // prefixed case `id` keeps the prefix, like the prefixed-id branch below.
     if (NODE_ID_BODY_RE.test(id)) {
-      return { kind: normalizeChipKind(legacy[1].toLowerCase()), id };
+      return { kind: legacy[1].toLowerCase(), id };
     }
     const nestedPrefixed = PREFIXED_KIND_RE.exec(id);
     if (nestedPrefixed) {
@@ -222,7 +215,7 @@ export function parseNodeRef(href: string): NodeRef | null {
         NODE_ID_BODY_RE.test(nestedBody) &&
         nestedPrefixed[1].toLowerCase() === legacy[1].toLowerCase()
       ) {
-        return { kind: normalizeChipKind(legacy[1].toLowerCase()), id };
+        return { kind: legacy[1].toLowerCase(), id };
       }
     }
     return null;
@@ -231,7 +224,7 @@ export function parseNodeRef(href: string): NodeRef | null {
   if (prefixed) {
     const body = href.slice(prefixed[0].length);
     if (!NODE_ID_BODY_RE.test(body)) return null;
-    return { kind: normalizeChipKind(prefixed[1].toLowerCase()), id: href };
+    return { kind: prefixed[1].toLowerCase(), id: href };
   }
   const tableRow = tableRowByName(href);
   if (tableRow) return tableRow;

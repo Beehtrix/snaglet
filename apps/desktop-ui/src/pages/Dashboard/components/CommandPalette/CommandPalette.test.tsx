@@ -90,15 +90,15 @@ function renderPalette() {
 // because that kind is deliberately outside the union.
 const deletedKindResult = {
   node: {
-    kind: 'task',
-    id: 'task-legacy-1',
-    title: 'Legacy task node',
+    kind: 'gizmo',
+    id: 'gizmo-1',
+    title: 'Unknown kind node',
     payload: {},
     createdAt: null,
     updatedAt: null,
   },
-  label: 'Legacy task node',
-  kindLabel: 'task',
+  label: 'Unknown kind node',
+  kindLabel: 'gizmo',
   origin: 'server',
   channels: [],
   createdAt: null,
@@ -180,11 +180,11 @@ describe('CommandPalette render safety', () => {
     renderPalette();
 
     // Results only render once there's a query — type to flip `hasQuery`.
-    await user.type(screen.getByRole('textbox', { name: 'Quick search' }), 'legacy');
+    await user.type(screen.getByRole('textbox', { name: 'Quick search' }), 'unknown');
 
     // The unknown-kind row renders (label + fallback badge) instead of throwing.
-    expect(screen.getByText('Legacy task node')).toBeInTheDocument();
-    expect(screen.getByText('task')).toBeInTheDocument();
+    expect(screen.getByText('Unknown kind node')).toBeInTheDocument();
+    expect(screen.getByText('gizmo')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Quick search' })).toBeInTheDocument();
   });
 });

@@ -196,15 +196,6 @@ describe('placement parent guard', () => {
     expect(await parentOf(MOVER)).toBe(OTHER);
     await request(app).patch(`/api/docs/${MOVER}`).send({ containerId: HOME }).expect(200);
   });
-
-  it('validates dueAt before a PATCH moves anything', async () => {
-    const res = await request(app)
-      .patch(`/api/docs/${MOVER}`)
-      .send({ containerId: OTHER, dueAt: 'next tuesday' });
-    expect(res.status).toBe(400);
-    expect(res.body.error.message).toMatch(/dueAt must be an ISO 8601 date/);
-    expect(await parentOf(MOVER)).toBe(HOME);
-  });
 });
 
 describe('create paths leave no orphan nodes row', () => {
@@ -215,21 +206,8 @@ describe('create paths leave no orphan nodes row', () => {
   });
   afterAll(cleanup);
 
-  it('POST /api/docs with a bad dueAt is a 400 that writes nothing', async () => {
-    const before = await nodeCount();
-    const res = await request(app)
-      .post('/api/docs')
-      .send({ title: 'Bad due date', containerId: HOME, dueAt: 'not-a-date' });
-    expect(res.status).toBe(400);
-    expect(res.body.error.message).toMatch(/dueAt/);
-    expect(await nodeCount()).toBe(before);
-  });
-
   it('Docs.create rejects bad input up front', async () => {
     const id = `doc-${PREFIX}-rejected`;
-    await expect(Docs.create({ id, title: 'Rejected', dueAt: '2026-02-30' })).rejects.toMatchObject(
-      { statusCode: 400 }
-    );
     await expect(
       Docs.create({ id, title: 'Rejected', containerId: DOC_PARENT })
     ).rejects.toMatchObject({ statusCode: 400 });

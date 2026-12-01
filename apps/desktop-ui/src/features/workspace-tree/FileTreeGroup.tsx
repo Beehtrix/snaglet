@@ -264,11 +264,11 @@ export function FileTreeGroup({
       />
       {groupOpen &&
         (loading ? (
-          <div className={styles.taskHint} style={{ paddingLeft: rowIndent(depth + 2) }}>
+          <div className={styles.groupHint} style={{ paddingLeft: rowIndent(depth + 2) }}>
             Loading files…
           </div>
         ) : count === 0 ? (
-          <div className={styles.taskHint} style={{ paddingLeft: rowIndent(depth + 2) }}>
+          <div className={styles.groupHint} style={{ paddingLeft: rowIndent(depth + 2) }}>
             No indexed files
           </div>
         ) : (

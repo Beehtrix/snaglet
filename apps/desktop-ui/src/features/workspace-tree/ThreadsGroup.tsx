@@ -121,7 +121,7 @@ export function ThreadsGroup({ projectId, threads, headerDepth, rowProps }: Thre
       {draftRow}
       {threads.length === 0 ? (
         drafting ? null : (
-          <div className={styles.taskHint} style={{ paddingLeft: rowIndent(rowDepth) }}>
+          <div className={styles.groupHint} style={{ paddingLeft: rowIndent(rowDepth) }}>
             {projectId === null ? 'No threads outside a project' : 'No threads in this project'}
           </div>
         )

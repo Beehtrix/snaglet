@@ -27,8 +27,7 @@ interface NodeRow {
   // Machine-readable annotations — nullable, and only populated for the kind
   // that carries them (category + project facets on containers). Surfaced so
   // agents can read a container's category or a project's facets without a
-  // second fetch. (A doc's due_at/assigned_to/priority columns are not
-  // surfaced: tasks are Database table rows.) The project facets
+  // second fetch. The project facets
   // (folder_path/github_url/description) come straight off the containers row.
   category: string | null;
   folder_path: string | null;

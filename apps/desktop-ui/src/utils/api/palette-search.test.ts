@@ -34,11 +34,6 @@ describe('palette search human filter registry', () => {
     expect(PREFIX_FILTER_META.project?.kind).toBe('container');
   });
 
-  it('does not alias task/tasks to docs — a task is a table row, not a doc', () => {
-    expect(PREFIX_FILTER_META.task).toBeUndefined();
-    expect(PREFIX_FILTER_META.tasks).toBeUndefined();
-  });
-
   it('parses `table:` and `tables:` as a Database table filter', () => {
     expect(PREFIX_FILTER_META.table).toEqual({ kind: 'table', label: 'Table' });
     expect(parsePalettePrefix('table:reading')).toEqual({

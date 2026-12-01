@@ -49,7 +49,7 @@ export const chipHrefForNode = (node: NodeChipData): string => {
   // Listing message here keeps the `message-<id>` form intact instead of
   // falling through to `message:<…>`.
   if (
-    /^(?:doc|thread_summary|thread|container|project|task|post|memory|tool|message|image|sketch)-/.test(
+    /^(?:doc|thread_summary|thread|container|project|post|memory|tool|message|image|sketch)-/.test(
       node.id
     )
   ) {

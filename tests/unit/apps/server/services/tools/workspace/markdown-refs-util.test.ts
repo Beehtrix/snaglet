@@ -80,8 +80,8 @@ describe('markdownRefs util', () => {
 
   describe('extractNodeRefs', () => {
     it('keeps refs whose id matches a known node prefix (transclusion + link)', () => {
-      const hits = extractNodeRefs('![](doc-1) [](container-2) ![](task-3) [](https://x)');
-      expect(hits.map((h) => h.targetId)).toEqual(['doc-1', 'container-2', 'task-3']);
+      const hits = extractNodeRefs('![](doc-1) [](container-2) ![](memory-3) [](https://x)');
+      expect(hits.map((h) => h.targetId)).toEqual(['doc-1', 'container-2', 'memory-3']);
     });
 
     it('filters out arbitrary urls regardless of form', () => {
@@ -94,8 +94,8 @@ describe('markdownRefs util', () => {
 
   describe('extractNodeRefIds', () => {
     it('returns the deduped node-id set', () => {
-      const ids = extractNodeRefIds('![](doc-1) [](https://x) ![](doc-1) [](task-2)');
-      expect(Array.from(ids).sort()).toEqual(['doc-1', 'task-2']);
+      const ids = extractNodeRefIds('![](doc-1) [](https://x) ![](doc-1) [](memory-2)');
+      expect(Array.from(ids).sort()).toEqual(['doc-1', 'memory-2']);
     });
   });
 

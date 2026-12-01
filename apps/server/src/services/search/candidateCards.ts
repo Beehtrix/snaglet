@@ -24,16 +24,7 @@ type CandidateScopeFit =
   | 'global'
   | 'out_of_scope';
 
-type CandidateLifecycle =
-  | 'active'
-  | 'backlog'
-  | 'queued'
-  | 'in_progress'
-  | 'blocked'
-  | 'complete'
-  | 'cancelled'
-  | 'archived'
-  | 'unknown';
+type CandidateLifecycle = 'active' | 'archived' | 'unknown';
 
 type CandidateFreshnessFit =
   | 'fresh'
@@ -74,7 +65,6 @@ export interface CandidateCard {
   status: {
     lifecycle: CandidateLifecycle;
     isArchived: boolean;
-    isCompleted: boolean;
     /** thread_summary only: a newer summary version exists. */
     isSuperseded: boolean | null;
     reason: string | null;
@@ -86,7 +76,6 @@ export interface CandidateCard {
     lastReferencedAt: string | null;
     /** threads.last_message_at of the candidate's thread anchor. */
     lastTalkedAboutAt: string | null;
-    dueAt: string | null;
     freshnessFit: CandidateFreshnessFit;
   };
   provenance: {
@@ -489,9 +478,6 @@ async function buildCandidateCardsUnsafe(
 
     // Status ---------------------------------------------------------------
     const isArchived = node?.archived ?? false;
-    // Docs carry no task-style lifecycle/completion; only archived/superseded
-    // status is derived here.
-    const isCompleted = false;
     const isSuperseded = summary ? !summary.is_current : null;
     let lifecycle: CandidateLifecycle;
     let statusReason: string | null = null;
@@ -586,7 +572,6 @@ async function buildCandidateCardsUnsafe(
       status: {
         lifecycle,
         isArchived,
-        isCompleted,
         isSuperseded,
         reason: statusReason,
       },
@@ -595,7 +580,6 @@ async function buildCandidateCardsUnsafe(
         updatedAt,
         lastReferencedAt: referencedAt,
         lastTalkedAboutAt: talkedAboutAt,
-        dueAt: null,
         freshnessFit,
       },
       provenance: {

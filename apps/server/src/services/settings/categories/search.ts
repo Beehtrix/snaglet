@@ -29,7 +29,7 @@ const SearchPreferencesSchema = z.object({
   // Excludes hub node kinds (e.g. thread_summary) from graph-channel membership
   // entirely. Only meaningful when useGraphChannel is on.
   useGraphHubExclude: z.boolean().optional(),
-  // Booster: trigram fuzzy matching over doc/task titles and
+  // Booster: trigram fuzzy matching over doc titles and
   // memory keys, fused as an RRF channel. Default OFF until it wins its
   // eval-set A/B (each booster is measured alone before turning on).
   useFuzzyTitles: z.boolean().optional(),

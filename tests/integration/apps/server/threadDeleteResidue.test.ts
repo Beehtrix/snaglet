@@ -259,14 +259,14 @@ describe('deleting a thread with subagent helpers', () => {
       { thread_id: null },
     ]);
 
-    // Scout wrote a doc: its member is the author, editor and assignee, and
-    // a snapshot names it too.
+    // Scout wrote a doc: its member is the author and editor, and a snapshot
+    // names it too.
     const scoutMember = await memberOf(scout.agentId);
     const doc = await Docs.create({ title: 'Quarterly file notes', content: 'Found it.' });
-    await sql(
-      `UPDATE public.docs SET created_by = $1, last_edited_by = $1, assigned_to = $1 WHERE id = $2`,
-      [scoutMember, doc.id]
-    );
+    await sql(`UPDATE public.docs SET created_by = $1, last_edited_by = $1 WHERE id = $2`, [
+      scoutMember,
+      doc.id,
+    ]);
     await sql(
       `INSERT INTO public.doc_snapshots (id, doc_id, content, content_bytes, created_by)
        VALUES ('doc_snapshot-1111111111111-aaaaaaaaa', $1, 'Found it.', 9, $2)`,
@@ -302,10 +302,8 @@ describe('deleting a thread with subagent helpers', () => {
       ])
     ).toEqual([scout.agentId, clerk.agentId].sort().map((id) => ({ id, archived: true })));
     expect(
-      await sql(`SELECT created_by, last_edited_by, assigned_to FROM public.docs WHERE id = $1`, [
-        doc.id,
-      ])
-    ).toEqual([{ created_by: scoutMember, last_edited_by: scoutMember, assigned_to: scoutMember }]);
+      await sql(`SELECT created_by, last_edited_by FROM public.docs WHERE id = $1`, [doc.id])
+    ).toEqual([{ created_by: scoutMember, last_edited_by: scoutMember }]);
     expect(
       await sql(`SELECT created_by FROM public.doc_snapshots WHERE doc_id = $1`, [doc.id])
     ).toEqual([{ created_by: scoutMember }]);

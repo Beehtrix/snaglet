@@ -389,7 +389,6 @@ describe('compact result evidence', () => {
     status: {
       lifecycle: 'unknown' as const,
       isArchived: false,
-      isCompleted: false,
       isSuperseded: null,
       reason: null,
     },
@@ -398,7 +397,6 @@ describe('compact result evidence', () => {
       updatedAt: null,
       lastReferencedAt: null,
       lastTalkedAboutAt: null,
-      dueAt: null,
       freshnessFit: 'fresh' as const,
     },
     provenance: {
