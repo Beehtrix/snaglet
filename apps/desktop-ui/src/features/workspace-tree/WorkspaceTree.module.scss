@@ -126,7 +126,7 @@
 // Uses a CSS custom property --guide-left set inline to position the
 // dashed line at the parent row's chevron center.
 .indentGuide {
-  @include tree-indent-guide('.row, .taskGroupHeader');
+  @include tree-indent-guide('.row, .groupHeader');
 }
 
 // Tree row
@@ -187,30 +187,30 @@
     color: var(--color-container-project);
   }
 
-  // Tasks revealed under an expanded project-home row. Slightly smaller +
-  // muted so they read as "nested detail" rather than competing with the
-  // library spine (containers/docs/threads).
-  &.rowTask {
+  // Rows nested under an expanded thread agent (memories, thread summaries,
+  // runs). Slightly smaller + muted so they read as "nested detail" rather
+  // than competing with the library spine (containers/docs/threads).
+  &.rowNested {
     font-size: 12px;
   }
-  &.rowTask .label {
+  &.rowNested .label {
     color: var(--color-text-muted);
   }
-  &.rowTask .icon {
-    color: var(--color-node-task);
+  &.rowNested .icon {
+    color: var(--color-success);
   }
 }
 
-// Loading + empty-state hint shown under an expanded project before the
-// task list resolves (or when the project has none). Padded to align with
-// the task-row indent so it reads as an inline placeholder.
 /* First workspace-level group after the projects: a gap so the
    workspace-wide groups don't read as part of the last project. */
 .workspaceGroupsStart {
   margin-top: 10px;
 }
 
-.taskHint {
+// Loading + empty-state hint shown under an expanded group before its list
+// resolves (or when it has none). Padded to align with the nested-row indent
+// so it reads as an inline placeholder.
+.groupHint {
   padding: 4px 8px 4px 4px;
   margin: 1px 0;
   font-family: var(--font-sans);
@@ -226,7 +226,7 @@
 // `.chevron` + `LeafToggle` slot) so the gesture is identical to the rest
 // of the tree. Label + count read as a tiny mono caption to distinguish
 // the group header from real rows below.
-.taskGroupHeader {
+.groupHeader {
   @include tree-group-header;
 
   // A group's `+` (Tables) reveals like a row's hover actions.
@@ -236,7 +236,7 @@
   }
 
   // The count already takes the free space; the actions sit right after it.
-  .taskGroupCount + .rowActions {
+  .groupCount + .rowActions {
     margin-left: 0;
   }
 }
@@ -245,17 +245,17 @@
 // header (the project's, or the workspace one that makes them flat). Brand
 // stripe + tint mirrors `.row.rowSelected` so the gesture reads as "you're
 // about to move this here."
-.taskGroupHeaderDropActive {
+.groupHeaderDropActive {
   background: var(--color-selected);
   @include theme-on-selected;
   box-shadow: inset 3px 0 0 var(--color-primary);
 }
 
-.taskGroupLabel {
+.groupLabel {
   @include tree-group-label;
 }
 
-.taskGroupCount {
+.groupCount {
   @include tree-group-count;
 }
 
@@ -391,7 +391,7 @@
   background: transparent;
 }
 
-// Narrow widths: `.projectBadge` and `.taskGroupCount` collapse to a color
+// Narrow widths: `.projectBadge` and `.groupCount` collapse to a color
 // dot, then disappear at the sidebar's minimum. This must come after the base
 // `.projectBadge` rules: equal-specificity `@container` rules win by source order.
 @container tree (inline-size < 200px) {
@@ -414,7 +414,7 @@
 
 @container tree (inline-size < 165px) {
   .projectBadge,
-  .taskGroupCount {
+  .groupCount {
     display: none;
   }
 }

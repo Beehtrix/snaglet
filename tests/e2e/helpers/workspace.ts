@@ -53,9 +53,6 @@ export interface DocRec {
   id: string;
   title: string;
   containerId: string | null;
-  dueAt: string | null;
-  priority: string | null;
-  assignedTo: string | null;
 }
 
 export async function createContainer(input: {

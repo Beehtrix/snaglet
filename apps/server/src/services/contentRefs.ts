@@ -15,17 +15,16 @@ import { logger } from '@server/config/logger';
 
 /**
  * Scheme names accepted in older content. The matched id is a bare UUID;
- * `page` and `task` are both aliases for `doc`.
+ * `page` is an alias for `doc`.
  */
-const LEGACY_NODE_LINK_TYPES = ['page', 'thread', 'task'] as const;
+const LEGACY_NODE_LINK_TYPES = ['page', 'thread'] as const;
 
 /**
  * Node id prefixes. Longer prefixes (`thread_summary`) must come before
- * shorter ones (`thread`) so the alternation doesn't short-match. Three are
- * not `public.node_type` values but still appear in content: `task-…` ids
- * (real `public.nodes` rows of kind `doc`), `agent-…` chips (agents are actors in the agents
- * table; the link/actor layer decides what resolves), and `sketch-…` ids,
- * which resolve to an unresolved item.
+ * shorter ones (`thread`) so the alternation doesn't short-match. Two are
+ * not `public.node_type` values but still appear in content: `agent-…` chips
+ * (agents are actors in the agents table; the link/actor layer decides what
+ * resolves) and `sketch-…` ids, which resolve to an unresolved item.
  */
 const NODE_TYPE_PREFIXES = [
   'thread_summary',
@@ -36,7 +35,6 @@ const NODE_TYPE_PREFIXES = [
   'sketch',
   'agent',
   'image',
-  'task',
   'tool',
   'post',
   'doc',

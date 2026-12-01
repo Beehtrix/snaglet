@@ -55,7 +55,7 @@ describe('searchHitText', () => {
     expect(text).toContain('ef_search');
   });
 
-  it('docs/messages/tasks keep their existing fields', () => {
+  it('docs and tools keep their existing fields', () => {
     expect(
       searchHitText({
         kind: 'doc',
@@ -68,13 +68,10 @@ describe('searchHitText', () => {
     ).toContain('Plan doc');
     expect(
       searchHitText({
-        kind: 'task',
+        kind: 'tool',
         id: 't1',
         title: 'Fix reranker',
         description: 'field mapping',
-        status: 'backlog',
-        priority: null,
-        projectId: null,
         updatedAt: '',
       } as unknown as SearchHit)
     ).toContain('field mapping');

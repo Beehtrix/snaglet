@@ -12,7 +12,7 @@ import { NODE_ID_BODY_SOURCE, PREFIXED_KINDS } from './nodeRef';
 import { findAgentMentionTokens } from '@desktop/utils/agentMentionMarkdown';
 import { getAgentsCached } from '@desktop/features/rich-markdown/editor/agentMentionCache';
 
-// Only valid id bodies match (`NODE_ID_BODY_SOURCE`), so `task-foo` stays
+// Only valid id bodies match (`NODE_ID_BODY_SOURCE`), so `doc-foo` stays
 // text. The lookarounds keep a partial id from being cut out of a longer
 // token.
 const BARE_NODE_RE = new RegExp(

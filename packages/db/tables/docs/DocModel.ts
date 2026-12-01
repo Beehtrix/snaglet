@@ -20,7 +20,6 @@ import { quoteIdentifier } from '@snaglet/db/sql-utils';
 import {
   Nodes,
   assertSortOrderInput,
-  assertTimestampInput,
   nodeInputError,
   type NodeRunner,
 } from '@snaglet/db/tables/nodes';
@@ -33,10 +32,6 @@ export interface DocRow {
   containerId: string | null;
   title: string;
   content: string;
-  /** Optional task-ish fields, nullable. */
-  dueAt: string | null;
-  assignedTo: string | null;
-  priority: string | null;
   /**
    * Creation stamp — the members.id of the actor who created the doc. Set
    * once at create from the resolved ambient actor;
@@ -61,9 +56,6 @@ export interface CreateDocInput {
   containerId?: string | null;
   title: string;
   content?: string;
-  dueAt?: string | null;
-  assignedTo?: string | null;
-  priority?: string | null;
   sortOrder?: number;
   // createdBy / lastEditedBy are not accepted here: both are derived from the
   // ambient actor at the model chokepoints (create stamps createdBy; a
@@ -74,9 +66,6 @@ export interface UpdateDocInput {
   containerId?: string | null;
   title?: string;
   content?: string;
-  dueAt?: string | null;
-  assignedTo?: string | null;
-  priority?: string | null;
   sortOrder?: number;
 }
 
@@ -89,9 +78,6 @@ interface DocRawRow {
   container_id: string | null;
   title: string;
   content: string;
-  due_at: string | null;
-  assigned_to: string | null;
-  priority: string | null;
   created_by: string | null;
   last_edited_by: string | null;
   sort_order: number;
@@ -107,9 +93,6 @@ function mapDocRow(raw: DocRawRow): DocRow {
     containerId: raw.container_id,
     title: raw.title,
     content: raw.content,
-    dueAt: raw.due_at ?? null,
-    assignedTo: raw.assigned_to ?? null,
-    priority: raw.priority ?? null,
     createdBy: raw.created_by ?? null,
     lastEditedBy: raw.last_edited_by ?? null,
     sortOrder: raw.sort_order,
@@ -118,14 +101,6 @@ function mapDocRow(raw: DocRawRow): DocRow {
     archived: raw.archived ?? false,
     archivedAt: raw.archived_at ?? null,
   };
-}
-
-/**
- * Reject doc field values the docs table would refuse (the `due_at
- * timestamptz` cast) before any write, so they surface as a 400.
- */
-function assertDocFields(input: Pick<UpdateDocInput, 'dueAt'>): void {
-  assertTimestampInput('dueAt', input.dueAt);
 }
 
 class DocModelClass extends Model<DocRow, CreateDocInput, UpdateDocInput> {
@@ -145,7 +120,6 @@ class DocModelClass extends Model<DocRow, CreateDocInput, UpdateDocInput> {
     // Placement (container_id, sort_order) is read from nodes.
     return `
       SELECT d.id, n.container_id AS container_id, d.title, d.content,
-             d.due_at, d.assigned_to, d.priority,
              d.created_by, d.last_edited_by,
              n.sort_order AS sort_order,
              d.created_at, n.updated_at, n.archived, n.archived_at
@@ -156,7 +130,6 @@ class DocModelClass extends Model<DocRow, CreateDocInput, UpdateDocInput> {
 
   override async create(input: CreateDocInput): Promise<DocRow> {
     if (typeof input.title !== 'string') throw nodeInputError('title must be a string');
-    assertDocFields(input);
     assertSortOrderInput(input.sortOrder);
     const id = input.id ?? generateId('doc');
     const containerId = input.containerId ?? null;
@@ -197,17 +170,9 @@ class DocModelClass extends Model<DocRow, CreateDocInput, UpdateDocInput> {
       );
       await tx.query(
         `INSERT INTO ${this.qualifiedTable}
-           (id, title, content, due_at, assigned_to, priority, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [
-          id,
-          input.title,
-          input.content ?? '',
-          input.dueAt ?? null,
-          input.assignedTo ?? null,
-          input.priority ?? null,
-          createdBy,
-        ]
+           (id, title, content, created_by)
+         VALUES ($1, $2, $3, $4)`,
+        [id, input.title, input.content ?? '', createdBy]
       );
     });
     const row = await this.findById(id);
@@ -280,7 +245,6 @@ class DocModelClass extends Model<DocRow, CreateDocInput, UpdateDocInput> {
     if (input.title !== undefined && typeof input.title !== 'string') {
       throw nodeInputError('title must be a string');
     }
-    assertDocFields(input);
     assertSortOrderInput(input.sortOrder);
     if (input.containerId !== undefined) await Nodes.assertPlacementParent(input.containerId);
     if (input.content !== undefined) {
@@ -309,24 +273,10 @@ class DocModelClass extends Model<DocRow, CreateDocInput, UpdateDocInput> {
       docValues.push(input.content);
       docSets.push(`content = $${docValues.length}`);
     }
-    // Field edits (not a move; moveTo never touches these).
-    if (input.dueAt !== undefined) {
-      docValues.push(input.dueAt);
-      docSets.push(`due_at = $${docValues.length}`);
-    }
-    if (input.assignedTo !== undefined) {
-      docValues.push(input.assignedTo);
-      docSets.push(`assigned_to = $${docValues.length}`);
-    }
-    if (input.priority !== undefined) {
-      docValues.push(input.priority);
-      docSets.push(`priority = $${docValues.length}`);
-    }
 
     // last_edited_by: a title/content edit re-stamps the edit attribution
-    // with the ambient actor's members.id (null when unattributed). A
-    // metadata-only change (due/assignee/priority) is not an edit for this
-    // purpose, and a pure move/reorder goes through moveTo, not update().
+    // with the ambient actor's members.id (null when unattributed). A pure
+    // move/reorder goes through moveTo, not update().
     // Never caller-settable.
     if (input.title !== undefined || input.content !== undefined) {
       docValues.push(await currentActorMemberId());
@@ -428,7 +378,6 @@ class DocModelClass extends Model<DocRow, CreateDocInput, UpdateDocInput> {
     const capped = Math.min(Math.max(limit, 1), 200);
     const { rows } = await this.pool.query<DocRawRow & { rank: number }>(
       `SELECT d.id, n.container_id AS container_id, d.title, d.content,
-              d.due_at, d.assigned_to, d.priority,
               d.created_by, d.last_edited_by,
               n.sort_order AS sort_order,
               d.created_at, n.updated_at,

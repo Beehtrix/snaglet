@@ -72,19 +72,6 @@ describe('workspace_get_doc', () => {
       expect(result).not.toHaveProperty('transcluded_in');
     });
 
-    it('does not select or return the legacy task fields (tasks are table rows)', async () => {
-      mockPoolQuery.mockResolvedValueOnce(
-        pgRows([{ id: 'doc-9', title: 'T', content: 'c', container_id: null, sort_order: 0 }])
-      );
-
-      const result = await executeWorkspaceGetDoc({ doc_id: 'doc-9' });
-      const sql = String(mockPoolQuery.mock.calls[0][0]);
-      for (const field of ['due_at', 'assigned_to', 'priority']) {
-        expect(sql).not.toContain(field);
-        expect(result).not.toHaveProperty(field);
-      }
-    });
-
     it('resolves doc by doc_path via resolveDocByPath', async () => {
       mockResolveDocByPath.mockResolvedValueOnce('doc-from-path');
       mockPoolQuery.mockResolvedValueOnce(

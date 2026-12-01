@@ -55,10 +55,6 @@ describe('linkTypeMatrix', () => {
       // 'project' is a container category, not a node kind
       ['doc', 'references', 'project'],
       ['thread', 'context', 'project'],
-      // 'task' is a Database table row (optionally linked to a doc), not a node kind
-      ['doc', 'references', 'task'],
-      ['task', 'context', 'thread'],
-      ['task', 'references', 'doc'],
       // 'agent' is an actor, not a node kind, so memory→agent context links
       // do not exist.
       ['memory', 'context', 'agent'],

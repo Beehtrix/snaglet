@@ -933,7 +933,7 @@ async function queryItemTitles(
 
 /**
  * Node chip prefixes (`doc-…`, or the scheme form `doc:doc-…`) and the
- * `public.nodes` types each may name. `task` ids became docs. Agent, run,
+ * `public.nodes` types each may name. Agent, run,
  * project, model and file chips name no node row and are not checked.
  */
 const NODE_CHIP_TYPES: Readonly<Record<string, readonly string[]>> = {
@@ -944,7 +944,6 @@ const NODE_CHIP_TYPES: Readonly<Record<string, readonly string[]>> = {
   thread: ['thread'],
   image: ['image'],
   post: ['post'],
-  task: ['doc'],
   tool: ['tool'],
   doc: ['doc'],
 };

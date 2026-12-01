@@ -403,7 +403,7 @@ class AgentModelClass extends Model<AgentRow, CreateAgentInput, UpdateAgentInput
    *                    agent_activity_log, settings.updated_by_agent_id.
    *      members(id) → ghost's member: containers/docs created_by and
    *                    last_edited_by, placement_events.moved_by, and the
-   *                    non-FK docs.assigned_to and doc_snapshots.created_by.
+   *                    non-FK doc_snapshots.created_by.
    * 3. Deletes the member row (cascading thread_participants and
    *    mcp_api_keys), then the agent row (cascading socket_sessions; its peer
    *    id is also removed from other live sessions). Every kept reference
@@ -482,8 +482,7 @@ class AgentModelClass extends Model<AgentRow, CreateAgentInput, UpdateAgentInput
           ['public.docs', 'created_by'],
           ['public.docs', 'last_edited_by'],
           ['public.placement_events', 'moved_by'],
-          // Non-FK member-id columns — best-effort (no match ⇒ harmless no-op).
-          ['public.docs', 'assigned_to'],
+          // Non-FK member-id column — best-effort (no match ⇒ harmless no-op).
           ['public.doc_snapshots', 'created_by'],
         ];
         for (const [table, col] of memberRepoints) {

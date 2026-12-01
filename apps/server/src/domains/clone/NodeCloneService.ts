@@ -503,17 +503,9 @@ export async function cloneNode(
       if (d.kind !== 'doc' || !d.doc) continue;
       const doc = d.doc;
       await tx.query(
-        `INSERT INTO public.docs (id, title, content, due_at, assigned_to, priority, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [
-          d.newId,
-          d.titleOverride ?? doc.title,
-          d.contentRemapped ?? '',
-          doc.dueAt,
-          doc.assignedTo,
-          doc.priority,
-          createdBy,
-        ]
+        `INSERT INTO public.docs (id, title, content, created_by)
+         VALUES ($1, $2, $3, $4)`,
+        [d.newId, d.titleOverride ?? doc.title, d.contentRemapped ?? '', createdBy]
       );
     }
     // With every copy written, a copy may not close a transclusion loop

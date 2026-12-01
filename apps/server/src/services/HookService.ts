@@ -358,7 +358,7 @@ class HookService {
   }
 
   emit<E extends HookEvent>(event: E, payload: HookEventMap[E]): void {
-    // Event name only — payloads can be huge (workspace docs, task configs)
+    // Event name only — payloads can be huge (workspace docs, table rows)
     // and fire on every DB mutation. Listeners should log details themselves
     // when they care.
     logger.debug(`hook: ${event}`);

@@ -267,23 +267,6 @@ describe('workspace_create_doc tool', () => {
     expect(mockDocsCreate).toHaveBeenCalledWith(expect.objectContaining({ sortOrder: 42 }));
   });
 
-  it('ignores a stray subtype key and never forwards one to the model', async () => {
-    mockResolveContainerReference.mockResolvedValueOnce('status-container');
-    mockDocsListByContainer.mockResolvedValueOnce([]);
-    mockDocsCreate.mockResolvedValueOnce(
-      baseDoc({ id: 'd-default', title: 'Defaulted', containerId: 'status-container' })
-    );
-
-    await workspaceCreateDocTool(
-      { parent_id: 'status-container', title: 'Defaulted', subtype: 'task' },
-      {},
-      {}
-    );
-    const lastCall = mockDocsCreate.mock.calls.at(-1)?.[0] as Record<string, unknown>;
-    expect(lastCall).toMatchObject({ containerId: 'status-container' });
-    expect(lastCall).not.toHaveProperty('subtype');
-  });
-
   it('rejects non-string container_id', async () => {
     await expect(workspaceCreateDocTool({ title: 'T', container_id: 123 }, {}, {})).rejects.toThrow(
       /container_id/

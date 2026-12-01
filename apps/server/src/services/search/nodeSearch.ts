@@ -339,7 +339,7 @@ export async function workspaceSearchNodes(
   });
   let ordered = fused.filter((row) => row.score >= minScore);
   if (input.rerank && ordered.length > 1) {
-    // Tier-3 pass judged by channel titles (docs/tasks titles, message previews).
+    // Tier-3 pass judged by channel titles (doc titles, message previews).
     ordered = await reorderByRerank({
       query,
       items: ordered,

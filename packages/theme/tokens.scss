@@ -137,7 +137,7 @@ $default-theme: (
   /* Semantic states */
   /* State colors borrow from the user palette / node colors so status UI */
   /* does not introduce a hidden second theme. */
-  --color-success: var(--color-node-task);
+  --color-success: #8ab99a; /* muted sage */
   --color-success-bg: color-mix(in srgb, var(--color-success) 18%, var(--field));
   --color-success-border: color-mix(in srgb, var(--color-success) 62%, var(--line));
   --color-warning: var(--detail);
@@ -172,8 +172,6 @@ $default-theme: (
   --color-node-doc-bg: color-mix(in srgb, var(--color-node-doc) 16%, var(--disabled));
   --color-node-file: var(--color-select-blue); /* a fixed blue, not the Doc color */
   --color-node-thread-bg: color-mix(in srgb, var(--color-node-thread) 16%, var(--disabled));
-  --color-node-task: #8ab99a; /* muted sage */
-  --color-node-task-bg: color-mix(in srgb, var(--color-node-task) 16%, var(--disabled));
   --color-agent: var(--agent);
   --color-node-agent: var(--color-agent);
   --color-node-tool-bg: color-mix(in srgb, var(--color-node-tool) 16%, var(--disabled));

@@ -446,7 +446,7 @@ describe('workspace_search', () => {
     expect(out).toContain('Sender: Venus');
   });
 
-  it('rejects hybrid workspace mode unless kinds is doc-only, task-only, or message-only', async () => {
+  it('rejects hybrid workspace mode unless every kind is semantic-capable', async () => {
     const out = await call({ query: 'hybrid', kinds: ['memory', 'tool'], mode: 'hybrid' });
     expect(out).toContain('semantic-capable kinds only');
     expect(mockSearchNodes).not.toHaveBeenCalled();
