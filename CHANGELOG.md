@@ -10,6 +10,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Right-click a web link in a doc and pick **Open link** to open it in your browser.
 - A table's id, `table-*`, becomes a link wherever a doc or thread id does: typed, pasted or
   written as a link. Links in the `(table:table-*)` form keep working.
+- Renaming or creating two tables with the same name at the same moment gives the second one
+  a "name already exists" message, not a database error.
 
 ## [1.0.0] - 2026-11-18
 
