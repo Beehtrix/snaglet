@@ -1,8 +1,6 @@
 # Providers
 
-Providers are the model services Snaglet's agents run on. This page lists the
-providers Snaglet supports, how to connect each one, and how Snaglet keeps their
-credentials safe.
+Providers are the model services Snaglet's agents run on.
 
 ## Supported providers
 
@@ -14,7 +12,7 @@ Open **Providers** in the activity bar, pick a provider and connect it.
 | OpenAI          | API key.                                                                |
 | OpenAI Codex    | Your local Codex CLI login, or an API key.                              |
 | GitHub Copilot  | **Sign in with GitHub**, or a personal access token with Copilot scope. |
-| Google Gemini   | Google AI Studio API key.                                               |
+| Google          | Google AI Studio API key, for Gemini models.                            |
 | Mistral AI      | API key.                                                                |
 | Together AI     | API key.                                                                |
 | DeepSeek        | API key.                                                                |

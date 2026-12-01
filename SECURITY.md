@@ -9,14 +9,13 @@ Report security issues privately, not in a public issue: open a
 [GitHub security advisory](https://github.com/snaglet-org/snaglet/security/advisories/new) through
 GitHub's private vulnerability reporting.
 
-Include steps to reproduce and the impact you observed. Reports are acknowledged as soon as
-reasonably possible, but there is **no formal SLA, triage team, or bug-bounty program**.
+Include steps to reproduce and the impact you observed.
 
 ## What to expect
 
-- Best-effort responses, not guaranteed turnaround times.
+- Best-effort responses. There is no formal SLA, triage team or bug-bounty program.
 - Fixes prioritized by real-world impact.
-- Credit in the changelog if you want it (optional).
+- Credit in the changelog if you want it.
 
 ## How Snaglet handles security
 
@@ -95,9 +94,9 @@ Snaglet has no account, no Snaglet server and no telemetry. These are the connec
 - **Tools agents call.** `web_search` queries DuckDuckGo. `web_fetch`, `screenshot` and the
   `browser` tool load the pages an agent asks for. `orient` with `mode: "local"` looks up your
   approximate location from your public IP address (ipwho.is, falling back to ipapi.co).
-  `text_to_speech` sends text to OpenAI, and `image_generate` sends
-  its prompt to OpenAI, Google Gemini or Together AI (the one the agent names, or the first with a
-  saved credential), whatever model the agent itself uses. Integrations such as Google Workspace
+  `text_to_speech` sends text to OpenAI, and `image_generate` sends its prompt to OpenAI, Google
+  Gemini or Together AI (the one the agent names, or the first with a saved credential), whatever
+  model the agent itself uses. Integrations such as Google Workspace
   and git remotes reach their services.
 - **Custom tools.** Deploying a custom tool runs `pnpm install`, which downloads its
   dependencies from the npm registry.
