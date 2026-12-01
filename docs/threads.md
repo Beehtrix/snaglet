@@ -65,9 +65,10 @@ Bracketed lines in the chat say why agents stopped:
 - The composer's vision control grants an agent your screen, camera, or both. The agent takes one
   frame when it needs to see, deleted after the turn unless you ask to keep it. On macOS, re-allow
   a declined camera in **System Settings → Privacy & Security → Camera**.
-- **Dictation** (microphone) types your speech into the message box. **Voice mode** (waveform) also
-  sends it and reads replies aloud. macOS 26 or later uses Apple's on-device recognition; otherwise
-  Snaglet uses its own voice models.
+- **Voice mode (early beta)** sends what it hears automatically and reads replies aloud. If you
+  want to check the wording before sending, use **Dictation** (microphone) instead.
+- Use the waveform button for voice mode. On macOS 26 or later, Snaglet uses Apple's on-device
+  speech recognition; otherwise it uses its own voice models.
 - Voice mode needs a voice from **Settings → Local storage → Voices**. An agent speaks with its
   chosen voice, or the first installed one while that is missing.
 
