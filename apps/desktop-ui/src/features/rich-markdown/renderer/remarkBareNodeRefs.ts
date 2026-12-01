@@ -8,21 +8,21 @@
 import type { Plugin } from 'unified';
 import type { Root, Text, InlineCode, Link, Image, PhrasingContent } from 'mdast';
 import { visit, SKIP } from 'unist-util-visit';
-import { NODE_ID_BODY_SOURCE, PREFIXED_KINDS } from './nodeRef';
+import { BARE_TABLE_ID_SOURCE, NODE_ID_BODY_SOURCE, PREFIXED_KINDS } from './nodeRef';
 import { findAgentMentionTokens } from '@desktop/utils/agentMentionMarkdown';
 import { getAgentsCached } from '@desktop/features/rich-markdown/editor/agentMentionCache';
 
 // Only valid id bodies match (`NODE_ID_BODY_SOURCE`), so `doc-foo` stays
 // text. The lookarounds keep a partial id from being cut out of a longer
-// token.
+// token. A table catalog id has its own grammar and takes no `!`.
 const BARE_NODE_RE = new RegExp(
-  `(?<![A-Za-z0-9_\\-])(!?)((?:${PREFIXED_KINDS.join('|')})-${NODE_ID_BODY_SOURCE})(?![A-Za-z0-9_\\-])`,
+  `(?<![A-Za-z0-9_\\-])(!?)((?:${PREFIXED_KINDS.join('|')})-${NODE_ID_BODY_SOURCE})(?![A-Za-z0-9_\\-])|()(${BARE_TABLE_ID_SOURCE})`,
   'g'
 );
 
 // Exact match for `inlineCode`: a backticked id (or `!id`) is a chip too.
 const INLINECODE_NODE_RE = new RegExp(
-  `^(!?)((?:${PREFIXED_KINDS.join('|')})-${NODE_ID_BODY_SOURCE})$`
+  `^(?:(!?)((?:${PREFIXED_KINDS.join('|')})-${NODE_ID_BODY_SOURCE})|()(${BARE_TABLE_ID_SOURCE}))$`
 );
 
 function splitValue(value: string): PhrasingContent[] | null {
@@ -58,7 +58,9 @@ function splitBareNodeValue(value: string): PhrasingContent[] {
   let cursor = 0;
   let match: RegExpExecArray | null;
   while ((match = BARE_NODE_RE.exec(value)) !== null) {
-    const [full, bang, id] = match;
+    const full = match[0];
+    const bang = match[1] ?? '';
+    const id = match[2] ?? match[4] ?? '';
     const start = match.index;
     if (start > cursor) {
       out.push({ type: 'text', value: value.slice(cursor, start) } satisfies Text);
@@ -95,7 +97,8 @@ function splitBareNodeValue(value: string): PhrasingContent[] {
 function rewriteInlineCode(value: string): Link | Image | null {
   const m = INLINECODE_NODE_RE.exec(value);
   if (!m) return null;
-  const [, bang, id] = m;
+  const bang = m[1] ?? '';
+  const id = m[2] ?? m[4] ?? '';
   if (bang === '!' || id.startsWith('image-')) {
     return {
       type: 'image',

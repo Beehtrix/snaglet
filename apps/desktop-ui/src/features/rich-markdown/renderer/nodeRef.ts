@@ -74,12 +74,18 @@ export const NODE_ID_BODY_SOURCE = `(?:${TIMESTAMP_ID_BODY_SOURCE}|${UUID_BODY_S
 const NODE_ID_BODY_RE = new RegExp(`^${NODE_ID_BODY_SOURCE}$`);
 
 const MODEL_HREF_SOURCE = 'model:[^)\\s]+';
-// Table chips are `table:<catalog id>`. A catalog id is not a node id, so
-// `table` is deliberately absent from both kind vocabularies above: only the
-// explicit scheme parses, and bare `table-…` prose never becomes a chip.
+// A table chip is its catalog id (`table-…`), like a node chip; the
+// `table:<catalog id>` scheme form parses too. A catalog id is not a node id
+// and has its own grammar (`table-builtin-<slug>` has no id body), so `table`
+// stays out of both kind vocabularies above and is matched on its own.
 const TABLE_CATALOG_ID_SOURCE = TABLE_CATALOG_ID_PATTERN.source.replace(/^\^|\$$/g, '');
 const TABLE_HREF_PREFIX = 'table:';
-const TABLE_HREF_SOURCE = `${TABLE_HREF_PREFIX}${TABLE_CATALOG_ID_SOURCE}`;
+/**
+ * Regex source for a standalone bare table catalog id. The boundaries keep it
+ * from matching inside a longer token, a path or another scheme's href.
+ */
+export const BARE_TABLE_ID_SOURCE = `(?<![A-Za-z0-9_:/\\-])${TABLE_CATALOG_ID_SOURCE}(?![A-Za-z0-9_/\\-])`;
+const TABLE_HREF_SOURCE = `${TABLE_HREF_PREFIX}${TABLE_CATALOG_ID_SOURCE}|${BARE_TABLE_ID_SOURCE}`;
 /** Regex source (no anchors or flags) for a node-shaped href, scheme:body or
  *  kind-body, for embedding in larger patterns. Only valid id bodies match,
  *  so `doc-foo` never becomes a chip. */
@@ -138,21 +144,9 @@ export function hasTableRowLinkByName(markdown: string): boolean {
 }
 
 /**
- * Regex source for a standalone bare table catalog id. Only id-only
- * (`passIdOnly`) inputs use it: they store a table chip as its bare catalog id
- * and must re-render that value as a chip. Prose surfaces never do.
- */
-export const BARE_TABLE_ID_SOURCE = `(?<![A-Za-z0-9_:/\\-])${TABLE_CATALOG_ID_SOURCE}(?![A-Za-z0-9_/\\-])`;
-
-/** Chip href for a bare value an id-only input stored, when it is a table catalog id. */
-export function tableChipHrefForBareId(value: string): string | null {
-  return isTableCatalogId(value) ? `${TABLE_HREF_PREFIX}${value}` : null;
-}
-
-/**
  * The value an id-only (`passIdOnly`) input persists for a chip: the href,
- * except a table chip stores its bare catalog id (what id-keyed consumers
- * such as the related-table field compare against).
+ * except a table chip in the scheme form stores its bare catalog id (what
+ * id-keyed consumers such as the related-table field compare against).
  */
 export function idOnlyChipValue(href: string): string {
   const id = href.startsWith(TABLE_HREF_PREFIX) ? href.slice(TABLE_HREF_PREFIX.length) : null;
@@ -191,6 +185,7 @@ export function parseNodeRef(href: string): NodeRef | null {
     const id = href.slice(TABLE_HREF_PREFIX.length);
     return isTableCatalogId(id) ? { kind: 'table', id } : null;
   }
+  if (isTableCatalogId(href)) return { kind: 'table', id: href };
   if (href.startsWith(TOOL_HREF_PREFIX)) {
     const id = href.slice(TOOL_HREF_PREFIX.length);
     return isToolId(id) ? { kind: 'tool', id } : null;

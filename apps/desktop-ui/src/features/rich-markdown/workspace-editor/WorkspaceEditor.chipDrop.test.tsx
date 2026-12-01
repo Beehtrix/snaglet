@@ -111,7 +111,7 @@ describe('Doc editor — multi-row chip drop', () => {
       Array.from(input.querySelectorAll('.md-chip')).map((chip) =>
         chip.getAttribute('data-node-url')
       )
-    ).toEqual([docA.id, `table:${tableB.id}`, threadC.id]);
+    ).toEqual([docA.id, tableB.id, threadC.id]);
 
     const { selection } = editorOf(input).state;
     expect(selection.empty).toBe(true);
@@ -119,7 +119,7 @@ describe('Doc editor — multi-row chip drop', () => {
 
     await waitFor(() =>
       expect(onSave).toHaveBeenLastCalledWith(
-        `[Doc A](${docA.id}) [Table B](table:${tableB.id}) [Thread C](${threadC.id})`
+        `[Doc A](${docA.id}) [Table B](${tableB.id}) [Thread C](${threadC.id})`
       )
     );
   });

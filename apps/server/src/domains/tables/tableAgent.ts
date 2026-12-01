@@ -981,8 +981,12 @@ function collectReferences(text: string, into: ReferenceCollector): void {
     if (href.startsWith(TABLE_HREF_PREFIX)) {
       const tableId = href.slice(TABLE_HREF_PREFIX.length);
       if (!TABLE_CATALOG_ID_PATTERN.test(tableId))
-        throw tableBadRequest(`Bad reference (${href}): a table chip is [name](table:<table id>).`);
+        throw tableBadRequest(`Bad reference (${href}): a table chip is [name](<table id>).`);
       into.tables.set(href, { tableId, href });
+      continue;
+    }
+    if (TABLE_CATALOG_ID_PATTERN.test(href)) {
+      into.tables.set(href, { tableId: href, href });
       continue;
     }
     const scheme = NODE_SCHEME_HREF.exec(href);
