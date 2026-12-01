@@ -89,10 +89,20 @@ function nameTaken(name: string): AppError {
 }
 
 /**
+ * PostgreSQL's own unique indexes on a relation's name and on its row type's
+ * name. Two creates/renames of one name that race can each pass the
+ * "does it exist" check, and the loser then fails on one of these.
+ */
+const PHYSICAL_NAME_INDEXES: ReadonlySet<string> = new Set([
+  'pg_class_relname_nsp_index',
+  'pg_type_typname_nsp_index',
+]);
+
+/**
  * The physical table name is already taken in user_tables: 42P07, or — when two
- * creates/renames of one name race — a clash on the table's row type, reported
- * as 42710 or as the unique index `pg_type_typname_nsp_index`, before the
- * catalog's own name index can fire.
+ * creates/renames of one name race — a clash reported as 42710 or as a unique
+ * violation on one of {@link PHYSICAL_NAME_INDEXES}, before the catalog's own
+ * name index can fire.
  */
 function isPhysicalNameTaken(err: unknown): boolean {
   if (typeof err !== 'object' || err === null) return false;
@@ -100,7 +110,7 @@ function isPhysicalNameTaken(err: unknown): boolean {
   return (
     code === '42P07' ||
     code === '42710' ||
-    (code === '23505' && constraint === 'pg_type_typname_nsp_index')
+    (code === '23505' && typeof constraint === 'string' && PHYSICAL_NAME_INDEXES.has(constraint))
   );
 }
 

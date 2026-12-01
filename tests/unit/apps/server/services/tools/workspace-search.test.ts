@@ -119,7 +119,6 @@ function routeQueries(
     thread: unknown[];
     container: unknown[];
     message: unknown[];
-    task: unknown[];
     memory: unknown[];
     threadSummary: unknown[];
     post: unknown[];
@@ -139,7 +138,6 @@ function routeQueries(
       return Promise.resolve({ rows: rowsByKind.container ?? [] });
     if (sql.includes('FROM public.messages'))
       return Promise.resolve({ rows: rowsByKind.message ?? [] });
-    if (sql.includes('FROM public.tasks')) return Promise.resolve({ rows: rowsByKind.task ?? [] });
     if (sql.includes('FROM public.memories'))
       return Promise.resolve({ rows: rowsByKind.memory ?? [] });
     if (sql.includes('FROM public.thread_summaries'))
@@ -537,7 +535,7 @@ describe('workspace_search tool', () => {
     expect(out).toContain('Sender: Venus');
   });
 
-  it('rejects hybrid workspace mode unless the search is doc-only, task-only, or message-only', async () => {
+  it('rejects hybrid workspace mode unless every kind is semantic-capable', async () => {
     const out = await workspaceSearchTool(
       { query: 'hybrid', kinds: ['memory', 'tool'], mode: 'hybrid' },
       {}

@@ -520,10 +520,7 @@ describe('ToolsView catalog exposure', () => {
     expect(await screen.findByText('Get Doc')).toBeInTheDocument();
     expect(screen.getByText('Gmail')).toBeInTheDocument();
     expect(screen.getByText('Core')).toHaveAttribute('title', 'Advertised to agents on every turn');
-    expect(screen.getByText('On demand')).toHaveAttribute(
-      'title',
-      'Discovered by agents when needed'
-    );
+    expect(screen.getByText('On demand')).toHaveAttribute('title', 'Loaded by agents when needed');
   });
 });
 

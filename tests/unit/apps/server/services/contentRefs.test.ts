@@ -1,11 +1,6 @@
 /**
  * contentRefs — node-id extraction from markdown content into `links`
  * "references" edges.
- *
- * Docs converted from tasks keep their `task-…` node ids, so both the
- * prefixed-id link form `[Title](task-…)` and the `[Title](task:<uuid>)`
- * scheme still extract as reference edges — the same alias precedent the
- * file applies to `page` → `doc`.
  */
 
 const mockReplaceOutgoing = jest.fn();
@@ -22,36 +17,29 @@ beforeEach(() => {
   mockReplaceOutgoing.mockResolvedValue(undefined);
 });
 
-describe('syncContentRefLinks — task- prefixed ids', () => {
-  it('extracts a `[Title](task-…)` prefixed-id reference as an outgoing edge', () => {
-    syncContentRefLinks('doc-1', '[My Task](task-1111111111111-hoznartwp)');
-    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [
-      'task-1111111111111-hoznartwp',
-    ]);
+describe('syncContentRefLinks — doc ids', () => {
+  const DOC_ID = 'doc-1111111111111-hoznartwp';
+
+  it('extracts a `[Title](doc-…)` link as an outgoing edge', () => {
+    syncContentRefLinks('doc-1', `[My Doc](${DOC_ID})`);
+    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [DOC_ID]);
   });
 
-  it('extracts a bare `task-…` mention (no brackets) as an outgoing edge', () => {
-    syncContentRefLinks('doc-1', 'see task-1111111111111-hoznartwp for details');
-    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [
-      'task-1111111111111-hoznartwp',
-    ]);
+  it('extracts a bare `doc-…` mention (no brackets) as an outgoing edge', () => {
+    syncContentRefLinks('doc-1', `see ${DOC_ID} for details`);
+    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [DOC_ID]);
   });
 
-  it('extracts a legacy `[Title](task:<uuid>)` scheme reference as an outgoing edge', () => {
-    syncContentRefLinks('doc-1', '[Legacy Task](task:9494d9d0-ae25-4509-a8f6-fb86ae2ba238)');
+  it('extracts a `[Title](page:<uuid>)` scheme reference as an outgoing edge', () => {
+    syncContentRefLinks('doc-1', '[Old Page](page:9494d9d0-ae25-4509-a8f6-fb86ae2ba238)');
     expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [
       '9494d9d0-ae25-4509-a8f6-fb86ae2ba238',
     ]);
   });
 
-  it('dedupes a task- id that appears both bracketed and bare in the same content', () => {
-    syncContentRefLinks(
-      'doc-1',
-      '[My Task](task-1111111111111-hoznartwp) — also see task-1111111111111-hoznartwp'
-    );
-    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [
-      'task-1111111111111-hoznartwp',
-    ]);
+  it('dedupes an id that appears both bracketed and bare in the same content', () => {
+    syncContentRefLinks('doc-1', `[My Doc](${DOC_ID}) — also see ${DOC_ID}`);
+    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [DOC_ID]);
   });
 });
 
@@ -91,12 +79,20 @@ describe('syncContentRefLinks — post- prefixed ids', () => {
 });
 
 describe('syncContentRefLinks — table: chips', () => {
-  // Database tables are catalog rows, not nodes: a `table:` chip is never a
-  // `links` edge target, whatever the catalog id looks like.
+  // Database tables are catalog rows, not nodes: a table chip is never a
+  // `links` edge target, in either link form.
   it('harvests nothing from builtin or custom table chips', () => {
     syncContentRefLinks(
       'doc-1',
       'See [Docs](table:table-builtin-docs) and [Test Table](table:table-1111111111111-abcdefghi).'
+    );
+    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', []);
+  });
+
+  it('harvests nothing from a table chip linked by its bare catalog id', () => {
+    syncContentRefLinks(
+      'doc-1',
+      'See [Docs](table-builtin-docs), [Test Table](table-1111111111111-abcdefghi) and table-1111111111111-abcdefghi.'
     );
     expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', []);
   });

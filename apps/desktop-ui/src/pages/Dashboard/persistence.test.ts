@@ -221,34 +221,6 @@ describe('workspace selection persistence migration', () => {
       },
     });
   });
-
-  it('keeps a converted task pane as an ID-based document for hydration', () => {
-    window.localStorage.setItem(
-      LAYOUT_STORAGE_KEY,
-      JSON.stringify({
-        version: 2,
-        activeLeafId: 'leaf-1',
-        layout: {
-          kind: 'leaf',
-          id: 'leaf-1',
-          selection: { kind: 'task', task_id: 'doc-1' },
-          history: {
-            entries: [{ kind: 'task', task_id: 'doc-1' }],
-            index: 0,
-          },
-        },
-      })
-    );
-
-    expect(loadPersistedDashboard()).toMatchObject({
-      version: LAYOUT_STORAGE_VERSION,
-      layout: {
-        kind: 'leaf',
-        selection: { kind: 'doc', doc_id: 'doc-1' },
-        history: { entries: [{ kind: 'doc', doc_id: 'doc-1' }] },
-      },
-    });
-  });
 });
 
 describe('thread selections restore without container repair', () => {

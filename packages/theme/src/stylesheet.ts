@@ -193,7 +193,7 @@ export function themeSections(palette: ThemePalette = defaultTheme): Section[] {
         'does not introduce a hidden second theme.',
       ],
       declarations: [
-        ['--color-success', 'var(--color-node-task)'],
+        ['--color-success', '#8ab99a', 'muted sage'],
         ['--color-success-bg', 'color-mix(in srgb, var(--color-success) 18%, var(--field))'],
         ['--color-success-border', 'color-mix(in srgb, var(--color-success) 62%, var(--line))'],
         ['--color-warning', 'var(--detail)'],
@@ -247,8 +247,6 @@ export function themeSections(palette: ThemePalette = defaultTheme): Section[] {
           '--color-node-thread-bg',
           'color-mix(in srgb, var(--color-node-thread) 16%, var(--disabled))',
         ],
-        ['--color-node-task', '#8ab99a', 'muted sage'],
-        ['--color-node-task-bg', 'color-mix(in srgb, var(--color-node-task) 16%, var(--disabled))'],
         ['--color-agent', 'var(--agent)'],
         ['--color-node-agent', 'var(--color-agent)'],
         ['--color-node-tool-bg', 'color-mix(in srgb, var(--color-node-tool) 16%, var(--disabled))'],

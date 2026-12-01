@@ -34,6 +34,7 @@ packages/
   shared/           Shared types, constants and utilities
   snaglet-sdk/      SDK that hooks and custom tools import
   snaglet-cli/      The `snaglet` command line
+  theme/            Color theme tokens
   ui/               Shared React components
 tests/              Unit, integration, end-to-end and build tests
 build/              Desktop packaging
@@ -60,7 +61,7 @@ Run these locally before you open a pull request:
 ```bash
 pnpm verify:changed   # checks related to the files you changed
 pnpm test:unit        # fast, no database
-pnpm typecheck        # shared, db, sdk and server
+pnpm typecheck        # theme, shared, db, sdk and server
 pnpm lint             # ESLint, realtime boundaries and the docs gate
 pnpm format:check     # Prettier
 ```
@@ -70,6 +71,11 @@ Run `pnpm test:integration` when you touch database code. Run
 
 - To run part of a suite, pass a path or a name pattern:
   `pnpm test:unit tests/unit/packages/shared`.
+- A test that passes prints no log or console output; a test that fails prints all of it. To
+  see the output of passing tests too, set `SNAGLET_TEST_LOGS=true`:
+  `SNAGLET_TEST_LOGS=true pnpm test:unit tests/unit/packages/shared`.
+- The end-to-end dictation test is skipped by default because dictation is in beta. Set
+  `SNAGLET_TEST_VOICE=true` to run it.
 - `pnpm typecheck` builds `@snaglet/shared` before it checks the other packages. To
   typecheck a single package with `pnpm --filter`, run
   `pnpm --filter @snaglet/shared build` first.
@@ -109,8 +115,13 @@ The rules live in `scripts/lib/docsGate.ts`.
 Use [Conventional Commits](https://www.conventionalcommits.org), for example
 `fix(socket): release active run lock on abort`.
 
-Before you open a pull request, bring your branch up to date with the default
-branch, run the checks above for what you touched, and update the docs.
+Open pull requests against `staging`, not `main`. Branch from `staging`, and
+before you open the pull request, bring your branch up to date with it, run the
+checks above for what you touched, and update the docs.
+
+`main` holds what has been released. Changes collect on `staging` and reach
+`main` together, in one pull request from `staging` to `main` per release (see
+[Release process](docs/release-process.md#branches)).
 
 ## Security
 

@@ -53,7 +53,7 @@ type PaletteSearchResponse = PaletteSearchResult & {
 type PaletteSearchRequest = Request & { threadId?: string };
 type PaletteSearchKind = PaletteNodeKind | PaletteFilesystemKind;
 
-const FILTER_PREFIX_RE = /^(agent|table|task|doc|thread|project|file|folder|node):/i;
+const FILTER_PREFIX_RE = /^(agent|table|doc|thread|project|file|folder|node):/i;
 const FILESYSTEM_FILTERS = new Set<PaletteFilesystemKind>(['file', 'folder']);
 const PALETTE_NODE_KIND_SET = new Set<string>(PALETTE_NODE_KINDS);
 // Palette kinds found in their own tables (agents, the table catalog) rather
@@ -315,8 +315,8 @@ paletteSearchRouter.post(
       : null;
     const prefixWorkspaceKinds =
       filter && !prefixFilesystemKind && filter !== 'node'
-        ? [filter === 'project' ? 'container' : filter === 'task' ? 'doc' : filter].filter(
-            (kind): kind is PaletteNodeKind => PALETTE_NODE_KIND_SET.has(kind)
+        ? [filter === 'project' ? 'container' : filter].filter((kind): kind is PaletteNodeKind =>
+            PALETTE_NODE_KIND_SET.has(kind)
           )
         : [];
     const workspaceOnly = filter === 'node';

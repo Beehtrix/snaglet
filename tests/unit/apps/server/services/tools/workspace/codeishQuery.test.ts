@@ -24,11 +24,11 @@ describe('isCodeishQuery', () => {
       ['deep path', 'packages/db/tables/nodes'],
       // camelCase / PascalCase (>=2 humps)
       ['camelCase symbol', 'getUserById'],
-      ['camelCase in prose', 'where do we call resolveDocSubtype'],
+      ['camelCase in prose', 'where do we call resolveDocByPath'],
       ['PascalCase 3 segments', 'ContainerTreeService'],
       ['PascalCase in prose', 'the ContainerTreeService builder'],
       // snake_case
-      ['snake_case', 'resolve_doc_subtype'],
+      ['snake_case', 'resolve_doc_path'],
       ['SCREAMING_SNAKE', 'DEFAULT_SEARCH_KINDS'],
       // scope resolution
       ['rust scope res', 'std::vector'],

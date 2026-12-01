@@ -37,9 +37,8 @@ export const chipHrefForNode = (node: NodeChipData): string => {
   // `:`), not workspace-node ids. Keep the entire value behind a dedicated
   // frontend-only scheme; the server link graph deliberately ignores it.
   if (node.kind === 'model') return `model:${node.id}`;
-  // Table catalog ids (`table-…`) are not node ids. The dedicated scheme keeps
-  // them out of every node-id grammar, so bare `table-…` prose never chips.
-  if (node.kind === 'table') return `table:${node.id}`;
+  // A table catalog id (`table-…`) carries its kind, so the href is the id.
+  if (node.kind === 'table') return node.id;
   if (node.kind === 'entry') return `entry:${node.id}`;
   // Agent ids are bare name-slugs (`clio`), so the href is the id, matching
   // the @-mention insert path; parseNodeRef resolves it via the agents
@@ -49,7 +48,7 @@ export const chipHrefForNode = (node: NodeChipData): string => {
   // Listing message here keeps the `message-<id>` form intact instead of
   // falling through to `message:<…>`.
   if (
-    /^(?:doc|thread_summary|thread|container|project|task|post|memory|tool|message|image|sketch)-/.test(
+    /^(?:doc|thread_summary|thread|container|project|post|memory|tool|message|image|sketch)-/.test(
       node.id
     )
   ) {

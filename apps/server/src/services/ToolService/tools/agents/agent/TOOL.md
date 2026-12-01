@@ -30,7 +30,7 @@ One tool for Snaglet agents; the verb is `op`.
 
 ## Fields not listed in the schema
 
-To keep every turn small, the advertised schema leaves out `scope`,
+To keep it small, the advertised schema leaves out `scope`,
 `tool_access_mode`, `add_skills`, `remove_skills`, `set_skills` and
 `include_archived` (see the table and notes above) and the `activity`
 filters. Pass them as normal fields; `tool({op: "schema", name: "agent"})`

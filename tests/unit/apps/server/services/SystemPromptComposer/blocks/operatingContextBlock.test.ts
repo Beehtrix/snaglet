@@ -78,9 +78,9 @@ describe('operatingContextBlock — what Snaglet is and where things live', () =
     for (const form of [
       '`doc-…`',
       '`thread-…`',
+      '`table-…`',
       '`memory-…`',
       '`[Clio](clio)`',
-      '`table:<id>`',
       '`entry:<tableId>/<entryId>`',
       '`file:src/app.ts`',
     ]) {

@@ -476,7 +476,7 @@ describe('agent table tools domain (real DB)', () => {
           {
             id: ROW_A,
             values: {
-              notes: `See [B](entry:${items.id}/${ROW_B}), [T](table:${links.id}), [D](${LIVE_DOC}), [D2](doc:${LIVE_DOC}) and \`[x](${ABSENT_DOC})\``,
+              notes: `See [B](entry:${items.id}/${ROW_B}), [T](table:${links.id}), [T2](${links.id}), [D](${LIVE_DOC}), [D2](doc:${LIVE_DOC}) and \`[x](${ABSENT_DOC})\``,
             },
           },
           { id: ROW_B, values: {} },
@@ -494,6 +494,7 @@ describe('agent table tools domain (real DB)', () => {
       await refused(`[x](entry:table-builtin-docs/${ROW_A})`, 'no such custom table');
       await refused('[x](entry:nope)', 'entry:nope');
       await refused(`[x](table:${MISSING_TABLE})`, `table:${MISSING_TABLE}`);
+      await refused(`[x](${MISSING_TABLE})`, MISSING_TABLE);
       await refused(`[Doc](${ABSENT_DOC})`, ABSENT_DOC);
       await refused(`[Doc](${ARCHIVED_DOC})`, 'archived');
       await refused(`[Doc](container:${LIVE_DOC})`, 'not a container');

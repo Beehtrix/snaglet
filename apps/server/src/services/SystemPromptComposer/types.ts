@@ -77,6 +77,15 @@ export interface SystemPromptContext {
   /** Tool catalog this agent can see, with overrides already applied. */
   agentTools: ResolvedAgentTool[];
 
+  /**
+   * Built-in tools this agent reaches but is not sent as schemas
+   * (AgentToolResolver.selectAgentToolCatalog), in
+   * ON_DEMAND_BUILTIN_TOOL_ORDER. builtinToolsBlock names them. Like
+   * `agentTools` it comes from the agent's BASE access, never a thread
+   * override, so the cached prefix is the same in every thread. Absent → none.
+   */
+  onDemandBuiltinTools?: ResolvedAgentTool[];
+
   /** All agent participants in this thread (used by runModeBlock to render the peer list in realtime mode). */
   participantAgentIds: ReadonlyArray<string>;
   /** The agent whose turn this is. Used to exclude self from the peers list. */

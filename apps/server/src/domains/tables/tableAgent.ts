@@ -933,7 +933,7 @@ async function queryItemTitles(
 
 /**
  * Node chip prefixes (`doc-…`, or the scheme form `doc:doc-…`) and the
- * `public.nodes` types each may name. `task` ids became docs. Agent, run,
+ * `public.nodes` types each may name. Agent, run,
  * project, model and file chips name no node row and are not checked.
  */
 const NODE_CHIP_TYPES: Readonly<Record<string, readonly string[]>> = {
@@ -944,7 +944,6 @@ const NODE_CHIP_TYPES: Readonly<Record<string, readonly string[]>> = {
   thread: ['thread'],
   image: ['image'],
   post: ['post'],
-  task: ['doc'],
   tool: ['tool'],
   doc: ['doc'],
 };
@@ -982,8 +981,12 @@ function collectReferences(text: string, into: ReferenceCollector): void {
     if (href.startsWith(TABLE_HREF_PREFIX)) {
       const tableId = href.slice(TABLE_HREF_PREFIX.length);
       if (!TABLE_CATALOG_ID_PATTERN.test(tableId))
-        throw tableBadRequest(`Bad reference (${href}): a table chip is [name](table:<table id>).`);
+        throw tableBadRequest(`Bad reference (${href}): a table chip is [name](<table id>).`);
       into.tables.set(href, { tableId, href });
+      continue;
+    }
+    if (TABLE_CATALOG_ID_PATTERN.test(href)) {
+      into.tables.set(href, { tableId: href, href });
       continue;
     }
     const scheme = NODE_SCHEME_HREF.exec(href);

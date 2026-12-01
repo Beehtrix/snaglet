@@ -1,9 +1,9 @@
 /**
  * GET /api/members against the real DB, with the production error middleware:
  * the members↔agents/users join runs without SQL error and a seeded agent
- * member surfaces as { id, kind: 'agent', displayName }. The doc assignee
- * picker needs member ids with readable names, since `assigned_to` stores a
- * `members.id`.
+ * member surfaces as { id, kind: 'agent', displayName }. The Properties
+ * panels need member ids with readable names, since `created_by` and
+ * `last_edited_by` store a `members.id`.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';

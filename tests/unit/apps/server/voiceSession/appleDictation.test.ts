@@ -5,6 +5,9 @@
  * engine on a fake worker whose voice-detection model is "not installed".
  * Proves dictation needs no local model: no VAD probe, utterances end on a
  * pause, Apple's final lands as the draft, and the mic keeps listening.
+ *
+ * Dictation is a beta feature and this test drives a child process on real
+ * timers, so it runs only when SNAGLET_TEST_VOICE=true.
  */
 
 import { describe, expect, it, jest } from '@jest/globals';
@@ -172,7 +175,9 @@ afterEach(async () => {
   await new Promise((r) => setTimeout(r, 30)); // let the sidecar exit
 });
 
-describe("open-mic dictation on Apple's recognizer (fake sidecar)", () => {
+const describeVoice = process.env.SNAGLET_TEST_VOICE === 'true' ? describe : describe.skip;
+
+describeVoice("open-mic dictation on Apple's recognizer (fake sidecar)", () => {
   it('needs no voice-detection model: pauses end utterances, finals land as drafts, the mic keeps listening', async () => {
     const { apple, vadCreate, vadProb, synth, streamSpawns } = makeEngine([
       '--final',

@@ -18,5 +18,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./src/test/setup.ts'],
+    // Console output prints only for tests that fail, so a passing run shows
+    // its results. SNAGLET_TEST_LOGS=true prints it for every test.
+    silent: process.env.SNAGLET_TEST_LOGS === 'true' ? false : 'passed-only',
   },
 });

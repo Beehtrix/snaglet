@@ -2,7 +2,7 @@
  * Unit tests for the palette-search route (filesystem-mentions contract).
  *
  * The route accepts { query } where the query may carry a `kind:` prefix
- * (doc:/task:/file:/folder:/agent:/table:/node:), delegates workspace search to
+ * (doc:/file:/folder:/agent:/table:/node:), delegates workspace search to
  * paletteSearch(), filters the kind-bucketed results per the prefix, and —
  * when a thread with a project folder is in scope — merges fuzzy
  * filesystem hits.

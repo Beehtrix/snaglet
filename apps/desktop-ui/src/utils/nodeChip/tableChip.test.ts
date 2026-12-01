@@ -2,8 +2,7 @@
  * `table` chips — the kind contract.
  *
  * A Database table is not a workspace node: its chip is keyed by the catalog
- * id and always takes the dedicated `table:<catalog id>` href, so it can
- * round-trip through markdown without ever entering a node-id grammar.
+ * id, and that id is the chip's href, as a node chip's id is.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -46,17 +45,13 @@ describe('table chip kind', () => {
 
   it('is never transcluded — a table has no content to splice', () => {
     expect(isIncludableKind('table')).toBe(false);
-    expect(nodeToChipMarkdown(tableChip, { include: true })).toBe(
-      `[Reading list](table:${CUSTOM_ID})`
-    );
+    expect(nodeToChipMarkdown(tableChip, { include: true })).toBe(`[Reading list](${CUSTOM_ID})`);
   });
 
-  it('always takes the `table:` scheme, for custom and built-in ids alike', () => {
-    expect(chipHrefForNode(tableChip)).toBe(`table:${CUSTOM_ID}`);
-    expect(chipHrefForNode({ id: BUILTIN_ID, kind: 'table', title: 'Docs' })).toBe(
-      `table:${BUILTIN_ID}`
-    );
-    expect(nodeToChipMarkdown(tableChip)).toBe(`[Reading list](table:${CUSTOM_ID})`);
+  it('takes its catalog id as the href, for custom and built-in ids alike', () => {
+    expect(chipHrefForNode(tableChip)).toBe(CUSTOM_ID);
+    expect(chipHrefForNode({ id: BUILTIN_ID, kind: 'table', title: 'Docs' })).toBe(BUILTIN_ID);
+    expect(nodeToChipMarkdown(tableChip)).toBe(`[Reading list](${CUSTOM_ID})`);
   });
 
   it('round-trips through the canonical MIME without the in-memory store', () => {

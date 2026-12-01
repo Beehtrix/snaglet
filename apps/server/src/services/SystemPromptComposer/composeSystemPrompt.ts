@@ -21,6 +21,7 @@
 
 import { identityBlock } from './blocks/identityBlock';
 import { toolDiscoveryBlock } from './blocks/toolDiscoveryBlock';
+import { builtinToolsBlock } from './blocks/builtinToolsBlock';
 import { goldenRulesBlock } from './blocks/goldenRulesBlock';
 import { howToActBlock } from './blocks/howToActBlock';
 import { perceptionBlock } from './blocks/perceptionBlock';
@@ -46,6 +47,7 @@ const CACHE_CONTROL = { type: 'ephemeral', ttl: '1h' } as const;
 const CORE_BUILDERS: BlockBuilder[] = [
   identityBlock,
   toolDiscoveryBlock,
+  builtinToolsBlock,
   operatingContextBlock,
   goldenRulesBlock,
   howToActBlock,

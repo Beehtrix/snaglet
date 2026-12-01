@@ -57,12 +57,6 @@ describe('extractNodeRefs', () => {
     ]);
   });
 
-  it('normalizes legacy task chips to doc (tasks are docs now)', () => {
-    expect(extractNodeRefs('[T](task-1111111111111-a1yzyhggz)')).toEqual([
-      { kind: 'doc', id: 'task-1111111111111-a1yzyhggz' },
-    ]);
-  });
-
   it('ignores ordinary markdown links (href goes through parseNodeRef)', () => {
     expect(extractNodeRefs('[link](https://example.com)')).toEqual([]);
   });

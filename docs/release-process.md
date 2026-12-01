@@ -4,6 +4,51 @@ How a release is checked and built: the local gates, what the GitHub Actions
 workflows define, the desktop artifacts, signing and shipping, and the
 documentation gate.
 
+## Branches
+
+- **`staging`** is where work lands. Every pull request targets it.
+- **`main`** is what has been released. It changes only through a pull request
+  from `staging`, one per release.
+
+A release goes like this:
+
+1. Merge the pull requests for the release into `staging`.
+2. Open a pull request from `staging` to `main` and wait for its checks.
+3. Merge it with a merge commit, so `staging` and `main` keep the same history.
+4. The merge is tagged with the version, for example `v1.0.1` (see [Tags](#tags)).
+5. Build, sign and publish that tag from `main` (see [Signing and shipping](#signing-and-shipping)).
+6. Raise the version on `staging` for the next release.
+
+An urgent fix follows the same path: a pull request to `staging`, then
+`staging` to `main`.
+
+### Tags
+
+The `Tag` workflow (`.github/workflows/tag.yml`) names each commit by the branch
+it landed on. The version comes from `package.json`.
+
+| Landed on | Tag                                 | Meaning                           |
+| --------- | ----------------------------------- | --------------------------------- |
+| `staging` | `v1.0.1-beta.1`, `v1.0.1-beta.2`, … | A candidate for the next release. |
+| `main`    | `v1.0.1`                            | The release.                      |
+
+A tag is only a name for a commit. It builds nothing and publishes nothing, and
+installed apps do not see it: they update from a published release (see
+[Signing and shipping](#signing-and-shipping)).
+
+After a release, raise the version on `staging` for the next one, in a pull
+request:
+
+```bash
+pnpm version:set 1.0.2
+```
+
+That writes the version to every `package.json`, the Tauri config and the
+desktop crate (`Cargo.toml` and `Cargo.lock`). Until it is raised, the `Tag`
+workflow fails on purpose with
+"already released: raise the version", because a tag never moves to a new
+commit.
+
 ## Local gates
 
 These are the release checks. Run them at the root of a clean checkout:
@@ -31,11 +76,11 @@ pnpm test:e2e:app   # after pnpm build:desktop
 
 ## GitHub Actions workflows
 
-`.github/workflows/` defines two GitHub Actions workflows. Whether they run depends on the
-repository's Actions settings, so the local gates above are the checks to run before a pull
-request.
+`.github/workflows/` defines three GitHub Actions workflows: `ci.yml`, `release.yml` and
+`tag.yml` (see [Tags](#tags)). Whether they run depends on the repository's Actions settings, so
+the local gates above are the checks to run before a pull request.
 
-`ci.yml` targets pushes and pull requests to `main` and defines these jobs:
+`ci.yml` targets pushes and pull requests to `main` and `staging` and defines these jobs:
 
 - **Source and package contracts** (Ubuntu): `pnpm format:check`,
   `pnpm lint:baseline` (ESLint and Knip may not exceed
@@ -45,11 +90,12 @@ request.
   `pnpm test:build-profiles`.
 - **Browser preview artifact** (Ubuntu): a clean `pnpm build:browser-preview`,
   then `pnpm verify:artifacts --profile browser-preview`.
-- **Desktop preview artifact** (macOS 14, Apple Silicon): PostgreSQL runtime
+- **Desktop preview artifact** (macOS 15, Apple Silicon): PostgreSQL runtime
   and fresh-database checks, `pnpm build:desktop-preview`, then
   `pnpm verify:artifacts --profile desktop-preview`.
-- **Windows x64 desktop and runtime** (Windows Server 2022): builds the
-  PostgreSQL runtime and the desktop preview, runs the unit, integration and
+- **Windows x64 desktop and runtime** (Windows Server 2022, started only by
+  hand): builds the PostgreSQL runtime and the desktop preview, runs the unit,
+  integration and
   desktop UI tests and a native embedding check, then
   `pnpm verify:artifacts --profile desktop-preview`.
 - **Secret scan**: gitleaks over the full history.
@@ -97,13 +143,10 @@ backup still works, and check that older builds refuse newer data.
 
 ## Signing and shipping
 
-The root `package.json` and `apps/desktop/src-tauri/tauri.conf.json` carry the
-version; keep them equal. Tags look like `v1.0.0`, and the ship script refuses
-a tag that does not match the built app.
-
-If you also change `version` in `apps/desktop/src-tauri/Cargo.toml`, change the `desktop`
-entry in `apps/desktop/src-tauri/Cargo.lock` to match. The build runs with `--locked` and stops
-when the two differ.
+Tags look like `v1.0.0`, and the ship script refuses a tag that does not match
+the built app. Change the version only with `pnpm version:set` (see
+[Tags](#tags)): the build runs with `--locked` and stops when `Cargo.toml` and
+`Cargo.lock` differ.
 
 `pnpm build:desktop` makes an unsigned candidate (`releaseEligible: false` in
 its manifest): ad-hoc signed, not Developer ID signed or notarized. A copy you
@@ -237,10 +280,7 @@ so they still need the release page.)
 
 ## Documentation gate
 
-Run `pnpm lint:docs` (part of `pnpm lint`). It fails on personal paths,
-real-looking ids, placeholders, plan wording, broken links and anchors, docs
-missing from [docs/INDEX.md](./INDEX.md), tracked plans or notes, unlinked doc
-images, and `pnpm` commands that name no script. The gate only proves that
-scripts exist, so before a release also follow the README's Install steps on a
-clean checkout. The rules for writing docs are in
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+Run `pnpm lint:docs` (part of `pnpm lint`). What it checks, and the rules for
+writing docs, are in [CONTRIBUTING.md](../CONTRIBUTING.md#documentation). The
+gate only proves that scripts exist, so before a release also follow the
+README's Install steps on a clean checkout.

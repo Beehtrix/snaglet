@@ -9,10 +9,8 @@ What works today, what is in progress and what Snaglet does not do yet.
 - Agents on a model provider you connect: a hosted one with your own key or subscription, or a
   local model server.
 - **Updates from inside the app.** Snaglet tells you when a newer release is out. Click the
-  notification, or open **Settings → Updates**, and choose **Install**: Snaglet downloads the
-  release, checks its signature, installs it and restarts. **Settings → Updates** also shows your
-  version and can check now. Snaglet has to be in a folder your account can change, such as
-  Applications, on your startup disk.
+  notification, or open **Settings → Updates**, and choose **Install**. Snaglet has to be in a
+  folder your account can change, such as Applications, on your startup disk.
 
 ## In progress
 
@@ -20,9 +18,9 @@ What works today, what is in progress and what Snaglet does not do yet.
 - **The UI, tools and APIs.** They still change between versions. Database migrations carry an
   existing workspace forward.
 
-## Not yet
+## Not yet (yet)
 
-- **Linux.** It does not work yet. See [Linux development](./linux-development.md).
+- **Linux.**
 - **Intel Macs.**
 - **Sync between machines.**
 - **Google Calendar sync.**

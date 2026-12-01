@@ -263,7 +263,7 @@ export function TablesGroup({ projectId, tables, headerDepth, rowProps }: Tables
 
   const body = open ? (
     tables === null ? (
-      <div className={styles.taskHint} style={{ paddingLeft: rowIndent(rowDepth) }}>
+      <div className={styles.groupHint} style={{ paddingLeft: rowIndent(rowDepth) }}>
         Loading tables…
       </div>
     ) : (
@@ -271,7 +271,7 @@ export function TablesGroup({ projectId, tables, headerDepth, rowProps }: Tables
         {draftRow}
         {tables.length === 0 ? (
           drafting ? null : (
-            <div className={styles.taskHint} style={{ paddingLeft: rowIndent(rowDepth) }}>
+            <div className={styles.groupHint} style={{ paddingLeft: rowIndent(rowDepth) }}>
               {projectId === null ? 'No unlinked tables' : 'No linked tables'}
             </div>
           )

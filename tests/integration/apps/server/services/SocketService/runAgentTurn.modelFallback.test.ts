@@ -29,9 +29,12 @@ jest.mock('@server/services/AgentToolResolver', () => ({
   ),
   // contextAssembly resolves all three sets through this one call so the turn
   // path and the usage estimator cannot disagree on the advertised catalog.
-  resolveAdvertisedAgentToolSets: jest
-    .fn()
-    .mockResolvedValue({ allowedTools: [], executionTools: [], advertisedTools: [] }),
+  resolveAdvertisedAgentToolSets: jest.fn().mockResolvedValue({
+    allowedTools: [],
+    executionTools: [],
+    advertisedTools: [],
+    onDemandBuiltinTools: [],
+  }),
 }));
 
 jest.mock('@server/services/ProviderChatService/index', () => ({

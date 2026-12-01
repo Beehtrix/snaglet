@@ -517,7 +517,6 @@ export const ChipEditableInput: FC<ChipEditableInputProps> = ({
           kind: 'file',
         });
       } else if (hit.workspace.nodeType === 'table') {
-        // A catalog id is not a node id: table chips take the `table:` href.
         chip = chipType.create({
           href: chipHrefForNode({ id: hit.workspace.nodeId, kind: 'table' }),
           title: titleForMentionHit(hit),

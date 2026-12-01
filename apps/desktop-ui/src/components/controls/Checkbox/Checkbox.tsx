@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, type ReactNode } from 'react';
+import { forwardRef, useLayoutEffect, useRef, type ReactNode } from 'react';
 import styles from './Checkbox.module.scss';
 import { cn } from '@desktop/utils/classNames';
 
@@ -80,8 +80,10 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     ref
   ) => {
     const innerRef = useRef<HTMLInputElement>(null);
-    // Indeterminate is a DOM property — must be set imperatively.
-    useEffect(() => {
+    // Indeterminate is a DOM property — must be set imperatively. A layout
+    // effect sets it before the browser paints, so the box never shows one
+    // frame as plain unchecked.
+    useLayoutEffect(() => {
       if (innerRef.current) innerRef.current.indeterminate = indeterminate;
     }, [indeterminate]);
 

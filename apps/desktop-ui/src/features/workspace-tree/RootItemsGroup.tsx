@@ -97,7 +97,7 @@ export function RootItemsGroup({ items, spaced, rowProps }: RootItemsGroupProps)
       )}
       {items.length === 0
         ? draftKind === null && (
-            <div className={styles.taskHint} style={{ paddingLeft: rowIndent(1) }}>
+            <div className={styles.groupHint} style={{ paddingLeft: rowIndent(1) }}>
               No containers or docs outside a project
             </div>
           )

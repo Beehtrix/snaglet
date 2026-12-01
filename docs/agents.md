@@ -25,10 +25,8 @@ Open an agent from the **Agents** view.
 - The page updates live when anything else changes the agent. If you are typing in the changed
   field, your text stays until you pick **Reload to see it** or **Keep mine**. Nothing saves until
   you pick. An archived or deleted agent's page says so.
-- Tool access (**All**, **Allow list**, **Deny list**) and approvals are covered in
-  [Tools](./tools.md). A notification tells you when an agent waits for your approval or answer.
-- When an agent uses your Mac's pointer, a flower with its name follows it; see
-  [Tools](./tools.md).
+- Tool access (**All**, **Allow list**, **Deny list**), approvals, and the flower that follows an
+  agent using your Mac's pointer are covered in [Tools](./tools.md).
 
 ### Instructions for all agents
 
@@ -71,8 +69,8 @@ Paths are relative to `apps/server/src/services/` unless they start with `apps/`
 
 Tables: `agents` (name, role, identity, system prompt, model and fallbacks, tool access, MCP
 servers; `parent_agent_id` marks a helper; agents are not tree nodes), `thread_participants`
-(per-thread overrides, via `members`), `skill_registry` and `skill_assignments`, `subagents`, and
-`memories`. Every agent write sends `agent.updated`
+(per-thread overrides, via `members`), `skill_registry` and `agent_skill_assignments`,
+`subagents`, and `memories`. Every agent write sends `agent.updated`
 ([Architecture](./architecture.md#agent-changes)).
 
 ### A turn
@@ -94,16 +92,17 @@ stable-to-volatile order, because provider prompt caching needs a byte-identical
 | --- | ---------------------------- | ----------------------------------------------- |
 | 1   | `identityBlock`              | Who the agent is, persona, instructions         |
 | 2   | `toolDiscoveryBlock`         | Search before saying no; blocked, missing tools |
-| 3   | `operatingContextBlock`      | What Snaglet is, where things live, linking     |
-| 4   | `goldenRulesBlock`           | Check, be truthful, act, verify, stay in scope  |
-| 5   | `howToActBlock`              | Browser and desktop safety, visuals, a sample   |
-| 6   | `perceptionBlock`            | Docs, tables, memory, browser, per tools held   |
-| 7   | `runModeBlock`               | Threads, routing, mentions, handoffs            |
-| 8   | `subagentBlock`              | When to use helpers                             |
-| 9   | `toolCatalogBlock`           | Pinned MCP tools, within a text budget          |
-| 10  | `workspaceInstructionsBlock` | **Instructions for all agents**, from Home      |
-| 11  | `skillCatalogBlock`          | The `## Skills` list                            |
-| 12  | `threadSystemPromptBlock`    | Thread instructions: last for caching only      |
+| 3   | `builtinToolsBlock`          | On-demand built-in tools, one line each         |
+| 4   | `operatingContextBlock`      | What Snaglet is, where things live, linking     |
+| 5   | `goldenRulesBlock`           | Check, be truthful, act, verify, stay in scope  |
+| 6   | `howToActBlock`              | Browser and desktop safety, visuals, a sample   |
+| 7   | `perceptionBlock`            | Docs, tables, memory, browser, per tools held   |
+| 8   | `runModeBlock`               | Threads, routing, mentions, handoffs            |
+| 9   | `subagentBlock`              | When to use helpers                             |
+| 10  | `toolCatalogBlock`           | Pinned MCP tools, within a text budget          |
+| 11  | `workspaceInstructionsBlock` | **Instructions for all agents**, from Home      |
+| 12  | `skillCatalogBlock`          | The `## Skills` list                            |
+| 13  | `threadSystemPromptBlock`    | Thread instructions: last for caching only      |
 
 - Per-turn data (coordinates, project, routing, recalled memories, unread DMs, a pointer to a
   failed or stopped prior run) goes in the turn-context message
@@ -148,9 +147,9 @@ a skill costs tokens only when used. Built-ins are `apps/server/builtin-skills/<
 ### Helper rules
 
 A helper is an agent row with `parent_agent_id`, in a hidden thread, tracked in `subagents`. It
-runs on a model from its orchestrator's effective provider, never a fallback. The core `subagent`
-tool has ops `start`, `send`, `wait`, `stop`, `pause`, `update`, `remove`, `list`, `models` (see
-its `TOOL.md`).
+runs on a model from its orchestrator's effective provider, never a fallback. The `subagent`
+tool (on demand, named in `## More built-in tools`) has ops `start`, `send`, `wait`, `stop`,
+`pause`, `update`, `remove`, `list`, `models` (see its `TOOL.md`).
 
 - **Access** is the orchestrator's live access in the parent thread, re-read on every resolution
   (`subagents/helperInheritance.ts`). `tools` on `start` only narrows it. Helpers never get

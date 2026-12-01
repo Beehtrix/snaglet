@@ -145,9 +145,4 @@ Comments explain why, not what, and describe the code as it is now.
 
 ## Check before you push
 
-```bash
-pnpm verify:changed
-pnpm lint
-pnpm typecheck:all
-pnpm format:check
-```
+Run the checks in [CONTRIBUTING.md](../CONTRIBUTING.md#check-your-change).

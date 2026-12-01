@@ -45,30 +45,7 @@ function isRemovedSelection(selection: DetailSelection): boolean {
 }
 
 /**
- * The node id of a stored task selection, or `null` when the selection is not
- * a task. Task ids resolve to docs, so both task shapes (flat
- * `{ kind: 'task', task_id }` and the `{ kind: 'library', node: { kind: 'task', id } }`
- * wrapper) map to a doc. Checked as strings because `'task'` is not in the
- * `DetailSelection` union.
- */
-function taskIdOf(selection: NonNullableSelection): string | null {
-  const s = selection as {
-    kind?: string;
-    task_id?: string;
-    node?: { kind?: string; id?: string };
-  };
-  if (s.kind === 'task') {
-    return typeof s.task_id === 'string' ? s.task_id : (s.node?.id ?? null);
-  }
-  if (s.kind === 'library' && s.node?.kind === 'task') {
-    return s.node.id ?? null;
-  }
-  return null;
-}
-
-/**
  * Upgrade one stored selection to the current `DetailSelection` shape:
- * - a task selection becomes an id-only doc selection with the same node id;
  * - a workspace wrapper becomes its kind-specific selection;
  * - an Embeddings subtab selection becomes the Embeddings overview.
  * Anything else is returned untouched; the caller scrubs kinds with no view.
@@ -81,8 +58,6 @@ function migrateSelection(selection: NonNullableSelection): NonNullableSelection
 function migrateSelection(selection: DetailSelection): DetailSelection;
 function migrateSelection(selection: DetailSelection): DetailSelection {
   if (!selection) return selection;
-  const taskId = taskIdOf(selection);
-  if (taskId) return { kind: 'doc', doc_id: taskId };
   const stored = selection as { kind?: string; node?: { kind?: string } };
   if (stored.kind === 'library' && stored.node) {
     if (['container', 'doc', 'thread', 'image'].includes(stored.node.kind ?? '')) {
@@ -160,7 +135,7 @@ export const LAYOUT_STORAGE_KEY = 'snaglet.dashboard.layoutSnapshot';
  * Bump when the persisted shape changes incompatibly. A snapshot at a version
  * in MIGRATABLE_STORAGE_VERSIONS is upgraded on load; any other version is
  * discarded and the dashboard boots to an empty leaf. Upgrading a v2 or v3
- * snapshot turns task selections into doc selections with the same id and
+ * snapshot turns
  * workspace wrappers into kind-specific selections (every workspace kind,
  * images included, has its own), sends Embeddings subtabs to the overview,
  * and scrubs kinds with no view. Wrappers never enter live pane state.
@@ -277,7 +252,7 @@ export function loadPersistedDashboard(): PersistedDashboard | null {
     if (!parsed.layout || (parsed.layout.kind !== 'leaf' && parsed.layout.kind !== 'split')) {
       return null;
     }
-    // Upgrade every selection (task→doc, workspace wrappers → kind-specific
+    // Upgrade every selection (workspace wrappers → kind-specific
     // shapes) and scrub kinds with no view. Stamping the current version means
     // the next save writes the cleaned shape back to localStorage.
     const migratedLayout = migrateLayoutSelections(parsed.layout);

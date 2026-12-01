@@ -34,16 +34,14 @@ export {
 export {
   CONTAINER_CATEGORY,
   CONTAINER_CATEGORIES,
-  DOC_PRIORITY,
-  DOC_PRIORITIES,
   isContainerCategory,
-  isDocPriority,
   type ContainerCategory,
-  type DocPriority,
 } from './taxonomy';
 export {
   CORE_TOOL_IDS,
   CORE_TOOL_ORDER,
+  ON_DEMAND_BUILTIN_TOOL_IDS,
+  ON_DEMAND_BUILTIN_TOOL_ORDER,
   ALWAYS_AVAILABLE_TOOL_IDS,
   ACCESS_GATED_CORE_TOOL_IDS,
   SUBAGENT_DENIED_TOOL_IDS,

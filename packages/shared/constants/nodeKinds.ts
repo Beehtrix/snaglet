@@ -77,12 +77,11 @@ export type PaletteNodeKind = (typeof PALETTE_NODE_KINDS)[number];
 export const AGENT_ID_PREFIX = 'agent';
 
 /**
- * Prefixes minted by kinds that no longer exist. Converted rows keep their
- * original ids forever (a task-doc stays `task-…`), so these must be
- * recognized wherever ids are parsed — but never minted or offered as kinds.
+ * Prefixes of kinds that do not exist as live kinds. Stored content can
+ * still carry them, so they are recognized wherever ids are parsed — but
+ * never minted or offered as kinds.
  */
 export const LEGACY_ID_PREFIX = {
-  TASK: 'task',
   PAGE: 'page',
   LIBRARY_NODE: 'library_node',
   PROJECT: 'project',

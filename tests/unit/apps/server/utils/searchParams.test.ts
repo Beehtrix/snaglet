@@ -13,46 +13,46 @@ describe('parseDelimitedStringList', () => {
   });
 
   it('passes through a real array, lowercased and trimmed', () => {
-    expect(parseDelimitedStringList(['Doc', ' Task ', 'message'])).toEqual([
+    expect(parseDelimitedStringList(['Doc', ' Thread ', 'message'])).toEqual([
       'doc',
-      'task',
+      'thread',
       'message',
     ]);
   });
 
   it('splits a comma-delimited string', () => {
-    expect(parseDelimitedStringList('doc, task ,message')).toEqual(['doc', 'task', 'message']);
+    expect(parseDelimitedStringList('doc, thread ,message')).toEqual(['doc', 'thread', 'message']);
   });
 
   // Smaller models (e.g. Haiku) serialize array params as a JSON string.
   it('tolerates a JSON-stringified array', () => {
-    expect(parseDelimitedStringList('["doc", "task", "message"]')).toEqual([
+    expect(parseDelimitedStringList('["doc", "thread", "message"]')).toEqual([
       'doc',
-      'task',
+      'thread',
       'message',
     ]);
   });
 
   it('tolerates a JSON-stringified array without spaces', () => {
-    expect(parseDelimitedStringList('["doc","task"]')).toEqual(['doc', 'task']);
+    expect(parseDelimitedStringList('["doc","thread"]')).toEqual(['doc', 'thread']);
   });
 
   it('falls back to bracket-strip + comma-split for malformed JSON arrays', () => {
     // Unquoted values inside brackets are not valid JSON, but should still parse.
-    expect(parseDelimitedStringList('[doc, task]')).toEqual(['doc', 'task']);
+    expect(parseDelimitedStringList('[doc, thread]')).toEqual(['doc', 'thread']);
   });
 
   it('drops empty entries', () => {
-    expect(parseDelimitedStringList('doc,,task,')).toEqual(['doc', 'task']);
-    expect(parseDelimitedStringList('["doc", "", "task"]')).toEqual(['doc', 'task']);
+    expect(parseDelimitedStringList('doc,,thread,')).toEqual(['doc', 'thread']);
+    expect(parseDelimitedStringList('["doc", "", "thread"]')).toEqual(['doc', 'thread']);
   });
 });
 
 describe('parseEnumList', () => {
-  const allowed = ['doc', 'task', 'thread'];
+  const allowed = ['doc', 'thread', 'message'];
 
   it('keeps only allowed values, de-duplicated', () => {
-    expect(parseEnumList('doc,task,doc', allowed, ['doc'])).toEqual(['doc', 'task']);
+    expect(parseEnumList('doc,thread,doc', allowed, ['doc'])).toEqual(['doc', 'thread']);
   });
 
   it('matches case-insensitively', () => {
@@ -60,9 +60,9 @@ describe('parseEnumList', () => {
   });
 
   it('returns a copy of the fallback when nothing matches', () => {
-    const fallback = ['doc', 'task'];
+    const fallback = ['doc', 'thread'];
     const result = parseEnumList('bogus', allowed, fallback);
-    expect(result).toEqual(['doc', 'task']);
+    expect(result).toEqual(['doc', 'thread']);
     expect(result).not.toBe(fallback);
   });
 

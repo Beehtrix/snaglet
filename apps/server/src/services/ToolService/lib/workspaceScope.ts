@@ -66,7 +66,7 @@ export const KIND_TO_LINK_SCHEME = {
  */
 export function parseKinds(input: unknown): WorkspaceNodeKind[] {
   if (input == null) return [...WORKSPACE_NODE_KINDS];
-  // Handle JSON-stringified arrays emitted by smaller models (e.g. '["doc","task"]')
+  // Handle JSON-stringified arrays emitted by smaller models (e.g. '["doc","thread"]')
   let normalized: unknown = input;
   if (typeof input === 'string') {
     const trimmed = input.trim();

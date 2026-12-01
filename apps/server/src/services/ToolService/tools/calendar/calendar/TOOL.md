@@ -154,7 +154,7 @@ name `calendar_read` (list, query, get_event, get_reminders) or
 
 ## Fields not listed in the schema
 
-To keep every turn small, the advertised schema leaves out the rarer fields:
+To keep it small, the advertised schema leaves out the rarer fields:
 query's `tables`, `fields`, `repeats`, `status` and `project_id`;
 create_calendar's `color`; `automation_id` (get_reminders and
 set_reminders); and set_reminders' `enabled`, `at_start`, `before`, `sound`

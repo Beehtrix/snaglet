@@ -77,7 +77,7 @@ export function TreeGroupHeader({
   };
   return (
     <div
-      className={[styles.taskGroupHeader, dropActive ? styles.taskGroupHeaderDropActive : '']
+      className={[styles.groupHeader, dropActive ? styles.groupHeaderDropActive : '']
         .filter(Boolean)
         .join(' ')}
       style={{ paddingLeft: rowIndent(depth) }}
@@ -96,10 +96,10 @@ export function TreeGroupHeader({
       <span className={styles.chevron} aria-hidden>
         <LeafToggle open={open} className={styles.leafToggle} />
       </span>
-      <span className={styles.taskGroupLabel} title={label}>
+      <span className={styles.groupLabel} title={label}>
         {label}
       </span>
-      {showCount && <span className={styles.taskGroupCount}>{count}</span>}
+      {showCount && <span className={styles.groupCount}>{count}</span>}
       {onAdd && (
         <div className={styles.rowActions}>
           <button

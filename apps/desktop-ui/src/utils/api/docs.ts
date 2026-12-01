@@ -1,15 +1,10 @@
 import { fetchData, getApiUrl } from './core';
-import type { DocPriority } from '@snaglet/shared';
 
 export interface DocRecord {
   id: string;
   containerId: string | null;
   title: string;
   content: string;
-  /** Optional work-item fields — nullable, meaningful on any doc. */
-  dueAt: string | null;
-  assignedTo: string | null;
-  priority: DocPriority | null;
   /** Read-only — members.id of the actor who created the doc (creation stamp). */
   createdBy: string | null;
   /** Read-only — members.id of the actor who last edited title/content. */
@@ -34,13 +29,6 @@ export interface DocUpdate {
   title?: string;
   content?: string;
   containerId?: string | null;
-  /**
-   * Work-item fields. Editing these is a deliberate act, never triggered by
-   * a move. `null` clears; omit to leave unchanged.
-   */
-  dueAt?: string | null;
-  assignedTo?: string | null;
-  priority?: DocPriority | null;
   /**
    * Positional move within the target container. When set, the server
    * atomically bumps any sibling already at this slot (or beyond) by +1

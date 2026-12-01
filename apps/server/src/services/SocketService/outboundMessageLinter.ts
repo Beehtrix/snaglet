@@ -18,9 +18,8 @@ import { extractMarkdownRefs } from '@server/services/WorkspaceService/markdownR
 
 // Only kinds the linter can verify against the `nodes` table. `agent` is
 // deliberately absent (agents are actors, not nodes — a lookup would
-// false-flag every valid agent id) and `task` maps to doc via
-// normalizeNodeType. Longer prefixes first: the extraction regex is not
-// left-anchored.
+// false-flag every valid agent id). Longer prefixes first: the extraction
+// regex is not left-anchored.
 const KIND_PREFIXES = [
   NODE_KIND.THREAD_SUMMARY,
   NODE_KIND.CONTAINER,
@@ -28,7 +27,6 @@ const KIND_PREFIXES = [
   NODE_KIND.MEMORY,
   NODE_KIND.THREAD,
   NODE_KIND.IMAGE,
-  LEGACY_ID_PREFIX.TASK,
   NODE_KIND.DOC,
 ] as const;
 
@@ -49,7 +47,6 @@ const SCHEME_REF_RE = new RegExp(
     NODE_KIND.MEMORY,
     NODE_KIND.THREAD,
     NODE_KIND.IMAGE,
-    LEGACY_ID_PREFIX.TASK,
     LEGACY_ID_PREFIX.PAGE,
     NODE_KIND.DOC,
     NODE_KIND.TOOL,
@@ -64,7 +61,7 @@ const NODE_ID_RE = new RegExp(
 );
 
 function normalizeNodeType(type: string): string {
-  if (type === 'task' || type === 'page') return 'doc';
+  if (type === 'page') return 'doc';
   return type;
 }
 

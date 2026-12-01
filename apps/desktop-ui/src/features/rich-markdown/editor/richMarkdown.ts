@@ -16,13 +16,11 @@ import MarkdownIt from 'markdown-it';
 import type StateCore from 'markdown-it/lib/rules_core/state_core.mjs';
 import Token from 'markdown-it/lib/token.mjs';
 import {
-  BARE_TABLE_ID_SOURCE,
   NODE_HREF_SOURCE,
   TOOL_HREF_SOURCE,
   canonicalNodeHref,
   idOnlyChipValue,
   parseNodeRef,
-  tableChipHrefForBareId,
 } from '@desktop/features/rich-markdown/renderer/nodeRef';
 import {
   agentMentionMarkdown,
@@ -33,12 +31,9 @@ import { getAgentsCached } from './agentMentionCache';
 import { escapeChipTitle } from '@desktop/utils/nodeChip';
 
 const BARE_ID_RE = new RegExp(NODE_HREF_SOURCE, 'g');
-// Id-only inputs also store a table chip as its bare catalog id and a tool
-// chip as its `tool:<slug id>` href; prose chips neither.
-const ID_ONLY_BARE_RE = new RegExp(
-  `${TOOL_HREF_SOURCE}|${NODE_HREF_SOURCE}|${BARE_TABLE_ID_SOURCE}`,
-  'g'
-);
+// Id-only inputs also store a tool chip as its `tool:<slug id>` href; prose
+// does not chip that form.
+const ID_ONLY_BARE_RE = new RegExp(`${TOOL_HREF_SOURCE}|${NODE_HREF_SOURCE}`, 'g');
 
 interface BareIdOptions {
   parseBareIds: boolean;
@@ -431,7 +426,7 @@ function chipifyInline(
   let m: RegExpExecArray | null;
   while ((m = bareRe.exec(node.text))) {
     const match = m[0];
-    const href = tableChipHrefForBareId(match) ?? match;
+    const href = match;
     const ref = parseNodeRef(href);
     if (!ref) continue;
     if (m.index > cursor) out.push({ ...node, text: node.text.slice(cursor, m.index) });

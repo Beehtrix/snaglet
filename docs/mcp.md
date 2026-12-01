@@ -8,7 +8,7 @@ Snaglet opens its workspace to outside MCP clients such as Claude Code or Cursor
 The **MCP** view lists the MCP servers you add. Snaglet ships none.
 
 1. Add a server and give it any credential it needs.
-2. Run **Test Connection**.
+2. Run **Test connection**.
 3. Turn it on for the agents that should use it.
 
 - A server starts only when an agent needs it and stops after 10 idle minutes.
@@ -75,7 +75,7 @@ the calendar, automations and node export. They never get shell, memory, image
 creation or admin tools. `snaglet_export_node` is the only tool that writes a file
 onto the Snaglet machine.
 
-Some limits to know:
+Limits:
 
 - **No ambient context.** Call `snaglet_node` op `tree` or `get` first, then pass
   explicit ids.
@@ -89,10 +89,7 @@ Each tool's schema lists only the ops a client may use, and Snaglet refuses any
 other op with a short error before the tool runs. For agents, threads, models,
 nodes, containers and tables the schema also lists only the fields each op
 takes, and Snaglet refuses any other field the same way; search and node export
-list only the kinds a client may use. The other tools take their in-app fields
-and check them as they do in the app. The description adds only what a schema
-cannot say: that there is no ambient thread, what is attributed to the
-client's member, and which writes work only on what that member created.
+list only the kinds a client may use.
 
 ## Troubleshooting
 
@@ -120,5 +117,5 @@ Exposure is decided only in `mcpProjection.ts` and `McpGatewayService.ts`,
 never in a tool's own definition. `mcpProjection.ts` holds it as data: the
 curated tools, their ops (`CURATED_TOOL_OPS`), the fields each op takes
 (`EXTERNAL_OP_PARAMS`) and the enum values a client may use
-(`EXTERNAL_ENUM_VALUES`). The published schema is built from that data and
-the gateway checks calls against the same data, so the two cannot drift.
+(`EXTERNAL_ENUM_VALUES`). The published schema and the gateway's checks both
+read that data.

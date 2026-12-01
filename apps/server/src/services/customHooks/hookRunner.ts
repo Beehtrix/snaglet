@@ -635,7 +635,7 @@ export class HookRunner {
               SNAGLET_HOOK_NAME: params.hookName,
               SNAGLET_TOOL_CONTEXT_JSON: JSON.stringify(childContext(context)),
               SNAGLET_CHAIN_DEPTH: String(chainDepth),
-              // Agentless events (task moves, schedules, thread creates) bind the
+              // Agentless events (table row changes, schedules, thread creates) bind the
               // ghost system actor — an unbound credential can never execute
               // tools (execution.routes.ts invariant), which would silently break
               // every tool-using hook outside an agent turn.

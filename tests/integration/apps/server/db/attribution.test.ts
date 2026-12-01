@@ -74,13 +74,6 @@ describe('doc + container attribution stamps', () => {
     expect(edited?.lastEditedBy).toBe(memberB);
   });
 
-  it('a metadata-only edit does not stamp last_edited_by', async () => {
-    setActorMemberResolver(async () => memberA);
-    const doc = await Docs.create({ id: `doc-${PREFIX}-4`, title: 't', content: 'c' });
-    const edited = await Docs.update(doc.id, { priority: 'high' });
-    expect(edited?.lastEditedBy).toBeNull();
-  });
-
   it('a doc move does not stamp last_edited_by', async () => {
     setActorMemberResolver(async () => memberA);
     const container = await Containers.create({ id: `${PREFIX}-move-c`, name: 'c' });

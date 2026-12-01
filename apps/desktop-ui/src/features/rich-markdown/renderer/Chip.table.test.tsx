@@ -129,8 +129,22 @@ describe('rendered table chips', () => {
     error.mockRestore();
   });
 
-  it('does not chip a bare catalog id written in prose', async () => {
-    renderMarkdown(`The id is ${CUSTOM_ID} and table-builtin-docs.`);
+  it('chips a link to the bare catalog id, opening the same table', async () => {
+    const { openTable } = renderMarkdown(`[Old name](${CUSTOM_ID})`);
+    await waitFor(() => expect(chip()).toHaveTextContent('Reading list'));
+    expect(chip()).toHaveAttribute('data-node-id', CUSTOM_ID);
+    fireEvent.click(chip()!);
+    expect(openTable).toHaveBeenCalledWith(CUSTOM_ID);
+  });
+
+  it('chips a bare catalog id written in prose or in backticks', async () => {
+    renderMarkdown(`The table is ${CUSTOM_ID}, also \`${CUSTOM_ID}\`.`);
+    await waitFor(() => expect(document.querySelectorAll('a.md-chip-table')).toHaveLength(2));
+    await waitFor(() => expect(chip()).toHaveTextContent('Reading list'));
+  });
+
+  it('leaves a `table-…` word that is not a catalog id as text', async () => {
+    renderMarkdown(`A table-like layout, x${CUSTOM_ID} and dir/${CUSTOM_ID}.`);
     expect(document.querySelector('.md-chip')).toBeNull();
     expect(api.list).not.toHaveBeenCalled();
   });

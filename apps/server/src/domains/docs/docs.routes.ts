@@ -18,13 +18,10 @@ import {
 } from '@snaglet/shared/utils';
 import { convertFileToDoc } from './docImport';
 import { HTTP_STATUS, ErrorCode } from '@snaglet/shared/types';
-import { isDocPriority } from '@snaglet/shared/constants';
-import type { DocPriority } from '@snaglet/shared/constants';
 import {
   Docs,
   Containers,
   assertNoTransclusionLoop,
-  assertTimestampInput,
   findTransclusionLoop,
   getDb,
 } from '@snaglet/db';
@@ -50,52 +47,10 @@ function nextSnapshotId(): string {
 
 const router = Router();
 
-/** Nullable string field: undefined = unchanged; null/'' = clear; else the string. */
-function parseNullableString(raw: unknown): string | null | undefined {
-  if (raw === undefined) return undefined;
-  if (raw === null || raw === '') return null;
-  return typeof raw === 'string' ? raw : undefined;
-}
-
-/**
- * Parse an optional due date. `undefined` = unchanged; `null`/'' = clear; any
- * other value must be an ISO 8601 date or date-time. Checked before any write
- * so a bad value is a 400 rather than a failure after a positional move has
- * already landed.
- */
-function parseDueAt(raw: unknown): string | null | undefined {
-  if (raw === undefined) return undefined;
-  if (raw === null || raw === '') return null;
-  assertTimestampInput('dueAt', raw);
-  return raw;
-}
-
-/**
- * Parse an optional work-item priority. `undefined` = unchanged; `null`/''
- * = clear; a string is validated against the shared list (mirrors the
- * category route validation so bad UI/tool input fails fast rather than
- * persisting a junk value the kanban chip renderer can't map).
- */
-function parsePriority(raw: unknown): DocPriority | null | undefined {
-  if (raw === undefined) return undefined;
-  if (raw === null || raw === '') return null;
-  if (!isDocPriority(raw)) {
-    throw new AppError(
-      'priority must be one of urgent|high|medium|low',
-      ErrorCode.VALIDATION_ERROR,
-      HTTP_STATUS.BAD_REQUEST
-    );
-  }
-  return raw;
-}
-
 router.post(
   '/',
   asyncHandler(async (req, res) => {
-    const { title, containerId, content, dueAt, assignedTo, priority } = req.body as Record<
-      string,
-      unknown
-    >;
+    const { title, containerId, content } = req.body as Record<string, unknown>;
     const cleanTitle = asNonEmptyString(title);
     if (!cleanTitle) {
       throw new AppError('title is required', ErrorCode.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
@@ -113,9 +68,6 @@ router.post(
       title: cleanTitle,
       containerId: typeof containerId === 'string' && containerId.length > 0 ? containerId : null,
       content: typeof content === 'string' ? content : '',
-      dueAt: parseDueAt(dueAt),
-      assignedTo: parseNullableString(assignedTo),
-      priority: parsePriority(priority),
       // created_by is not accepted from the request — DocModel.create stamps it
       // from the resolved ambient actor (a creation stamp is derived, not set).
     });
@@ -212,15 +164,11 @@ router.get(
 router.patch(
   '/:id',
   asyncHandler(async (req, res) => {
-    const { title, content, containerId, sortOrder, dueAt, assignedTo, priority } =
-      req.body as Record<string, unknown>;
+    const { title, content, containerId, sortOrder } = req.body as Record<string, unknown>;
     const update: {
       title?: string;
       content?: string;
       containerId?: string | null;
-      dueAt?: string | null;
-      assignedTo?: string | null;
-      priority?: string | null;
     } = {};
 
     if (title !== undefined) {
@@ -240,14 +188,6 @@ router.patch(
     if (containerId !== undefined) {
       update.containerId = typeof containerId === 'string' ? containerId : null;
     }
-    // Field edits — never triggered by a move (the moveTo path below carries
-    // only placement).
-    const parsedDueAt = parseDueAt(dueAt);
-    if (parsedDueAt !== undefined) update.dueAt = parsedDueAt;
-    const parsedAssignedTo = parseNullableString(assignedTo);
-    if (parsedAssignedTo !== undefined) update.assignedTo = parsedAssignedTo;
-    const parsedPriority = parsePriority(priority);
-    if (parsedPriority !== undefined) update.priority = parsedPriority;
 
     // Positional intent — `sortOrder` set OR `containerId` changed — routes
     // through `Docs.moveTo`, which atomically bumps siblings at the target
@@ -285,15 +225,9 @@ router.patch(
       const followup: {
         title?: string;
         content?: string;
-        dueAt?: string | null;
-        assignedTo?: string | null;
-        priority?: string | null;
       } = {};
       if (update.title !== undefined) followup.title = update.title;
       if (update.content !== undefined) followup.content = update.content;
-      if (update.dueAt !== undefined) followup.dueAt = update.dueAt;
-      if (update.assignedTo !== undefined) followup.assignedTo = update.assignedTo;
-      if (update.priority !== undefined) followup.priority = update.priority;
       const finalRow =
         Object.keys(followup).length > 0 ? await Docs.update(req.params.id, followup) : moved;
       if (update.content !== undefined) {
