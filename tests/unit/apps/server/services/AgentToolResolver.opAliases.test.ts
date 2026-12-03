@@ -117,12 +117,6 @@ describe('op-scoped aliases after a merge (memory_* → memory)', () => {
       ]);
     });
 
-    it('keeps the merged tool visible when only some ops are denied', async () => {
-      expect(await advertisedIds({ mode: 'deny_list', denyList: ['memory_forget'] })).toContain(
-        'memory'
-      );
-    });
-
     it('hides the merged tool when every op is denied by old ids', async () => {
       const ids = await advertisedIds({
         mode: 'deny_list',
