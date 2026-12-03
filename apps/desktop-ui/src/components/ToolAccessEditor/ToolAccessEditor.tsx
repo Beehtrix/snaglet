@@ -15,7 +15,6 @@ import {
   describeAllowScope,
   guardKindFor,
   isPlainNameAlias,
-  resolveToolId,
   ruleNamesTool,
   type GuardKind,
   type ToolRuleSide,
@@ -26,15 +25,14 @@ type RuleSide = ToolRuleSide;
 
 /**
  * Why a stored entry shows under "Not in the tool list" instead of on a tool:
- * a removed builtin (`sandbox_run`), a live MCP tool that is not connected
- * now, a definition name on the allow side (`allow: bash`, which the server
+ * a live MCP tool that is not connected now, a definition name on the allow side (`allow: bash`, which the server
  * never reads as shell), or an id nothing matches. The rule grammar has no
  * wildcards, so `database_*` is an id like any other and matches nothing.
  * `always` names an always-available tool (search, the clock) by any of its
  * names: the server never gates those, so the entry has no effect. It shows
  * under that tool's row, or in the group when the tool is not listed.
  */
-type UnmatchedReason = 'removed' | 'mcp' | 'allow_alias' | 'unknown' | 'always';
+type UnmatchedReason = 'mcp' | 'allow_alias' | 'unknown' | 'always';
 
 /** Tooltip on an always-available tool's locked row. */
 const ALWAYS_AVAILABLE_HINT =
@@ -44,8 +42,8 @@ const ALWAYS_AVAILABLE_HINT =
  * How one stored entry reads in the editor; people only see canonical ids.
  * An old id (an alias kept so stored rules resolve) shows under the tool it
  * names with a "was …" hint. Allow is narrow and deny is broad, as on the
- * server: allow `git_status` covers only subcommand status, while deny
- * `git_push` (which pins no op) blocks all of git. Other names the server
+ * server: allow `google_gmail_list` covers only operation list, while deny
+ * `google_gmail_send` (which pins no op) blocks all of Gmail. Other names the server
  * reads as the tool get a "saved as …" hint; anything else is `unmatched`.
  * Display only: entries are never rewritten on save, since a pinned old id
  * (`exec_command`) has no canonical spelling and rewriting would widen it.
@@ -104,7 +102,6 @@ function namedTool(
 }
 
 function unmatchedReason(id: string): UnmatchedReason {
-  if (resolveToolId(id).removed) return 'removed';
   // Live MCP tools are named `mcp__<server>__<tool>` and listed only while
   // their server is connected.
   return id.startsWith('mcp__') ? 'mcp' : 'unknown';
@@ -175,8 +172,6 @@ function describeUnmatched(
         hint: `${tool?.name ?? view.toolId} is always available: agents always have it to find tools and tell the time, so this entry changes nothing.`,
       };
     }
-    case 'removed':
-      return { label: 'removed from Snaglet', hint: resolveToolId(id).removed ?? '' };
     case 'mcp':
       return {
         label: 'MCP tool not connected',

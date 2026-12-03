@@ -15,18 +15,18 @@ import { toolRegistry } from '../ToolRegistry';
 
 const liveToolIds = (): ReadonlySet<string> => new Set(toolRegistry.getToolIds());
 
-/** True when `id` is an alias or removed id a person should not be offered. */
+/** True when `id` is an alias id a person should not be offered. */
 export function isRetiredToolRow(id: string): boolean {
   return isRetiredToolId(id, liveToolIds());
 }
 
-/** `rows` without alias ids and removal tombstones. */
+/** `rows` without alias ids. */
 export function canonicalToolRows<T extends { id: string }>(rows: readonly T[]): T[] {
   const live = liveToolIds();
   return rows.filter((row) => !isRetiredToolId(row.id, live));
 }
 
-/** Resolved agent tools without alias ids and removal tombstones. */
+/** Resolved agent tools without alias ids. */
 export function canonicalAgentTools<T extends { tool: { id: string } }>(rows: readonly T[]): T[] {
   const live = liveToolIds();
   return rows.filter(({ tool }) => !isRetiredToolId(tool.id, live));

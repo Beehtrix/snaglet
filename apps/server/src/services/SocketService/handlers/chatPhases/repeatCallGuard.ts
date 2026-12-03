@@ -14,7 +14,7 @@ import { resolveToolId } from '@snaglet/shared/utils';
 
 /** Interactive tools that must always run — never suppressed (returning a
  * cached "answer" for an interactive prompt would break its semantics). */
-const EXCLUDED_TOOLS: ReadonlySet<string> = new Set(['ask', 'get_clarification']);
+const EXCLUDED_TOOLS: ReadonlySet<string> = new Set(['ask']);
 
 /** Number of prior identical executions after which we stop executing. Calls
  * #1 and #2 run (with #2 advised); #3 onward are suppressed. */

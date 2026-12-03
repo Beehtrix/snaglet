@@ -22,6 +22,7 @@ const TOOLS: ToolOption[] = [
   { id: 'git', name: 'Git', categoryPath: 'integrations' },
   { id: 'google_gmail', name: 'Gmail', categoryPath: 'integrations' },
   { id: 'mcp', name: 'MCP', categoryPath: 'system' },
+  { id: 'model', name: 'Model', categoryPath: 'system' },
 ];
 
 const allow = (...allowList: string[]): ToolAccessConfig => ({
@@ -53,7 +54,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
   it('lists no old id anywhere in the picker, even when stored rules use them', () => {
     render(
       <ToolAccessEditor
-        value={allow('exec_command', 'workspace_search', 'get_clarification', 'move_container')}
+        value={allow('exec_command', 'workspace_search', 'get_node', 'get_providers')}
         tools={TOOLS}
         onSave={vi.fn()}
       />
@@ -65,7 +66,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
     for (const oldId of Object.keys(TOOL_ALIASES)) {
       expect(within(list).queryByText(oldId)).toBeNull();
     }
-    expect(screen.getByTestId('old-ids-ask')).toHaveTextContent('was get_clarification');
+    expect(screen.getByTestId('old-ids-node')).toHaveTextContent('was get_node');
   });
 
   it('shows a stored op alias as its canonical tool, scoped to its op, with a hint', () => {
@@ -74,6 +75,8 @@ describe('ToolAccessEditor — canonical ids only', () => {
     expect(box(/^shell/i).checked).toBe(true);
     expect(screen.getByTestId('scoped-ops-shell')).toHaveTextContent('ops: run');
     expect(screen.getByTestId('old-ids-shell')).toHaveTextContent('was exec_command');
+    expect(screen.getByText(/only the uses shown are allowed/i)).toBeInTheDocument();
+    expect(screen.queryByText(/any use allowed/i)).toBeNull();
   });
 
   it('shows a param-pinned alias on its canonical tool, scoped to its pin', () => {
@@ -84,27 +87,12 @@ describe('ToolAccessEditor — canonical ids only', () => {
     expect(screen.getByTestId('old-ids-search')).toHaveTextContent('was workspace_search');
   });
 
-  it('shows allow git_status as status only, not the whole git tool', () => {
-    render(<ToolAccessEditor value={allow('git_status')} tools={TOOLS} onSave={vi.fn()} />);
+  it('shows allow google_gmail_send as send only, not the whole Gmail tool', () => {
+    render(<ToolAccessEditor value={allow('google_gmail_send')} tools={TOOLS} onSave={vi.fn()} />);
 
-    expect(box(/^git/i).checked).toBe(true);
-    expect(screen.getByTestId('scoped-ops-git')).toHaveTextContent(/^subcommand: status$/);
-    expect(screen.getByTestId('old-ids-git')).toHaveTextContent('was git_status');
-    expect(screen.getByText(/only the uses shown are allowed/i)).toBeInTheDocument();
-    expect(screen.queryByText(/any use allowed/i)).toBeNull();
-  });
-
-  it('a rule added to a scoped row replaces its bare old-id entry, as the hint says', async () => {
-    const onSave = vi.fn(async () => {});
-    render(<ToolAccessEditor value={allow('git_status')} tools={TOOLS} onSave={onSave} autosave />);
-
-    fireEvent.change(screen.getByRole('textbox', { name: /add command rule for git/i }), {
-      target: { value: 'git log:*' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    await advance(500);
-
-    expect(onSave).toHaveBeenCalledWith(allow('git(git log:*)'));
+    expect(box(/^gmail/i).checked).toBe(true);
+    expect(screen.getByTestId('scoped-ops-google_gmail')).toHaveTextContent(/^operation: send$/);
+    expect(screen.getByTestId('old-ids-google_gmail')).toHaveTextContent('was google_gmail_send');
   });
 
   it('unions several pinned allows on one row', () => {
@@ -121,42 +109,33 @@ describe('ToolAccessEditor — canonical ids only', () => {
     );
   });
 
-  it('a pin-less alias reads as the whole tool', () => {
-    render(<ToolAccessEditor value={allow('mcp_server')} tools={TOOLS} onSave={vi.fn()} />);
+  it('shows deny google_gmail_send as blocking the whole Gmail tool, as it does', () => {
+    render(<ToolAccessEditor value={deny('google_gmail_send')} tools={TOOLS} onSave={vi.fn()} />);
 
-    expect(box(/^mcp/i).checked).toBe(true);
-    expect(screen.queryByTestId('scoped-ops-mcp')).toBeNull();
-    expect(screen.getByTestId('old-ids-mcp')).toHaveTextContent('was mcp_server');
-  });
-
-  it('shows deny git_push as blocking the whole git tool, as it does', () => {
-    render(<ToolAccessEditor value={deny('git_push')} tools={TOOLS} onSave={vi.fn()} />);
-
-    expect(box(/^git/i).checked).toBe(true);
-    expect(screen.queryByTestId('scoped-ops-git')).toBeNull();
-    expect(screen.getByTestId('old-ids-git')).toHaveTextContent('was git_push');
-    expect(screen.getByText(/blocked entirely/i)).toBeInTheDocument();
+    expect(box(/^gmail/i).checked).toBe(true);
+    expect(screen.queryByTestId('scoped-ops-google_gmail')).toBeNull();
+    expect(screen.getByTestId('old-ids-google_gmail')).toHaveTextContent('was google_gmail_send');
   });
 
   it('shows a deny naming an op alias as its op only: other pins never narrow a deny', () => {
     render(
       <ToolAccessEditor
-        value={deny('move_container', 'exec_command')}
+        value={deny('get_providers', 'exec_command')}
         tools={TOOLS}
         onSave={vi.fn()}
       />
     );
 
-    expect(screen.getByTestId('scoped-ops-node')).toHaveTextContent(/^ops: move$/);
+    expect(screen.getByTestId('scoped-ops-model')).toHaveTextContent(/^ops: list$/);
     expect(screen.getByTestId('scoped-ops-shell')).toHaveTextContent(/^ops: run$/);
     expect(screen.getByText(/only the ops shown are blocked/i)).toBeInTheDocument();
   });
 
-  it('labels a kind-scoped alias with its node kind', () => {
-    render(<ToolAccessEditor value={allow('move_container')} tools={TOOLS} onSave={vi.fn()} />);
+  it('labels an alias that pins more than its op with the other pin', () => {
+    render(<ToolAccessEditor value={allow('get_providers')} tools={TOOLS} onSave={vi.fn()} />);
 
-    expect(box(/^node/i).checked).toBe(true);
-    expect(screen.getByTestId('scoped-ops-node')).toHaveTextContent('ops: move (container only)');
+    expect(box(/^model/i).checked).toBe(true);
+    expect(screen.getByTestId('scoped-ops-model')).toHaveTextContent('ops: list (providers only)');
   });
 
   it('shows a rule stored under an old id as a chip on the canonical tool', () => {
@@ -174,7 +153,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
     const onSave = vi.fn(async () => {});
     render(
       <ToolAccessEditor
-        value={allow('exec_command', 'get_clarification')}
+        value={allow('exec_command', 'get_node')}
         tools={TOOLS}
         onSave={onSave}
         autosave
@@ -184,7 +163,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
     fireEvent.click(box(/^search/i));
     await advance(500);
 
-    expect(onSave).toHaveBeenCalledWith(allow('exec_command', 'get_clarification', 'search'));
+    expect(onSave).toHaveBeenCalledWith(allow('exec_command', 'get_node', 'search'));
   });
 
   it('removes a chip stored under an old id', async () => {
@@ -223,7 +202,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
     const onSave = vi.fn(async () => {});
     render(
       <ToolAccessEditor
-        value={allow('workspace_search', 'code_search', 'get_clarification')}
+        value={allow('workspace_search', 'database_search', 'get_node')}
         tools={TOOLS}
         onSave={onSave}
         autosave
@@ -233,7 +212,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
     fireEvent.click(box(/^search/i));
     await advance(500);
 
-    expect(onSave).toHaveBeenCalledWith(allow('get_clarification'));
+    expect(onSave).toHaveBeenCalledWith(allow('get_node'));
   });
 
   it('a listed id keeps its own meaning, as on the server', () => {

@@ -12,7 +12,7 @@ const router = Router();
 /**
  * The row to show for `id`. An alias id (e.g. `get_node` in an older chip or
  * link) opens the tool it names (`node`), not the row still stored under the
- * alias. A removal tombstone has no successor and keeps its own row.
+ * alias.
  */
 async function findShownTool(id: string) {
   if (isRetiredToolRow(id)) {

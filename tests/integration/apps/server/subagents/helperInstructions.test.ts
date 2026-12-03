@@ -292,7 +292,7 @@ describe('helper instructions (real DB, through ToolExecutor)', () => {
       expect(refused.body.error).toMatchObject({
         code: 'FORBIDDEN',
         message:
-          "thread_update: this is a subagent's thread; only the agent that started that subagent can change its settings.",
+          "thread op:update: this is a subagent's thread; only the agent that started that subagent can change its settings.",
       });
       expect(await storedInstructions(helper)).toBe(before);
     }

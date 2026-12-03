@@ -232,7 +232,7 @@ describe('agent update', () => {
     );
   });
 
-  it('denies scope self; update_identity (which pins it) is app-local', async () => {
+  it('denies scope self; an old id that pins an app-only value is app-local', async () => {
     await expectDenied(
       'snaglet_agent',
       { op: 'update', scope: 'self', name: 'x' },
@@ -240,7 +240,10 @@ describe('agent update', () => {
     );
     // An old id that pins what MCP clients cannot use is named as app-local,
     // not refused for a param the caller never sent.
-    for (const name of ['snaglet_update_identity', 'snaglet_self_inspect']) {
+    getDefinitionMock.mockImplementation((id: string) =>
+      id === 'search' ? { id: 'search' } : DEFINITIONS[id]
+    );
+    for (const name of ['snaglet_database_search']) {
       await expectDenied(
         name,
         { name: 'x' },

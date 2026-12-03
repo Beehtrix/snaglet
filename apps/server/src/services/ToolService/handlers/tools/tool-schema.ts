@@ -55,9 +55,6 @@ const tool: ToolHandler = async (input) => {
   // alias, and display name have all missed.
   if (!row) {
     const resolution = resolveToolId(toSnakeCase(raw));
-    if (resolution.removed) {
-      return JSON.stringify({ error: resolution.removed });
-    }
     if (resolution.aliasedFrom) row = await Tools.findById(resolution.id);
   }
 

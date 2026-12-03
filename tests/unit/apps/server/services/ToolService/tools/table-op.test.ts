@@ -3,7 +3,7 @@
  * tool. Each op hands its handler exactly the input that alias takes (minus
  * `op`), and a field that belongs only to another op is refused before any
  * handler runs. The permission block uses the real alias registry: each alias
- * id (including table_list) pins exactly one op, so allow/deny naming one
+ * id pins exactly one op, so allow/deny naming one
  * never covers another.
  */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
@@ -74,7 +74,7 @@ describe('table(op) dispatch', () => {
     );
   });
 
-  it('read still passes the retired table_list `origin` through (ignored by the handler)', async () => {
+  it('read passes an unknown field through (ignored by the handler)', async () => {
     await run({ op: 'read', origin: 'x' });
     expect(calls.read).toEqual([{ origin: 'x' }]);
   });
@@ -146,7 +146,6 @@ describe('table access rules stay op-level (real alias registry)', () => {
 
   it.each([
     ['table_read', 'read'],
-    ['table_list', 'read'],
     ['table_write', 'write'],
     ['table_schema', 'schema'],
     ['table_delete', 'delete'],
@@ -160,7 +159,6 @@ describe('table access rules stay op-level (real alias registry)', () => {
   // Probe: every alias id × every op, allow and deny.
   it.each([
     ['table_read', 'read'],
-    ['table_list', 'read'],
     ['table_write', 'write'],
     ['table_schema', 'schema'],
     ['table_delete', 'delete'],
@@ -186,22 +184,6 @@ describe('table access rules stay op-level (real alias registry)', () => {
     expect(verdict(denyOnly('table_delete'), 'delete')).toBe('deny');
     for (const op of ['read', 'write', 'schema']) {
       expect(verdict(denyOnly('table_delete'), op)).toBe('allow');
-    }
-  });
-
-  it('the older removed table_* ids still return a removal message naming table', () => {
-    for (const id of [
-      'table_create',
-      'table_rename',
-      'table_field_create',
-      'table_field_update',
-      'table_entries_list',
-      'table_entry_get',
-      'table_entry_create',
-      'table_entry_update',
-    ]) {
-      const resolved = resolveToolId(id);
-      expect(resolved.removed).toMatch(/table \{op: "(read|write|schema)"/);
     }
   });
 
