@@ -98,8 +98,6 @@ describe('file merge with the shipped aliases', () => {
     expect(resolveToolId('file_edit')).toMatchObject({ id: 'file', op: 'update' });
     expect(resolveToolId('apply_patch')).toMatchObject({ id: 'file', op: 'update' });
     expect(resolveToolId('diff_files')).toMatchObject({ id: 'file', op: 'diff' });
-    expect(resolveToolId('view_image')).toMatchObject({ id: 'file', op: 'read' });
-    expect(resolveToolId('repo_tree')).toMatchObject({ id: 'file', op: 'list' });
   });
 
   it('apply_patch folds input into patch and cannot be redirected', () => {

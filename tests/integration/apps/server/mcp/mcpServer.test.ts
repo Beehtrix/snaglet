@@ -5,7 +5,7 @@
  * home, untagged tokens), tools/list (exactly the curated tier), tools/call
  * execution and result shape, attribution stamping (created_by = the key's
  * external member), the project-category guard on container update, and the
- * semantic_file_search external constraint (project_id required).
+ * search kind files external constraint (project_id required).
  */
 
 import { createHash } from 'node:crypto';
@@ -455,8 +455,8 @@ describe('MCP server surface (/mcp)', () => {
 
       const threadTitle = `${RUN_TAG}-orchestration-thread`;
       const createdThread = await callTool(
-        'snaglet_thread_create',
-        { title: threadTitle, project_id: null, dispatch_mode: 'mentioned' },
+        'snaglet_thread',
+        { op: 'create', title: threadTitle, project_id: null, dispatch_mode: 'mentioned' },
         25
       );
       const createdThreadResult = createdThread.result as {
@@ -549,8 +549,9 @@ describe('MCP server surface (/mcp)', () => {
         hooks.once('thread:update', resolve);
       });
       const updated = await callTool(
-        'snaglet_thread_update',
+        'snaglet_thread',
         {
+          op: 'update',
           thread_id: threadId,
           thread: {
             title: `${threadTitle}-updated`,
@@ -587,8 +588,8 @@ describe('MCP server surface (/mcp)', () => {
       });
 
       const partial = await callTool(
-        'snaglet_thread_update',
-        { thread_id: threadId, thread: { title: `${threadTitle}-partial` } },
+        'snaglet_thread',
+        { op: 'update', thread_id: threadId, thread: { title: `${threadTitle}-partial` } },
         35
       );
       const partialResult = partial.result as {
@@ -632,7 +633,7 @@ describe('MCP server surface (/mcp)', () => {
           'initial_message',
         ],
       ] as const) {
-        const body = await callTool('snaglet_thread_create', args, id);
+        const body = await callTool('snaglet_thread', { op: 'create', ...args }, id);
         const result = body.result as { content: Array<{ text: string }>; isError?: boolean };
         expect(result.isError).toBe(true);
         expect(result.content[0]!.text).toContain(deniedParam);
@@ -688,7 +689,7 @@ describe('MCP server surface (/mcp)', () => {
             thread: { title: `${RUN_TAG}-must-not-write` },
             agent_ids: ['agent-does-not-exist'],
           },
-          /`agent_ids` is not a parameter of snaglet_thread_update op update/,
+          /`agent_ids` is not a parameter of snaglet_thread op update/,
         ],
         [
           43,
@@ -708,7 +709,7 @@ describe('MCP server surface (/mcp)', () => {
           /`participants` is not a parameter/,
         ],
       ] as const) {
-        const denied = await callTool('snaglet_thread_update', updateArgs, id);
+        const denied = await callTool('snaglet_thread', { op: 'update', ...updateArgs }, id);
         const deniedResult = denied.result as {
           content: Array<{ text: string }>;
           isError?: boolean;
@@ -777,12 +778,9 @@ describe('MCP server surface (/mcp)', () => {
       expect(setPromptResult.content[0]!.text).toMatch(
         /`set_prompt` is not an op of snaglet_thread/
       );
-      // A per-op id for an uncurated op is app-local; a removed id is unknown.
+      // A removed old id is unknown.
       for (const [name, message] of [
-        [
-          'snaglet_thread_delete',
-          /^Denied: snaglet_thread_delete is not available to external MCP clients/,
-        ],
+        ['snaglet_thread_delete', /^Unknown tool/],
         ['snaglet_thread_system_prompt_update', /^Unknown tool/],
         ['snaglet_thread_add_agent', /^Unknown tool/],
       ] as const) {
@@ -1020,16 +1018,17 @@ describe('MCP server surface (/mcp)', () => {
     });
   });
 
-  describe('semantic_file_search external constraint', () => {
+  describe('search kind files external constraint', () => {
     it('rejects calls without project_id', async () => {
-      const body = await callTool('snaglet_semantic_file_search', { query: 'auth middleware' });
+      const body = await callTool('snaglet_search', { kind: 'files', query: 'auth middleware' });
       const result = body.result as { isError?: boolean; content: Array<{ text: string }> };
       expect(result.isError).toBe(true);
       expect(result.content[0]!.text).toMatch(/project_id/);
     });
 
     it('rejects unknown project ids instead of falling back to the host filesystem', async () => {
-      const body = await callTool('snaglet_semantic_file_search', {
+      const body = await callTool('snaglet_search', {
+        kind: 'files',
         query: 'auth middleware',
         project_id: `${RUN_TAG}-no-such-project`,
       });

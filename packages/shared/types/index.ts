@@ -45,7 +45,7 @@ export { WS_PATH } from './ws';
 // Auth types and constants
 export type { UserDTO } from './auth';
 
-// Clarification (the get_clarification tool's Q/A wire schema)
+// Clarification (the ask tool's Q/A wire schema)
 export type {
   ClarificationQuestionType,
   ClarificationQuestion,

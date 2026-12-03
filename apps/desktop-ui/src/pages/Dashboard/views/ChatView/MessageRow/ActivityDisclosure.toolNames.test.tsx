@@ -63,14 +63,6 @@ describe('ActivityDisclosure — tool names', () => {
     expect(screen.getByText('was file_read')).toBeInTheDocument();
   });
 
-  it('shows Ask for the historical get_clarification id, with a hint', () => {
-    renderRun(toolStep('s1', 'get_clarification'));
-
-    expect(screen.getByText('ask')).toBeInTheDocument();
-    expect(screen.getByText('was get_clarification')).toBeInTheDocument();
-    expect(screen.queryByText(/^get_clarification$/)).toBeNull();
-  });
-
   it('leaves canonical, MCP and removed ids as they are', () => {
     renderRun(
       toolStep('s1', 'shell'),

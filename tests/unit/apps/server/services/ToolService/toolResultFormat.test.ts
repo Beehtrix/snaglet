@@ -55,7 +55,6 @@ describe('resolveEffectiveToolName', () => {
 describe('isVerbatimTextTool', () => {
   test('is true only for verbatim text tools', () => {
     expect(isVerbatimTextTool('file_read')).toBe(true);
-    expect(isVerbatimTextTool('read_multiple_files')).toBe(true);
   });
 
   test('is false for other tools and undefined', () => {
@@ -134,7 +133,6 @@ describe('isVerbatimTextTool keys by canonical id', () => {
       expect(isVerbatimTextTool(id)).toBe(true);
     }
     expect(isVerbatimTextTool('table_read')).toBe(true);
-    expect(isVerbatimTextTool('table_list')).toBe(true); // pins table op read
     expect(isVerbatimTextTool('table')).toBe(true); // table(op)
     expect(isVerbatimTextTool('search')).toBe(true);
   });

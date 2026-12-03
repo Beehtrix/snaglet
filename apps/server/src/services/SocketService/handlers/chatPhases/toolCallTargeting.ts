@@ -71,12 +71,8 @@ const EXEC_ALL_SCOPE = new Set([
   'shell',
   'exec_command',
   'shell_exec',
-  'sandbox_run',
   'write_stdin',
   'apply_patch',
-  'git_checkout',
-  'git_pull',
-  'git_stash',
   'git',
 ]);
 
@@ -105,16 +101,7 @@ const DOC_MUTATION_OPS = new Set([
 ]);
 
 // Workspace-node mutators — subject is the node id.
-const NODE_MUTATION = new Set([
-  'workspace_move',
-  'move',
-  'workspace_rename',
-  'rename',
-  'workspace_archive_node',
-  'archive_node',
-  'workspace_restore_node',
-  'restore_node',
-]);
+const NODE_MUTATION = new Set(['move', 'rename', 'archive_node', 'restore_node']);
 // node(op): get and tree read; move/rename/archive/restore mutate the node.
 const NODE_MUTATION_OPS = new Set(['move', 'rename', 'archive', 'restore']);
 
@@ -127,12 +114,9 @@ const DATABASE_MUTATION = new Set([
   'table_schema',
   'table_delete',
   'database_execute',
-  'database_update',
-  'database_delete',
-  'database_create',
   'create_view',
 ]);
-const DATABASE_READ = new Set(['table_read', 'database_query', 'database_describe']);
+const DATABASE_READ = new Set(['table_read', 'database_query']);
 // table(op): read is a database read; write, schema and delete mutate.
 const TABLE_MUTATION_OPS = new Set(['write', 'schema', 'delete']);
 
@@ -147,7 +131,7 @@ const SETTING_TOOL_SUBJECTS: Readonly<Record<string, string>> = {
 };
 
 // Reads whose subject is a file path.
-const FILE_READ = new Set(['file_read', 'file_read_image', 'file_info']);
+const FILE_READ = new Set(['file_read', 'file_info']);
 // Reads whose subject is a doc id / path.
 const DOC_READ = new Set(['get_doc']);
 

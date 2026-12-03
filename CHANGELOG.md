@@ -13,6 +13,12 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   setup, so it is not mistaken for the Google Workspace integration. Agents and saved keys on it
   keep working.
 
+### Fixed
+
+- Agents on Google Gemini models failed on every run with "Invalid JSON payload received.
+  Unknown name "additionalProperties"". Snaglet now sends Gemini tool definitions in the format
+  Gemini accepts.
+
 ## [1.0.1] - 2026-12-01
 
 A security fix for shell command rules, table links, a simpler first run and smaller agent

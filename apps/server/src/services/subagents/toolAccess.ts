@@ -156,7 +156,7 @@ function grantWithin(inner: AllowGrant, outer: AllowGrant): boolean {
 /**
  * Base allow entries ∩ own allow entries. For each pair that names a common
  * tool, the entry that lies within the other is kept, the base entry when
- * they are equal: `git` ∩ `git_status` keeps `git_status`, `shell(git:*)` ∩
+ * they are equal: `google_gmail` ∩ `google_gmail_send` keeps `google_gmail_send`, `shell(git:*)` ∩
  * `Shell` keeps `shell(git:*)`. A pair where neither lies within the other
  * (two different scopes of one tool) keeps nothing: what both allow cannot
  * be written as an entry. A kept entry therefore never allows a call its

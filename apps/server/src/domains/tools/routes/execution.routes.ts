@@ -131,13 +131,6 @@ router.post(
 
     const exactTool = await Tools.findById(lookup);
     const aliasResolution = resolveToolId(toSnakeCase(lookup));
-    if (!exactTool && aliasResolution.removed) {
-      throw new AppError(
-        aliasResolution.removed,
-        ErrorCode.VALIDATION_ERROR,
-        HTTP_STATUS.BAD_REQUEST
-      );
-    }
     const tool =
       exactTool ?? (aliasResolution.aliasedFrom ? await Tools.findById(aliasResolution.id) : null);
     if (!tool) {
@@ -148,7 +141,7 @@ router.post(
       : transformToolAliasParams(aliasResolution, input ?? {});
 
     // `action` is the one dispatch-only tool with an executor-level HTTP/SDK
-    // implementation. Interactive get_clarification and any future
+    // implementation. Interactive ask and any future
     // dispatch-only tools remain live-conversation-only.
     const meta = await getToolExecutionMetadata(tool.id);
     if (meta.dispatchOnly && tool.id !== 'action') {

@@ -569,7 +569,7 @@ export function evaluateToolPermission(
       const scoped = scopeRule(formatRule(rule), { activeToolIds: options?.activeToolIds });
       // An old id only allows the calls it could make itself: a bare
       // `write_stdin` is no bare allow for shell(op:run), and a bare
-      // `git_status` is no bare allow for `git push`.
+      // `google_gmail_list` is no bare allow for a Gmail send.
       if (!forDeny) return allowRuleCoversCall(scoped, callOp, transformedInput);
       // A deny speaks for its op (or the whole tool); other pins never narrow it.
       if (

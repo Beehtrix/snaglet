@@ -1,6 +1,6 @@
 /**
  * The palette (and @-mention search, which shares it) offers canonical tool
- * ids only. A merged tool's alias ids (`exec_command`, `sketch_create`) stay
+ * ids only. A merged tool's alias ids (`exec_command`, `get_node`) stay
  * callable, but their soft-retired rows are still `tools` rows with
  * live nodes, so tool hits for them must drop out at hydration.
  */
@@ -31,7 +31,7 @@ const toolRow = (id: string) => ({
 
 describe('palette tool hits', () => {
   it('drops retired old ids and keeps canonical tools', async () => {
-    const ids = ['shell', 'exec_command', 'sketch_create', 'sandbox_run'];
+    const ids = ['shell', 'exec_command', 'get_node'];
     mockQuery.mockImplementation(async () => ({ rows: ids.map(toolRow) }));
 
     const hits = await hydratePaletteHits(
