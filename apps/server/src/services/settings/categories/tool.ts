@@ -52,7 +52,6 @@ const ShellSchema = z.object({
 export const toolSettings = defineCategory('tool', {
   shell: {
     key: 'shell',
-    legacyKey: 'shell_exec',
     schema: ShellSchema,
     default: { timeoutMs: 10_000, maxBufferKb: 2048 },
     description:
