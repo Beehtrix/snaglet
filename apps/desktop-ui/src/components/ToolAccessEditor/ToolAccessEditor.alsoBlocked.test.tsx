@@ -106,7 +106,7 @@ describe('ToolAccessEditor — Also blocked (deny list)', () => {
     expect(within(group).getByText('blocks Shell · rm:*')).toBeInTheDocument();
     // An old id pins its op.
     expect(within(group).getByText('blocks Shell · ops: run')).toBeInTheDocument();
-    expect(within(group).getByText('removed from Snaglet')).toBeInTheDocument();
+    expect(within(group).getByText('no such tool')).toBeInTheDocument();
     expect(within(group).getByText('MCP tool not connected')).toBeInTheDocument();
     expect(within(group).getByText('has no effect — always available')).toBeInTheDocument();
     // A padded copy shares its entry's row.
@@ -165,7 +165,7 @@ describe('ToolAccessEditor — Also blocked (deny list)', () => {
     );
     expect(within(group).getByText('blocks Shell · ops: run')).toBeInTheDocument();
     // An entry with no effect says why, as in allow-list mode.
-    expect(within(group).getByText('removed from Snaglet')).toBeInTheDocument();
+    expect(within(group).getByText('no such tool')).toBeInTheDocument();
     expect(within(group).getByText('has no effect — always available')).toBeInTheDocument();
     expect(screen.getByText(/except what the deny list below still blocks/i)).toBeInTheDocument();
   });

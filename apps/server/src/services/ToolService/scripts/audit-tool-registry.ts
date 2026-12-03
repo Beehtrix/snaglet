@@ -207,7 +207,7 @@ function auditDestructiveOps(
 function auditAliasTargets(registeredIds: ReadonlySet<string>): AuditIssue[] {
   const issues: AuditIssue[] = [];
   for (const [oldId, alias] of Object.entries(TOOL_ALIASES)) {
-    if (alias.removed || registeredIds.has(alias.id)) continue;
+    if (registeredIds.has(alias.id)) continue;
     issues.push({
       kind: 'dangling_alias',
       path: 'packages/shared/utils/toolAliases.ts',

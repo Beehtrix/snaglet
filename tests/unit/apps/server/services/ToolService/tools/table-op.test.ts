@@ -189,22 +189,6 @@ describe('table access rules stay op-level (real alias registry)', () => {
     }
   });
 
-  it('the older removed table_* ids still return a removal message naming table', () => {
-    for (const id of [
-      'table_create',
-      'table_rename',
-      'table_field_create',
-      'table_field_update',
-      'table_entries_list',
-      'table_entry_get',
-      'table_entry_create',
-      'table_entry_update',
-    ]) {
-      const resolved = resolveToolId(id);
-      expect(resolved.removed).toMatch(/table \{op: "(read|write|schema)"/);
-    }
-  });
-
   it('database_* tools are not table ops (they stay their own tools)', () => {
     for (const id of ['database_query', 'database_execute', 'create_view']) {
       expect(resolveToolId(id).id).toBe(id);

@@ -1293,16 +1293,17 @@ describe('dispatchToolCalls — a tool the run did not load', () => {
     expect(String(resultText(input).content)).toMatch(/^No tool named 'nope' is loaded for you\./);
   });
 
-  it('a removed tool id says what replaced it', async () => {
+  it('a removed old tool id is unknown like any other name', async () => {
     const input = makeInput({
       toolMap: new Map(),
+      lookupMissingTool: jest.fn().mockResolvedValue({ kind: 'unknown' }),
       result: { reply: '', toolCalls: [call('sandbox_run')] },
     });
 
     await dispatchToolCalls(input);
 
-    expect(String(resultText(input).content)).toBe(
-      "This tool was intentionally removed from Snaglet's builtin catalog. Use the guarded shell tool (op: 'run') instead."
+    expect(String(resultText(input).content)).toMatch(
+      /^No tool named 'sandbox_run' is loaded for you\./
     );
   });
 

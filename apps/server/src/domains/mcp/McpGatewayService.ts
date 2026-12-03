@@ -142,7 +142,7 @@ function renamedBy(resolution: ResolvedToolId | null, name: string): string[] {
 function isAppLocalName(mcpName: string): boolean {
   if (!mcpName.startsWith(MCP_TOOL_PREFIX)) return false;
   const resolution = resolveToolId(mcpName.slice(MCP_TOOL_PREFIX.length));
-  return !resolution.removed && toolRegistry.getDefinition(resolution.id) !== undefined;
+  return toolRegistry.getDefinition(resolution.id) !== undefined;
 }
 
 /** Deeper wrapping than this is refused rather than unwrapped. */
@@ -221,9 +221,7 @@ class McpGatewayService {
     }
     const exactDef = toolRegistry.getDefinition(toolId);
     const aliasResolution = resolveToolId(toolId);
-    const def =
-      exactDef ??
-      (aliasResolution.removed ? undefined : toolRegistry.getDefinition(aliasResolution.id));
+    const def = exactDef ?? toolRegistry.getDefinition(aliasResolution.id);
     if (!def) {
       return denial(`Tool ${mcpName} is unavailable on this server.`);
     }

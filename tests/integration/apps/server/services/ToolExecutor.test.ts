@@ -1292,22 +1292,6 @@ describe('ToolExecutor', () => {
     });
   });
 
-  // retired tools
-
-  describe('execute — a retired tool', () => {
-    it.each([
-      ['url_parse', { url: 'https://example.com/a?x=1' }, /parse the url natively/i],
-      ['database_update', { table: 'agents', values: {} }, /table \{op: "write"/],
-      ['eslint_check', { path: '.' }, /guarded shell tool/i],
-    ])('%s returns its tombstone guidance instead of running', async (name, input, guidance) => {
-      const result = await toolExecutor.execute({ name, input }, makeAgentTool());
-
-      expect(result.success).toBe(false);
-      expect(result.error).toMatch(/intentionally removed/i);
-      expect(result.error).toMatch(guidance);
-    });
-  });
-
   // path_resolve
 
   describe('execute — path_resolve', () => {
@@ -1417,7 +1401,7 @@ describe('ToolExecutor', () => {
 
     it('drops old ids the registry does not define, keeps every live tool', () => {
       const ids = ['shell', 'exec_command', 'write_stdin', 'node', 'get_node', 'file'];
-      const rows = [...ids, 'file_read', 'sandbox_run'].map((id) => ({ id }));
+      const rows = [...ids, 'file_read'].map((id) => ({ id }));
       expect(canonicalToolRows(rows).map((row) => row.id)).toEqual(['shell', 'node', 'file']);
       const registered = toolRegistry.getToolIds().map((id) => ({ id }));
       expect(canonicalToolRows(registered)).toHaveLength(registered.length);

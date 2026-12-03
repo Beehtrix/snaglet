@@ -73,7 +73,7 @@ describe('CURATED_TOOL_IDS', () => {
     for (const id of ['thread', 'agent', 'model']) {
       expect(CURATED_TOOL_IDS).toContain(id);
     }
-    for (const id of ['thread_delete', 'thread_system_prompt_update', 'mcp']) {
+    for (const id of ['thread_delete', 'mcp']) {
       expect(CURATED_TOOL_IDS).not.toContain(id);
     }
     // agent(op)/model(op): abort, create, get (roster), list models, and agent
@@ -111,8 +111,7 @@ describe('CURATED_TOOL_IDS', () => {
     for (const id of ['thread_read', 'thread_create', 'thread_update', 'thread_send']) {
       expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
     }
-    // The old add-agent id is removed (op add_agents), so it does not resolve.
-    for (const id of ['thread_delete', 'thread_system_prompt_update', 'thread_add_agent']) {
+    for (const id of ['thread_delete']) {
       expect(fromMcpToolName(toMcpToolName(id))).toBeNull();
     }
   });

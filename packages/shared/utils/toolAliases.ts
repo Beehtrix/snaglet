@@ -16,8 +16,6 @@ export interface ToolAliasSpec {
   id: string;
   /** Optional compatibility transform applied before target param_aliases. */
   transformParams?: ToolParamTransform;
-  /** Intentional capability removal. The executor returns this message. */
-  removed?: string;
   /**
    * For an old id absorbed into a merged `tool(op)`: the op it stands for.
    * Access rules naming the old id are scoped to this op (see toolOpRules).
@@ -38,7 +36,6 @@ export interface ResolvedToolId {
   id: string;
   transformParams?: ToolParamTransform;
   aliasedFrom?: string;
-  removed?: string;
   op?: string;
   pins?: ToolPins;
   /** Finite operation family supported by a legacy multi-operation tool. */
@@ -171,9 +168,6 @@ function opFamilyAlias(
   };
 }
 
-const removedMessage = (replacement: string): string =>
-  `This tool was intentionally removed from Snaglet's builtin catalog. ${replacement}`;
-
 // node(op:move): move's old parameter names.
 const MOVE_RENAMES: RenameMap = {
   node_id: 'id',
@@ -232,25 +226,6 @@ const opAliases: Record<string, ToolAliasSpec> = {
   update_thread: opAlias('thread', 'update'),
   configure_thread: opAlias('thread', 'update'),
   thread_settings_update: opAlias('thread', 'update'),
-  // Removed: the thread prompt changes only through thread op update
-  // (thread.system_prompt), gated by the thread tool itself.
-  thread_system_prompt_update: {
-    id: 'thread_system_prompt_update',
-    removed: removedMessage('Use thread op "update" with thread: {system_prompt: "<text>"}.'),
-  },
-  // Removed: agents join through thread op add_agents (or agent_ids on create).
-  thread_add_agent: {
-    id: 'thread_add_agent',
-    removed: removedMessage('Use thread op "add_agents" with agent_ids: ["<agent id>"].'),
-  },
-  thread_add_participant: {
-    id: 'thread_add_participant',
-    removed: removedMessage('Use thread op "add_agents" with agent_ids: ["<agent id>"].'),
-  },
-  add_agent_to_thread: {
-    id: 'add_agent_to_thread',
-    removed: removedMessage('Use thread op "add_agents" with agent_ids: ["<agent id>"].'),
-  },
   thread_delete: opAlias('thread', 'delete'),
 
   // node(op): move and rename are separate ops so an access rule naming one
@@ -456,169 +431,8 @@ const aliases: Record<string, ToolAliasSpec> = {
     compat: 'date_time',
   })),
 
-  // Intentional removals.
-  sandbox_run: {
-    id: 'sandbox_run',
-    removed: removedMessage("Use the guarded shell tool (op: 'run') instead."),
-  },
-  base64_convert: {
-    id: 'base64_convert',
-    removed: removedMessage('Do this natively or with a guarded shell command.'),
-  },
-  create_archive: {
-    id: 'create_archive',
-    removed: removedMessage('Use a guarded shell archive command.'),
-  },
-  data_transform: {
-    id: 'data_transform',
-    removed: removedMessage('Transform the data natively or with a guarded shell command.'),
-  },
-  hash_text: {
-    id: 'hash_text',
-    removed: removedMessage('Hash with a guarded shell command when needed.'),
-  },
-  json_validate: {
-    id: 'json_validate',
-    removed: removedMessage('Validate JSON natively or with a guarded shell command.'),
-  },
-  regex_extract: {
-    id: 'regex_extract',
-    removed: removedMessage('Extract text natively or with a guarded shell command.'),
-  },
-  text_analyze: {
-    id: 'text_analyze',
-    removed: removedMessage('Analyze the text directly.'),
-  },
-  translate_text: {
-    id: 'translate_text',
-    removed: removedMessage('Translate the text directly.'),
-  },
-  uuid_generate: {
-    id: 'uuid_generate',
-    removed: removedMessage('Generate an id natively or with a guarded shell command.'),
-  },
-
   // Database tables: four name-addressed tools replace the id-addressed set.
   table_list: opAlias('table', 'read'),
-  table_create: {
-    id: 'table_create',
-    removed: removedMessage('Create a table with table {op: "schema", table, fields}.'),
-  },
-  table_rename: {
-    id: 'table_rename',
-    removed: removedMessage(
-      'Rename it with table {op: "schema", ops: [{op: "rename_table", name}]}.'
-    ),
-  },
-  table_field_create: {
-    id: 'table_field_create',
-    removed: removedMessage(
-      'Add a field with table {op: "schema", ops: [{op: "add_field", field}]}.'
-    ),
-  },
-  table_field_update: {
-    id: 'table_field_update',
-    removed: removedMessage(
-      'Change a field with table {op: "schema", ops: [{op: "update_field", name, set}]}.'
-    ),
-  },
-  table_entries_list: {
-    id: 'table_entries_list',
-    removed: removedMessage(
-      'Read rows with table {op: "read", sql}; {op: "read", table} describes the fields.'
-    ),
-  },
-  table_entry_get: {
-    id: 'table_entry_get',
-    removed: removedMessage('Read a row with table {op: "read", table, ids}.'),
-  },
-  table_entry_create: {
-    id: 'table_entry_create',
-    removed: removedMessage(
-      'Insert rows with table {op: "write", table, insert}, values keyed by field name.'
-    ),
-  },
-  table_entry_update: {
-    id: 'table_entry_update',
-    removed: removedMessage(
-      'Update rows with table {op: "write", table, update}, values keyed by field name.'
-    ),
-  },
-
-  // Removed: raw writes to Snaglet system tables (they bypass the models
-  // and could change an agent's own access), and tools the guarded shell or the
-  // model itself already covers. Tombstones, not plain aliases: a plain alias
-  // would widen any stored rule naming the old id to the whole target tool.
-  database_create: {
-    id: 'database_create',
-    removed: removedMessage(
-      'Insert rows into a custom table with table {op: "write", table, insert}. Snaglet system tables are not writable by agents.'
-    ),
-  },
-  database_update: {
-    id: 'database_update',
-    removed: removedMessage(
-      'Update custom-table rows with table {op: "write", table, update: [{id, rev, values}]}. Snaglet system tables are not writable by agents.'
-    ),
-  },
-  database_delete: {
-    id: 'database_delete',
-    removed: removedMessage('Delete custom-table rows with table {op: "delete", table, ids}.'),
-  },
-  database_describe: {
-    id: 'database_describe',
-    removed: removedMessage(
-      'Describe a custom table with table {op: "read", table}; for a Snaglet table, query information_schema.columns or table_fields with database_query.'
-    ),
-  },
-  // Removed: the Sketch tools. Tombstones so a model naming a sketch id gets
-  // a clear message instead of a silent miss.
-  sketch: {
-    id: 'sketch',
-    removed: removedMessage('The sketch feature was removed.'),
-  },
-  sketch_create: {
-    id: 'sketch_create',
-    removed: removedMessage('The sketch feature was removed.'),
-  },
-  sketch_get: {
-    id: 'sketch_get',
-    removed: removedMessage('The sketch feature was removed.'),
-  },
-  sketch_apply_operations: {
-    id: 'sketch_apply_operations',
-    removed: removedMessage('The sketch feature was removed.'),
-  },
-  sketch_undo: {
-    id: 'sketch_undo',
-    removed: removedMessage('The sketch feature was removed.'),
-  },
-  sketch_export_svg: {
-    id: 'sketch_export_svg',
-    removed: removedMessage('The sketch feature was removed.'),
-  },
-  say: {
-    id: 'say',
-    removed: removedMessage(
-      'Play speech with a guarded shell command (`say` on macOS), or make an audio file with text_to_speech.'
-    ),
-  },
-  url_parse: {
-    id: 'url_parse',
-    removed: removedMessage('Parse the URL natively.'),
-  },
-  eslint_check: {
-    id: 'eslint_check',
-    removed: removedMessage(
-      "Run ESLint with the guarded shell tool (op: 'run'), e.g. npx eslint --format json <path>."
-    ),
-  },
-  ts_typecheck: {
-    id: 'ts_typecheck',
-    removed: removedMessage(
-      "Run the TypeScript compiler with the guarded shell tool (op: 'run'), e.g. npx tsc --noEmit -p <tsconfig>."
-    ),
-  },
 };
 
 const googleOperations: Readonly<Record<string, readonly string[]>> = {
@@ -729,7 +543,6 @@ export function resolveToolId(id: string): ResolvedToolId {
     id: spec.id,
     ...(spec.transformParams ? { transformParams: spec.transformParams } : {}),
     aliasedFrom: id,
-    ...(spec.removed ? { removed: spec.removed } : {}),
     ...(spec.op ? { op: spec.op } : {}),
     ...(spec.pins ? { pins: spec.pins } : {}),
     ...(spec.ops ? { ops: spec.ops } : {}),
@@ -749,7 +562,7 @@ export function toolIdsEquivalent(left: string, right: string): boolean {
 }
 
 /**
- * True for an old catalog id (an alias or a removal tombstone) with no live
+ * True for an old catalog id (an alias) with no live
  * definition of its own. People are never offered one: tool pickers, the Tools
  * list and catalog endpoints drop it, while resolution (executor, access
  * checks, hooks, MCP) keeps accepting it. An id in `liveToolIds` still has a
@@ -761,8 +574,8 @@ export function isRetiredToolId(id: string, liveToolIds?: ReadonlySet<string>): 
 
 /**
  * The id to show a person for a stored or requested tool id: its canonical
- * id, plus the old id when that differs (for a "was …" hint). Live ids and
- * removal tombstones show as themselves. Display only; nothing is rewritten.
+ * id, plus the old id when that differs (for a "was …" hint). Live ids show
+ * as themselves. Display only; nothing is rewritten.
  */
 export function canonicalToolName(
   id: string,
@@ -770,7 +583,7 @@ export function canonicalToolName(
 ): { id: string; aliasedFrom: string | null } {
   if (liveToolIds?.has(id)) return { id, aliasedFrom: null };
   const resolution = resolveToolId(id);
-  if (resolution.removed || resolution.id === id) return { id, aliasedFrom: null };
+  if (resolution.id === id) return { id, aliasedFrom: null };
   return { id: resolution.id, aliasedFrom: id };
 }
 
@@ -778,6 +591,6 @@ export function canonicalToolName(
 export function toolAliasIdsFor(targetId: string): string[] {
   const canonical = resolveToolId(targetId).id;
   return Object.entries(TOOL_ALIASES)
-    .filter(([, spec]) => !spec.removed && spec.id === canonical)
+    .filter(([, spec]) => spec.id === canonical)
     .map(([oldId]) => oldId);
 }

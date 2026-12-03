@@ -113,17 +113,6 @@ describe('tool aliases', () => {
         id: 't-1',
       });
     }
-    // The prompt changes only through thread op update: the old id is removed, not remapped.
-    const setPrompt = resolveToolId('thread_system_prompt_update');
-    expect(setPrompt.id).toBe('thread_system_prompt_update');
-    expect(setPrompt.removed).toMatch(/thread op "update" with thread: \{system_prompt/);
-    // Adding an agent is thread op add_agents: the old ids are removed, not remapped.
-    for (const oldId of ['thread_add_agent', 'thread_add_participant', 'add_agent_to_thread']) {
-      const removed = resolveToolId(oldId);
-      expect(removed.id).toBe(oldId);
-      expect(removed.op).toBeUndefined();
-      expect(removed.removed).toMatch(/thread op "add_agents" with agent_ids/);
-    }
     // thread_send folded into thread(op:send), pinned; get_clarification stays separate.
     const send = resolveToolId('thread_send');
     expect(send).toMatchObject({ id: 'thread', op: 'send', aliasedFrom: 'thread_send' });
@@ -250,11 +239,6 @@ describe('tool aliases', () => {
     expect(t('get_node', { id: 'd', op: 'archive' })).toMatchObject({ op: 'get' });
   });
 
-  it('marks intentional removals with an actionable tombstone', () => {
-    const resolution = resolveToolId('sandbox_run');
-    expect(resolution.removed).toContain('guarded shell tool');
-  });
-
   it('table_list pins table op read, passing its old origin field through', () => {
     const resolution = resolveToolId('table_list');
     expect(resolution).toMatchObject({ id: 'table', op: 'read', aliasedFrom: 'table_list' });
@@ -279,41 +263,6 @@ describe('tool aliases', () => {
     expect(transformToolAliasParams(resolution, { op: 'smuggled' })).toMatchObject({ op });
   });
 
-  it.each([
-    ['table_create', 'table {op: "schema", table, fields}'],
-    ['table_rename', 'table {op: "schema", ops: [{op: "rename_table", name}]}'],
-    ['table_field_create', 'table {op: "schema", ops: [{op: "add_field", field}]}'],
-    ['table_field_update', 'table {op: "schema", ops: [{op: "update_field", name, set}]}'],
-    ['table_entries_list', 'table {op: "read", sql}'],
-    ['table_entry_get', 'table {op: "read", table, ids}'],
-    ['table_entry_create', 'table {op: "write", table, insert}'],
-    ['table_entry_update', 'table {op: "write", table, update}'],
-  ])('retires %s with guidance toward %s', (oldId, guidance) => {
-    const resolution = resolveToolId(oldId);
-    expect(resolution.id).toBe(oldId);
-    expect(resolution.removed).toMatch(/^This tool was intentionally removed/);
-    expect(resolution.removed).toContain(guidance);
-    expect(toolIdsEquivalent(oldId, 'table')).toBe(false);
-  });
-
-  it.each([
-    ['database_create', 'table {op: "write", table, insert}'],
-    ['database_update', 'table {op: "write", table, update: [{id, rev, values}]}'],
-    ['database_delete', 'table {op: "delete", table, ids}'],
-    ['database_describe', 'table {op: "read", table}'],
-    ['say', 'guarded shell command'],
-    ['url_parse', 'Parse the URL natively'],
-    ['eslint_check', 'guarded shell tool'],
-    ['ts_typecheck', 'guarded shell tool'],
-  ])('retires %s (2026-10) as a tombstone pointing at %s', (oldId, guidance) => {
-    const resolution = resolveToolId(oldId);
-    // A tombstone keeps its own id, so a stored rule naming it never widens to
-    // the replacement tool.
-    expect(resolution.id).toBe(oldId);
-    expect(resolution.removed).toMatch(/^This tool was intentionally removed/);
-    expect(resolution.removed).toContain(guidance);
-  });
-
   it('never resolves an id through Object.prototype', () => {
     expect(resolveToolId('constructor')).toEqual({ id: 'constructor' });
     expect(isRetiredToolId('toString')).toBe(false);
@@ -321,10 +270,9 @@ describe('tool aliases', () => {
 });
 
 describe('canonical display (aliases stay resolve-only)', () => {
-  it('marks old ids and tombstones retired, never canonical or unknown ids', () => {
+  it('marks old ids retired, never canonical or unknown ids', () => {
     expect(isRetiredToolId('exec_command')).toBe(true);
-    expect(isRetiredToolId('sketch_create')).toBe(true);
-    expect(isRetiredToolId('sandbox_run')).toBe(true);
+    expect(isRetiredToolId('sandbox_run')).toBe(false);
     expect(isRetiredToolId('shell')).toBe(false);
     expect(isRetiredToolId('mcp__notion__search')).toBe(false);
   });
@@ -345,7 +293,7 @@ describe('canonical display (aliases stay resolve-only)', () => {
     });
   });
 
-  it('shows canonical ids and tombstones as themselves', () => {
+  it('shows canonical and unknown ids as themselves', () => {
     expect(canonicalToolName('shell')).toEqual({ id: 'shell', aliasedFrom: null });
     expect(canonicalToolName('sandbox_run')).toEqual({ id: 'sandbox_run', aliasedFrom: null });
   });
@@ -370,15 +318,16 @@ describe('pins: every routing value an old id forces is recorded', () => {
     );
   };
 
-  it.each(
-    Object.keys(TOOL_ALIASES).filter((id) => !TOOL_ALIASES[id]!.removed && !TOOL_ALIASES[id]!.ops)
-  )('%s records exactly the routing values it forces', (id) => {
-    const forced = forcedValues(id);
-    const routing = Object.fromEntries(
-      Object.entries(forced).filter(([key]) => !COMPAT_KEYS.has(key))
-    );
-    expect(resolveToolId(id).pins ?? {}).toEqual(routing);
-  });
+  it.each(Object.keys(TOOL_ALIASES).filter((id) => !TOOL_ALIASES[id]!.ops))(
+    '%s records exactly the routing values it forces',
+    (id) => {
+      const forced = forcedValues(id);
+      const routing = Object.fromEntries(
+        Object.entries(forced).filter(([key]) => !COMPAT_KEYS.has(key))
+      );
+      expect(resolveToolId(id).pins ?? {}).toEqual(routing);
+    }
+  );
 
   it.each([
     ['git_status', { subcommand: 'status' }],

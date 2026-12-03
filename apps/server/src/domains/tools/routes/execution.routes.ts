@@ -131,13 +131,6 @@ router.post(
 
     const exactTool = await Tools.findById(lookup);
     const aliasResolution = resolveToolId(toSnakeCase(lookup));
-    if (!exactTool && aliasResolution.removed) {
-      throw new AppError(
-        aliasResolution.removed,
-        ErrorCode.VALIDATION_ERROR,
-        HTTP_STATUS.BAD_REQUEST
-      );
-    }
     const tool =
       exactTool ?? (aliasResolution.aliasedFrom ? await Tools.findById(aliasResolution.id) : null);
     if (!tool) {

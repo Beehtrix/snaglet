@@ -105,16 +105,19 @@ describe('ToolExecutor permanent catalog aliases', () => {
     );
   });
 
-  it('returns the intentional-removal guidance when a tombstoned handler is gone', async () => {
-    const result = await toolExecutor.execute(
-      { name: 'uuid_generate', input: {} },
-      agentTool('uuid_generate')
-    );
+  // Old ids removed from the alias map resolve to nothing: the call gets the
+  // same result as any name without a handler.
+  it.each(['uuid_generate', 'sandbox_run'])(
+    'treats the removed old id %s as an unknown tool',
+    async (name) => {
+      handlers.set('shell', jest.fn().mockResolvedValue('canonical'));
 
-    expect(result.success).toBe(false);
-    expect(result.error).toMatch(/intentionally removed/i);
-    expect(result.error).toMatch(/generate an id natively/i);
-  });
+      const result = await toolExecutor.execute({ name, input: {} }, agentTool(name));
+
+      expect(result).toMatchObject({ success: false, error: `No handler for tool '${name}'` });
+      expect(handlers.get('shell')).not.toHaveBeenCalled();
+    }
+  );
 
   it.each([
     {

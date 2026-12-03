@@ -439,16 +439,10 @@ describe('Tools Routes', () => {
     // aliases but are never offered.
     const retired = (id: string) => ({ ...sampleTool, id, name: id, enabled: false });
     const shell = { ...sampleTool, id: 'shell', name: 'Shell' };
-    const rows = [
-      shell,
-      retired('exec_command'),
-      retired('sketch_create'),
-      retired('sandbox_run'),
-      sampleTool,
-    ];
+    const rows = [shell, retired('exec_command'), retired('get_node'), sampleTool];
     const ids = (res: request.Response) => res.body.data.map((t: { id: string }) => t.id);
 
-    it('GET /api/tools drops retired old ids (aliases and tombstones)', async () => {
+    it('GET /api/tools drops retired old ids', async () => {
       mockListTools.mockResolvedValue(rows);
 
       const res = await request(app).get('/api/tools');
@@ -496,17 +490,6 @@ describe('Tools Routes', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.id).toBe('shell');
-    });
-
-    it('GET /api/tools/:id keeps a removal tombstone on its own row', async () => {
-      mockFindToolById.mockImplementation(async (id: string) =>
-        id === 'sandbox_run' ? retired('sandbox_run') : null
-      );
-
-      const res = await request(app).get('/api/tools/sandbox_run');
-
-      expect(res.status).toBe(200);
-      expect(res.body.data.id).toBe('sandbox_run');
     });
   });
 
