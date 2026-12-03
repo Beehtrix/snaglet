@@ -38,9 +38,12 @@ import { handleFinalReply } from './finalReply';
 import { streamModelCall } from './llmStream';
 import { isProviderStreamStallError } from './streamIdleWatchdog';
 import {
+  classifyContextOverflow,
   isProviderRetryHandledError,
   isTransientProviderError,
 } from '@server/services/ProviderChatService/errors';
+import type { ProviderMessage } from '@server/services/ProviderChatService/types';
+import { recoverFromContextOverflow } from './contextOverflowRecovery';
 import { drainToolLoopMidRunMessages } from './midRunMessages';
 import { isOutputLimitStop, OUTPUT_LIMIT_CONTINUE_PROMPT } from './outputLimit';
 import { requestMaxOutputTokens } from '@server/services/ContextWindowService';
@@ -272,6 +275,9 @@ export async function runAgentTurnLoop(
       const t0 = turnContext.startedAt;
       let runtimeAgent: SnagletAgent = runtimeAgentTemplate;
       let modelHandled = false;
+      // A provider that rejects the prompt as too long gets one forced fold and one retry per
+      // turn (see contextOverflowRecovery), across every model candidate and tool iteration.
+      let overflowRecoveryUsed = false;
 
       for (let attemptIndex = 0; attemptIndex < modelCandidates.length; attemptIndex++) {
         const modelCandidate = modelCandidates[attemptIndex]!;
@@ -475,6 +481,10 @@ export async function runAgentTurnLoop(
           // A history fold removes messages from the front of agentMessages; both indexes below
           // follow it (see onHistoryFolded).
           let currentRunBoundary = attemptRunBoundary;
+          // The budget the prompt is built against. An overflow recovery replaces it with a
+          // tighter copy for the rest of this attempt, so later iterations compact against what
+          // really fits instead of growing back into the same rejection.
+          let promptBudget = budget;
           const runCompactor = createRunCompactor({
             threadId: session.threadId,
             agentId: agent.id,
@@ -628,39 +638,41 @@ export async function runAgentTurnLoop(
               await foldVoiceCatchUp();
             }
 
-            const messagesForAgent = await buildPromptMessagesForIteration({
-              agent,
-              runtimeAgent,
-              agentMessages,
-              budget,
-              isGroup,
-              threadName,
-              threadId: session.threadId,
-              systemBlocks,
-              toolRows,
-              iteration: iterations,
-              compactionCarryForward,
-              currentRunBoundary,
-              runCompactor,
-              historyCompactor,
-              historyFold,
-              onHistoryFolded: (folded, removed) => {
-                currentRunBoundary -= removed;
-                runCompactor.shiftIndexes(removed);
-                scheduleHistoryCompactionMemoryExtraction({
-                  threadId: session.threadId,
-                  agentId: agent.id,
-                  foldedUnitIds: folded.foldedUnitIds,
-                  agentNameMap,
-                  onResult: (result) => {
-                    wsService.broadcastToChannel(session.threadId, {
-                      type: 'socket:thread:memory-extraction',
-                      payload: { threadId: session.threadId, agentId: agent.id, ...result },
-                    });
-                  },
-                });
-              },
-            });
+            const buildPrompt = (): Promise<ProviderMessage[]> =>
+              buildPromptMessagesForIteration({
+                agent,
+                runtimeAgent,
+                agentMessages,
+                budget: promptBudget,
+                isGroup,
+                threadName,
+                threadId: session.threadId,
+                systemBlocks,
+                toolRows,
+                iteration: iterations,
+                compactionCarryForward,
+                currentRunBoundary,
+                runCompactor,
+                historyCompactor,
+                historyFold,
+                onHistoryFolded: (folded, removed) => {
+                  currentRunBoundary -= removed;
+                  runCompactor.shiftIndexes(removed);
+                  scheduleHistoryCompactionMemoryExtraction({
+                    threadId: session.threadId,
+                    agentId: agent.id,
+                    foldedUnitIds: folded.foldedUnitIds,
+                    agentNameMap,
+                    onResult: (result) => {
+                      wsService.broadcastToChannel(session.threadId, {
+                        type: 'socket:thread:memory-extraction',
+                        payload: { threadId: session.threadId, agentId: agent.id, ...result },
+                      });
+                    },
+                  });
+                },
+              });
+            let messagesForAgent = await buildPrompt();
 
             const streamResult = await (async () => {
               while (true) {
@@ -707,6 +719,46 @@ export async function runAgentTurnLoop(
                     },
                   });
                 } catch (streamErr) {
+                  // The provider refused the prompt as too long: the estimate that triggers
+                  // compaction ran low. Fold once against what really fits and re-send once.
+                  const overflow = abortController.signal.aborted
+                    ? null
+                    : classifyContextOverflow(streamErr);
+                  if (overflow) {
+                    const alreadyUsed = overflowRecoveryUsed;
+                    overflowRecoveryUsed = true;
+                    messagesForAgent = await recoverFromContextOverflow({
+                      overflow,
+                      cause: streamErr,
+                      alreadyUsed,
+                      budget: promptBudget,
+                      systemPrompt: runtimeAgent.systemPrompt,
+                      rejectedMessages: messagesForAgent,
+                      agentMessages: agentMessages as ProviderMessage[],
+                      rebuild: (tightened) => {
+                        promptBudget = tightened;
+                        return buildPrompt();
+                      },
+                      abortSignal: abortController.signal,
+                      log: {
+                        agentName: agent.name,
+                        modelName: runtimeAgent.modelId,
+                        provider: runtimeAgent.provider,
+                        threadName,
+                        threadId: session.threadId,
+                        sessionId,
+                        runId,
+                        iteration: iterations,
+                      },
+                    });
+                    wsService.broadcastToChannel(session.threadId, {
+                      type: 'socket:agent:stream:retry',
+                      payload: { sessionId, agentId: agent.id, runId, delayMs: 0 },
+                    });
+                    partialIterationVisibleText = '';
+                    continue;
+                  }
+
                   const isStall = isProviderStreamStallError(streamErr);
                   const canRetrySameModel =
                     !abortController.signal.aborted &&
@@ -1012,7 +1064,8 @@ export async function runAgentTurnLoop(
               abortSignal: abortController.signal,
               wakeOrigin: deps.wakeOrigin,
               unattended: deps.unattended,
-              contextBudget: budget,
+              // After an overflow recovery, new tool results are capped against what really fits.
+              contextBudget: promptBudget,
             });
             latestThinking = toolDispatchResult.latestThinking;
             // The advertised tools never change mid-run: a tool fetched with

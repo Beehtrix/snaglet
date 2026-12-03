@@ -12,6 +12,9 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Agents on Google Gemini models failed on every run with "Invalid JSON payload received.
   Unknown name "additionalProperties"". Snaglet now sends Gemini tool definitions in the format
   Gemini accepts.
+- A long thread no longer gets stuck when the model rejects a message as too long. Snaglet now
+  compacts the thread's history and sends the message again, once. If it still does not fit, the
+  error says the thread is too large and what you can do.
 
 ## [1.0.1] - 2026-12-01
 
