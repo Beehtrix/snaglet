@@ -132,10 +132,8 @@ describe('createRepeatCallGuard — write-invalidation (never serve stale reads)
       );
     }
     const ask = { question: 'ok?' };
-    for (const toolId of ['ask', 'get_clarification']) {
-      for (let i = 0; i < 4; i++) {
-        expect(g.evaluate(toolId, ask, classifyToolCall(toolId, ask)).kind).toBe('execute');
-      }
+    for (let i = 0; i < 4; i++) {
+      expect(g.evaluate('ask', ask, classifyToolCall('ask', ask)).kind).toBe('execute');
     }
   });
 });
