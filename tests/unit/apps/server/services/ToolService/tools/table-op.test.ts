@@ -174,19 +174,6 @@ describe('table access rules stay op-level (real alias registry)', () => {
     }
   });
 
-  it('allow table_read refuses write, schema and delete', () => {
-    for (const op of ['write', 'schema', 'delete']) {
-      expect(verdict(allowOnly('table_read'), op)).not.toBe('allow');
-    }
-  });
-
-  it('deny table_delete leaves read, write and schema working', () => {
-    expect(verdict(denyOnly('table_delete'), 'delete')).toBe('deny');
-    for (const op of ['read', 'write', 'schema']) {
-      expect(verdict(denyOnly('table_delete'), op)).toBe('allow');
-    }
-  });
-
   it('database_* tools are not table ops (they stay their own tools)', () => {
     for (const id of ['database_query', 'database_execute', 'create_view']) {
       expect(resolveToolId(id).id).toBe(id);

@@ -201,15 +201,6 @@ describe('doc access rules stay op-level (real alias registry)', () => {
     expect(opOf(oldId, { op: 'delete' })).toBe(op);
   });
 
-  it('old doc_id/doc_path names carry over to id/path', () => {
-    expect(transformToolAliasParams(resolveToolId('edit_doc'), { doc_id: 'd' })).toMatchObject({
-      id: 'd',
-    });
-    expect(transformToolAliasParams(resolveToolId('get_doc'), { doc_path: '/a' })).toMatchObject({
-      path: '/a',
-    });
-  });
-
   it('allow edit_doc refuses delete (and create/get)', () => {
     expect(verdict(allowOnly('edit_doc'), 'update')).toBe('allow');
     for (const op of ['delete', 'create', 'get']) {

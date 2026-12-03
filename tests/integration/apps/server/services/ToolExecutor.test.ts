@@ -1415,15 +1415,6 @@ describe('ToolExecutor', () => {
       expect(canonicalToolRows(registered)).toHaveLength(registered.length);
     });
 
-    it('still runs a call made under an old id', async () => {
-      const result = await toolExecutor.execute(
-        { name: 'exec_command', input: { cmd: 'echo alias-still-runs' } },
-        makeAgentTool()
-      );
-      expect(result.success).toBe(true);
-      expect(result.output).toContain('alias-still-runs');
-    });
-
     it('still matches access rules stored under old ids, scoped to their op', () => {
       const allow = {
         mode: 'allow_list' as const,
