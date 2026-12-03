@@ -9,7 +9,7 @@ const KEEPALIVE_MS = 60_000;
  * the shell_exec alias contract waiting for the command to exit. The wait is
  * bounded by the session's own lifetime, so this is not a way to hang a run.
  *
- * Pinned to the run that holds the thread now, like get_clarification's
+ * Pinned to the run that holds the thread now, like ask's
  * keep-alive, so it can never mask a newer, stuck run. Returns the stop
  * function; a call outside a thread (or on an idle thread) is a no-op.
  */

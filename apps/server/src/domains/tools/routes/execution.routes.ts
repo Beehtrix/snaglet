@@ -141,7 +141,7 @@ router.post(
       : transformToolAliasParams(aliasResolution, input ?? {});
 
     // `action` is the one dispatch-only tool with an executor-level HTTP/SDK
-    // implementation. Interactive get_clarification and any future
+    // implementation. Interactive ask and any future
     // dispatch-only tools remain live-conversation-only.
     const meta = await getToolExecutionMetadata(tool.id);
     if (meta.dispatchOnly && tool.id !== 'action') {
