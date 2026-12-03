@@ -73,4 +73,33 @@ describe('McpGatewayService permanent catalog aliases', () => {
       {}
     );
   });
+
+  // Old ids removed from the alias map are unknown names at the MCP boundary.
+  it.each([
+    'snaglet_sandbox_run',
+    'snaglet_uuid_generate',
+    'snaglet_doc_search',
+    'snaglet_git_log',
+    'snaglet_workspace_move',
+    'snaglet_thread_create',
+  ])('answers the removed old name %s as an unknown tool', async (mcpName) => {
+    getDefinitionMock.mockImplementation((id: string) =>
+      ['search', 'shell', 'git', 'node', 'thread'].includes(id) ? definition(id) : undefined
+    );
+
+    const result = await mcpGatewayService.executeExternalToolCall(
+      mcpName,
+      {},
+      { memberId: 'member-1', name: 'External test' }
+    );
+
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      {
+        type: 'text',
+        text: `Unknown tool: ${mcpName}. Call tools/list for the available Snaglet tools.`,
+      },
+    ]);
+    expect(executeMock).not.toHaveBeenCalled();
+  });
 });

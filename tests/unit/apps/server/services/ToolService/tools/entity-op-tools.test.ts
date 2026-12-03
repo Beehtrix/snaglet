@@ -191,18 +191,10 @@ describe('old ids are op-pinned aliases (real alias registry)', () => {
     ['update_agent', 'agent', 'update'],
     ['abort_agent_run', 'agent', 'abort'],
     ['agent_activity', 'agent', 'activity'],
-    ['self_inspect', 'agent', 'get'],
-    ['update_identity', 'agent', 'update'],
-    ['my_activity', 'agent', 'activity'],
-    ['run_history', 'agent', 'activity'],
-    ['agent_recent_activity', 'agent', 'activity'],
     ['list_models', 'model', 'list'],
     ['add_model', 'model', 'add'],
     ['get_providers', 'model', 'list'],
     ['get_provider_models', 'model', 'list'],
-    ['list_mcp_servers', 'mcp', 'list'],
-    ['add_mcp_server', 'mcp', 'create'],
-    ['update_mcp_server', 'mcp', 'update'],
   ])('%s → %s op %s, and the op cannot be smuggled', (oldId, id, op) => {
     const resolution = resolveToolId(oldId);
     expect(resolution).toMatchObject({ id, op });
@@ -212,11 +204,6 @@ describe('old ids are op-pinned aliases (real alias registry)', () => {
   it('keeps the pinned discriminators the old ids carried', () => {
     const pinned = (id: string, params: Record<string, unknown>) =>
       transformToolAliasParams(resolveToolId(id), params);
-    expect(pinned('self_inspect', { view: 'record' }).view).toBe('runtime_self');
-    expect(pinned('update_identity', { scope: 'agent' }).scope).toBe('self');
-    expect(pinned('my_activity', {}).view).toBe('self_recent');
-    expect(pinned('run_history', {}).view).toBe('self_history');
-    expect(pinned('agent_recent_activity', {}).view).toBe('agent');
     expect(pinned('get_providers', {}).operation).toBe('providers');
     expect(pinned('get_provider_models', {}).operation).toBe('models');
   });

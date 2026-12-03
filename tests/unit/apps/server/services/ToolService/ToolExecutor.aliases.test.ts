@@ -105,15 +105,24 @@ describe('ToolExecutor permanent catalog aliases', () => {
     );
   });
 
-  it('returns the intentional-removal guidance when a tombstoned handler is gone', async () => {
-    const result = await toolExecutor.execute(
-      { name: 'uuid_generate', input: {} },
-      agentTool('uuid_generate')
-    );
+  // Old ids removed from the alias map resolve to nothing: the call gets the
+  // same result as any name without a handler.
+  it.each([
+    'uuid_generate',
+    'sandbox_run',
+    'move_container',
+    'git_commit',
+    'get_clarification',
+    'workspace_move',
+    'thread_create',
+    'git_status',
+  ])('treats the removed old id %s as an unknown tool', async (name) => {
+    handlers.set('shell', jest.fn().mockResolvedValue('canonical'));
 
-    expect(result.success).toBe(false);
-    expect(result.error).toMatch(/intentionally removed/i);
-    expect(result.error).toMatch(/generate an id natively/i);
+    const result = await toolExecutor.execute({ name, input: {} }, agentTool(name));
+
+    expect(result).toMatchObject({ success: false, error: `No handler for tool '${name}'` });
+    expect(handlers.get('shell')).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -197,22 +206,22 @@ describe('ToolExecutor permanent catalog aliases', () => {
   });
 
   it('transforms a retired target id before action target policy evaluation', async () => {
-    const gitHandler = jest.fn().mockResolvedValue('should not run');
-    handlers.set('git', gitHandler);
-    resolveAgentToolsMock.mockResolvedValue([agentTool('git')]);
+    const shellHandler = jest.fn().mockResolvedValue('should not run');
+    handlers.set('shell', shellHandler);
+    resolveAgentToolsMock.mockResolvedValue([agentTool('shell')]);
     findAgentByIdMock.mockResolvedValue({
       id: 'agent-1',
       toolAccessMode: 'deny_list',
       toolAccessAllowList: [],
-      toolAccessDenyList: ['git_push(git push:*)'],
+      toolAccessDenyList: ['exec_command(rm:*)'],
     });
 
     const result = await toolExecutor.execute(
       {
         name: 'action',
         input: {
-          tool: 'git_push',
-          params: { remote: 'origin', branch: 'main' },
+          tool: 'exec_command',
+          params: { cmd: 'rm -rf /tmp/example' },
         },
       },
       agentTool('action'),
@@ -221,7 +230,7 @@ describe('ToolExecutor permanent catalog aliases', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/blocked by tool-access policy/i);
-    expect(gitHandler).not.toHaveBeenCalled();
+    expect(shellHandler).not.toHaveBeenCalled();
   });
 
   it('does not let an action-routed canonical git push bypass a shell git deny', async () => {
@@ -278,11 +287,7 @@ describe('ToolExecutor merged document aliases', () => {
       { operation: 'delete', op: 'delete', snapshot_id: 's' },
       { op: 'delete-snapshot', snapshot_id: 's' },
     ],
-    [
-      'workspace_list_snapshots',
-      { doc_path: '/a', op: 'delete' },
-      { path: '/a', op: 'list-snapshots' },
-    ],
+    ['restore_snapshot', { doc_path: '/a', op: 'delete' }, { path: '/a', op: 'restore' }],
   ])('routes %s to doc with canonical routing', async (name, input, expected) => {
     const handler = jest.fn().mockResolvedValue('canonical');
     handlers.set('doc', handler);

@@ -276,10 +276,9 @@ type ToolMiss =
 
 /**
  * A call names a tool the run's map lacks. In order: the thread's tool access
- * blocks it; the id was retired (its message names the replacement); the
- * lookup finds it reachable now (remembered for the rest of the run) or
- * blocked by the agent's access; otherwise it is unknown and the model is
- * told to search. Never a bare "unavailable": that read as "you lost access".
+ * blocks it; the lookup finds it reachable now (remembered for the rest of
+ * the run) or blocked by the agent's access; otherwise it is unknown and the
+ * model is told to search. Never a bare "unavailable": that read as "you lost access".
  */
 async function resolveToolMiss(
   input: DispatchToolCallsInput,
@@ -289,8 +288,6 @@ async function resolveToolMiss(
   if (threadBlocked) {
     return { kind: 'refused', message: threadBlockedToolMessage(threadBlocked.tool.id) };
   }
-  const removed = resolveToolId(toSnakeCase(requestedName)).removed;
-  if (removed) return { kind: 'refused', message: removed };
   const found = input.lookupMissingTool ? await input.lookupMissingTool(requestedName) : null;
   if (found?.kind === 'reachable') {
     rememberTool(input.toolMap, found.tool);

@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version
 numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Agents on Google Gemini models failed on every run with "Invalid JSON payload received.
+  Unknown name "additionalProperties"". Snaglet now sends Gemini tool definitions in the format
+  Gemini accepts.
+
 ## [1.0.1] - 2026-12-01
 
 A security fix for shell command rules, table links, a simpler first run and smaller agent

@@ -693,8 +693,8 @@ export function fromMcpToolName(mcpName: string, options: ExternalNameOptions = 
 
 /**
  * True when an old id pins a param value outside the external shape, so no
- * call through it could succeed for an MCP client (update_identity pins scope
- * self, database_search pins kind database).
+ * call through it could succeed for an MCP client (database_search pins kind
+ * database).
  */
 function pinsOutsideShape(resolution: ResolvedToolId): boolean {
   const pins = Object.fromEntries(

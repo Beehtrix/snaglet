@@ -1,6 +1,6 @@
 /**
  * A tool's own definition names (`aliases` on its definition, e.g. shell's
- * bash/terminal) and old ids that pin a non-op param (git_status) must read the
+ * bash/terminal) and old ids that pin a non-op param (google_gmail_search) must read the
  * same in tool visibility as in the per-call permission check: narrow allow,
  * broad deny. A plain definition name denies the tool it names and never
  * grants it; an old id among the definition names keeps its pins. Real alias
@@ -61,7 +61,8 @@ const TABLE = tool(
   ['read', 'write', 'schema', 'delete']
 );
 const GIT = tool('git');
-const ROWS = [SHELL, TABLE, GIT];
+const GMAIL = tool('google_gmail');
+const ROWS = [SHELL, TABLE, GIT, GMAIL];
 
 const access = (partial: Partial<ToolAccessConfig>): ToolAccessConfig => ({
   mode: 'all',
@@ -162,11 +163,15 @@ describe('old ids among the definition names keep their pins', () => {
 });
 
 describe('non-op pins in visibility', () => {
-  it('allow git_status shows git (some calls are allowed)', async () => {
-    expect(await visibleIds({ mode: 'allow_list', allowList: ['git_status'] })).toContain('git');
+  it('allow google_gmail_search shows google_gmail (some calls are allowed)', async () => {
+    expect(await visibleIds({ mode: 'allow_list', allowList: ['google_gmail_search'] })).toContain(
+      'google_gmail'
+    );
   });
 
-  it('deny git_push hides the whole git tool', async () => {
-    expect(await visibleIds({ mode: 'deny_list', denyList: ['git_push'] })).not.toContain('git');
+  it('deny google_gmail_send hides the whole google_gmail tool', async () => {
+    expect(await visibleIds({ mode: 'deny_list', denyList: ['google_gmail_send'] })).not.toContain(
+      'google_gmail'
+    );
   });
 });

@@ -192,13 +192,9 @@ describe('doc access rules stay op-level (real alias registry)', () => {
 
   it.each([
     ['get_doc', 'get'],
-    ['workspace_get_doc', 'get'],
     ['create_doc', 'create'],
-    ['workspace_create_doc', 'create'],
     ['edit_doc', 'update'],
-    ['workspace_edit_doc', 'update'],
     ['delete_doc', 'delete'],
-    ['workspace_delete_doc', 'delete'],
   ])('%s pins doc op %s (a conflicting op cannot be smuggled)', (oldId, op) => {
     expect(resolveToolId(oldId).id).toBe('doc');
     expect(resolveToolId(oldId).op).toBe(op);

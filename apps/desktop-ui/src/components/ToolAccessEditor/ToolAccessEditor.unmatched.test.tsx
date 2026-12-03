@@ -3,7 +3,7 @@
  *
  * A tool's other names show on it where the server reads them as that tool:
  * `deny: bash` blocks shell, so it shows on Shell with a "saved as bash" hint.
- * `allow: bash` allows nothing, and removed or unknown ids (`sandbox_run`,
+ * `allow: bash` allows nothing, and unknown ids (`sandbox_run`,
  * `database_*`) match no tool; those list under "Not in the tool list" with a
  * remove control. Nothing is rewritten until the person removes an entry.
  */
@@ -176,7 +176,7 @@ describe('ToolAccessEditor — definition names', () => {
 });
 
 describe('ToolAccessEditor — entries that match no tool', () => {
-  it('lists removed and unknown ids in an allow list, leaving a valid entry on its tool', () => {
+  it('lists unknown ids in an allow list, leaving a valid entry on its tool', () => {
     render(
       <ToolAccessEditor
         value={allow('sandbox_run', 'database_*', 'search')}
@@ -187,9 +187,8 @@ describe('ToolAccessEditor — entries that match no tool', () => {
 
     const group = unmatchedGroup()!;
     expect(within(group).getByText('sandbox_run')).toBeInTheDocument();
-    expect(within(group).getByText('removed from Snaglet')).toBeInTheDocument();
     expect(within(group).getByText('database_*')).toBeInTheDocument();
-    expect(within(group).getByText('no such tool')).toBeInTheDocument();
+    expect(within(group).getAllByText('no such tool')).toHaveLength(2);
     expect(within(group).queryByText('search')).toBeNull();
     expect(box(/^search/i).checked).toBe(true);
   });

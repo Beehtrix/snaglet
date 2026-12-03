@@ -311,7 +311,7 @@ class ToolExecutorService {
       const callAlias = resolveToolId(toSnakeCase(call.name));
       const unwrap = unwrapDoubleWrappedInput(call.input, [
         call.name,
-        callAlias.removed ? undefined : callAlias.id,
+        callAlias.id,
         agentTool.tool.id,
       ]);
       if (unwrap) {
@@ -363,7 +363,7 @@ class ToolExecutorService {
           if (byName[0]) exact = await Tools.findById(byName[0].id);
         }
         const resolution = resolveToolId(toSnakeCase(targetLookup));
-        const row = exact ?? (resolution.removed ? null : await Tools.findById(resolution.id));
+        const row = exact ?? (await Tools.findById(resolution.id));
         if (row) {
           target = {
             agentId: '',
@@ -435,14 +435,6 @@ class ToolExecutorService {
     let handler = toolRegistry.getHandler(executionName);
     if (!handler) {
       const resolution = resolveToolId(toSnakeCase(call.name));
-      if (resolution.removed) {
-        return {
-          success: false,
-          output: '',
-          error: resolution.removed,
-          durationMs: elapsedMs(t0),
-        };
-      }
       const aliasHandler = resolution.aliasedFrom
         ? toolRegistry.getHandler(resolution.id)
         : undefined;

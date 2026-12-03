@@ -23,6 +23,7 @@ const TOOLS = [
   { id: 'shell', name: 'Shell', aliases: ['bash'] },
   { id: 'web_fetch', name: 'Fetch URL', aliases: [] },
   { id: 'git', name: 'Git', aliases: [] },
+  { id: 'google_gmail', name: 'Gmail', aliases: [] },
   { id: 'doc', name: 'Doc', aliases: [] },
   { id: 'search', name: 'Search', aliases: [] },
   { id: 'memory', name: 'Memory', aliases: [] },
@@ -117,14 +118,18 @@ describe('narrowing by display name', () => {
 
 describe('narrowing by old id (alias map, with pins)', () => {
   it('a helper listing an old id gets only that op of a tool-wide orchestrator entry', () => {
-    const narrowed = narrowToolAccess(allow(['git', 'doc']), allow(['git_status']), CATALOG);
-    expect(narrowed.allowList).toEqual(['git_status']);
+    const narrowed = narrowToolAccess(
+      allow(['google_gmail', 'doc']),
+      allow(['google_gmail_search']),
+      CATALOG
+    );
+    expect(narrowed.allowList).toEqual(['google_gmail_search']);
     const options = { activeToolIds: CATALOG.activeToolIds };
     expect(
-      evaluateToolPermission(narrowed, 'git', { subcommand: 'status' }, options).decision
+      evaluateToolPermission(narrowed, 'google_gmail', { operation: 'search' }, options).decision
     ).toBe('allow');
     expect(
-      evaluateToolPermission(narrowed, 'git', { subcommand: 'push' }, options).decision
+      evaluateToolPermission(narrowed, 'google_gmail', { operation: 'send' }, options).decision
     ).not.toBe('allow');
   });
 
@@ -134,7 +139,11 @@ describe('narrowing by old id (alias map, with pins)', () => {
   });
 
   it('two different ops of one tool keep neither (cannot prove either is within the other)', () => {
-    const narrowed = narrowToolAccess(allow(['git_push']), allow(['git_status']), CATALOG);
+    const narrowed = narrowToolAccess(
+      allow(['google_gmail_send']),
+      allow(['google_gmail_search']),
+      CATALOG
+    );
     expect(narrowed.allowList).toEqual([]);
   });
 
@@ -156,8 +165,12 @@ describe('narrowing by old id (alias map, with pins)', () => {
 
   it('reads old ids through the static alias map even with no catalog', () => {
     expect(
-      narrowToolAccess(allow(['git']), allow(['git_status']), EMPTY_TOOL_NAME_CATALOG).allowList
-    ).toEqual(['git_status']);
+      narrowToolAccess(
+        allow(['google_gmail']),
+        allow(['google_gmail_search']),
+        EMPTY_TOOL_NAME_CATALOG
+      ).allowList
+    ).toEqual(['google_gmail_search']);
   });
 });
 
@@ -171,7 +184,7 @@ describe('never wider than the orchestrator', () => {
   const owns: ToolAccessConfig[] = [
     allow(['web_fetch', 'shell', 'doc', 'git']),
     allow(['Shell', 'Fetch URL', 'search']),
-    allow(['git_status', 'delete_doc']),
+    allow(['google_gmail_search', 'delete_doc']),
   ];
 
   it('every tool a narrowed helper sees, its orchestrator and its own list both allow', () => {
@@ -200,7 +213,7 @@ describe('the start-time check', () => {
 
   it('refuses a listed tool only a pinned old id of the orchestrator could allow differently', () => {
     expect(() =>
-      helperToolAccess(allow(['git_push']), ['git_status'], { catalog: CATALOG })
+      helperToolAccess(allow(['google_gmail_send']), ['google_gmail_search'], { catalog: CATALOG })
     ).toThrow(SubagentError);
   });
 
@@ -262,7 +275,7 @@ describe('whether the orchestrator already has a tool (grant target)', () => {
   });
 
   it('an old id that allows one op is not the whole tool', () => {
-    expect(accessAllowsTool(allow(['git_status']), 'git', CATALOG)).toBe(false);
+    expect(accessAllowsTool(allow(['google_gmail_search']), 'google_gmail', CATALOG)).toBe(false);
     expect(accessAllowsTool(deny(['memory_forget']), 'memory', CATALOG)).toBe(true);
   });
 });
