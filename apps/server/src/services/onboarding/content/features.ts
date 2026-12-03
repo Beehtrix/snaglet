@@ -632,12 +632,12 @@ These sign-ins use unofficial client paths that the providers don't document for
 
 ## Paste an API key
 
-Anthropic, OpenAI, Google Gemini, Mistral, DeepSeek, xAI and Together AI take an API key:
+Anthropic, OpenAI, Gemini, Mistral, DeepSeek, xAI and Together AI take an API key:
 
 1. Sign in to the provider's developer console on its website and create an API key.
 2. In Snaglet, pick the provider, paste the key and click **Connect**.
 
-Image generation needs a key from OpenAI, Google Gemini or Together AI.
+Image generation needs a key from OpenAI, Gemini or Together AI.
 
 ## Run models on this Mac
 
