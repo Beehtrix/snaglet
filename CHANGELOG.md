@@ -7,6 +7,12 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The Google model provider is now named **Gemini** in Providers, the model picker and first-run
+  setup, so it is not mistaken for the Google Workspace integration. Agents and saved keys on it
+  keep working.
+
 ### Fixed
 
 - Agents on Google Gemini models failed on every run with "Invalid JSON payload received.
