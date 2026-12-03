@@ -27,7 +27,7 @@ const UNGATED_OPS = new Set([
  * Alias ids whose op is not confirm-gated: doc_history (operation:delete) is
  * not destructive, so doc(op:delete-snapshot) stays ungated.
  */
-const UNGATED_ALIAS_IDS = new Set(['delete_snapshot', 'workspace_delete_snapshot']);
+const UNGATED_ALIAS_IDS = new Set(['delete_snapshot']);
 
 async function loadDefinitions(): Promise<ToolDefinition[]> {
   const loaded = await Promise.all(listToolFolders().map(loadToolDefinition));

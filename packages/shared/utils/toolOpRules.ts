@@ -125,7 +125,7 @@ function pinQualifier(key: string, value: ToolPinValue): string {
 
 /**
  * How an allow rule's scope reads, keyed by the param that names it: `op` →
- * `{key:'ops', label:'move (container only)'}`, git_status →
+ * `{key:'ops', label:'list (providers only)'}`, git_status →
  * `{key:'subcommand', label:'status'}`. Null for a tool-wide rule.
  */
 export function describeAllowScope(
@@ -275,8 +275,8 @@ export function evaluateOpAccess(
   // A tool-wide allow (canonical id or pin-less alias) covers every call.
   if (allow.length === 0 || allow.some((rule) => !isPinScoped(rule))) return { decision: 'allow' };
   // A scoped allow covers only calls carrying all of its old id's pins:
-  // `allow: git_status` is not `allow: git`, and `allow: move_container` does
-  // not move a doc.
+  // `allow: git_status` is not `allow: git`, and `allow: get_providers` does
+  // not list models.
   const callParams = options.callParams;
   if (allow.some((rule) => allowRuleCoversCall(rule, op, callParams))) {
     return { decision: 'allow' };

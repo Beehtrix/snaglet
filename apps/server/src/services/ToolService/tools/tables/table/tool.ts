@@ -12,8 +12,7 @@ type Input = Record<string, unknown>;
  * The fields each op reads. A field that belongs only to other ops is refused
  * before any handler runs, so a call can never half-mean another op (e.g.
  * `insert` on a delete, `ops` on a write). `table` and `ids` are shared.
- * Unknown fields pass through to the handler (read ignores the `origin` the
- * `table_list` alias id may send).
+ * Unknown fields pass through to the handler, which ignores them.
  */
 export const TABLE_OP_FIELDS: Readonly<Record<string, readonly string[]>> = {
   read: ['table', 'ids', 'sql', 'limit', 'max_cell', 'where', 'sort', 'columns', 'page'],

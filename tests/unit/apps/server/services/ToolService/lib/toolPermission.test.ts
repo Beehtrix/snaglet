@@ -384,60 +384,8 @@ describe('evaluateToolPermission — hardening', () => {
   });
 });
 
-describe('kind-scoped container aliases (move_container / archive_container)', () => {
+describe('tool-wide node allow', () => {
   const allowOnly = (entry: string) => access({ mode: 'allow_list', allowList: [entry] });
-
-  it.each(['move_container', 'container_move'])(
-    'allow %s: node(op:move) on a doc, thread, sketch or unhinted id is not allowed',
-    (entry) => {
-      for (const input of [
-        { op: 'move', id: 'doc-1', new_parent_id: 'c-1' },
-        { op: 'move', id: 'doc-1', kind: 'doc', new_parent_id: 'c-1' },
-        { op: 'move', id: 't-1', kind: 'thread', new_parent_id: 'p-1' },
-        { op: 'move', id: 's-1', kind: 'sketch', new_parent_id: 'c-1' },
-      ]) {
-        expect(evaluateToolPermission(allowOnly(entry), 'node', input).decision).toBe('ask');
-      }
-      expect(
-        evaluateToolPermission(allowOnly(entry), 'node', {
-          op: 'move',
-          id: 'c-2',
-          kind: 'container',
-          new_parent_id: 'c-1',
-        }).decision
-      ).toBe('allow');
-    }
-  );
-
-  it('calling the old id itself still works under its own allow (kind is pinned)', () => {
-    expect(
-      evaluateToolPermission(allowOnly('move_container'), 'move_container', {
-        container_id: 'c-2',
-        kind: 'doc',
-      }).decision
-    ).toBe('allow');
-    expect(
-      evaluateToolPermission(allowOnly('archive_container'), 'archive_container', {
-        node_id: 'c-2',
-      }).decision
-    ).toBe('allow');
-  });
-
-  it.each(['archive_container', 'container_archive'])(
-    'allow %s: node(op:archive) on a non-container is not allowed',
-    (entry) => {
-      expect(
-        evaluateToolPermission(allowOnly(entry), 'node', { op: 'archive', id: 'doc-1' }).decision
-      ).toBe('ask');
-      expect(
-        evaluateToolPermission(allowOnly(entry), 'node', {
-          op: 'archive',
-          id: 'c-1',
-          kind: 'container',
-        }).decision
-      ).toBe('allow');
-    }
-  );
 
   it('allow node (tool-wide) still covers every kind', () => {
     expect(
@@ -451,9 +399,8 @@ describe('kind-scoped container aliases (move_container / archive_container)', (
 });
 
 // Alias ids that pin a param other than `op` (git_status → git{subcommand},
-// google_gmail_send → google_gmail{operation}, …). As with the container
-// aliases above, an allow rule naming the alias covers only the calls that
-// alias could make (every pin matches), while a deny rule naming it stays
+// google_gmail_send → google_gmail{operation}, …). An allow rule naming the
+// alias covers only the calls that alias could make (every pin matches), while a deny rule naming it stays
 // broad (the whole tool, or its op when it pins one). Real alias table.
 describe('param-pinned aliases: narrow allow, broad deny', () => {
   const allowOnly = (...allowList: string[]) => access({ mode: 'allow_list', allowList });
@@ -489,9 +436,9 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
     });
 
     it('several pinned allows union their pins', () => {
-      const a = allowOnly('git_status', 'git_log');
-      expect(verdict(a, 'git', { subcommand: 'log' })).toBe('allow');
-      expect(verdict(a, 'git', PUSH)).toBe('ask');
+      const a = allowOnly('git_status', 'git_push');
+      expect(verdict(a, 'git', PUSH)).toBe('allow');
+      expect(verdict(a, 'git', { subcommand: 'log' })).toBe('ask');
     });
 
     it('allow git (canonical) still covers every subcommand', () => {
@@ -567,12 +514,8 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
   describe('other param-pinning families', () => {
     it.each([
       // [entry, tool, covered input, refused input]
-      ['send_imessage', 'imessage', { operation: 'send' }, { operation: 'read' }],
-      ['read_imessage', 'imessage', { operation: 'read' }, { operation: 'send' }],
       ['snapshot_doc', 'doc', { op: 'snapshot' }, { op: 'delete-snapshot' }],
-      ['list_snapshots', 'doc', { op: 'list-snapshots' }, { op: 'restore' }],
       ['workspace_search', 'search', { kind: 'workspace' }, { kind: 'code' }],
-      ['doc_search', 'search', { kind: 'docs' }, { kind: 'files' }],
       [
         'workspace_list_archived',
         'search',
@@ -580,7 +523,6 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
         { kind: 'workspace' },
       ],
       ['workspace_resolve_path', 'resolve_path', { domain: 'workspace' }, { domain: 'filesystem' }],
-      ['get_local_context', 'orient', { mode: 'local' }, { mode: 'workspace' }],
       [
         'update_identity',
         'agent',
@@ -588,35 +530,16 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
         { op: 'update', agent_id: 'test-agent-a' },
       ],
       [
-        'self_inspect',
-        'agent',
-        { op: 'get', view: 'runtime_self' },
-        { op: 'get', agent: 'test-agent-a' },
-      ],
-      [
         'get_providers',
         'model',
         { op: 'list', operation: 'providers' },
         { op: 'list', operation: 'models' },
-      ],
-      ['view_image', 'file', { op: 'read', mode: 'image' }, { op: 'read', path: '/tmp/a' }],
-      [
-        'message_context',
-        'thread',
-        { op: 'read', mode: 'message_context' },
-        { op: 'read', thread_id: 't-1' },
       ],
       [
         'workspace_project_tree',
         'node',
         { op: 'tree', scope: 'current_project' },
         { op: 'tree', id: 'c-1' },
-      ],
-      [
-        'workspace_archive_node',
-        'node',
-        { op: 'archive', kind: 'node', id: 'doc-1' },
-        { op: 'archive', kind: 'container', id: 'c-1' },
       ],
     ])('allow %s on %s covers only its pinned calls', (entry, toolId, covered, refused) => {
       expect(verdict(allowOnly(entry), toolId, covered)).toBe('allow');
@@ -626,7 +549,6 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
     });
 
     it.each([
-      ['send_imessage', 'imessage', { operation: 'read' }],
       ['workspace_search', 'search', { kind: 'code' }],
       ['workspace_resolve_path', 'resolve_path', { domain: 'filesystem' }],
     ])('deny %s (no op pinned) stays tool-wide', (entry, toolId, otherCall) => {
@@ -635,8 +557,7 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
 
     it.each([
       ['update_identity', 'agent', { op: 'update', agent_id: 'test-agent-a' }, { op: 'get' }],
-      ['view_image', 'file', { op: 'read', path: '/tmp/a' }, { op: 'list' }],
-      ['workspace_archive_node', 'node', { op: 'archive', kind: 'container' }, { op: 'get' }],
+      ['get_providers', 'model', { op: 'list', operation: 'models' }, { op: 'add' }],
     ])(
       'deny %s stays op-wide: its other pins never narrow it',
       (entry, toolId, sameOp, otherOp) => {
@@ -657,11 +578,6 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
     it('the always-available tools are never narrowed by a pinned allow', () => {
       expect(verdict(allowOnly('list_tools'), 'search_tools', { query: 'git' })).toBe('allow');
       expect(verdict(allowOnly('date_time'), 'get_current_datetime', {})).toBe('allow');
-    });
-
-    it('pin-less aliases stay tool-wide', () => {
-      expect(verdict(allowOnly('mcp_server'), 'mcp', { op: 'create' })).toBe('allow');
-      expect(verdict(allowOnly('workspace_bulk_export'), 'bulk_export', {})).toBe('allow');
     });
 
     it('canonical allows still cover every call', () => {

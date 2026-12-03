@@ -117,9 +117,7 @@ describe('container access rules stay op-level (real alias registry)', () => {
 
   it.each([
     ['create_container', 'create'],
-    ['workspace_create_container', 'create'],
     ['update_container', 'update'],
-    ['workspace_update_container', 'update'],
   ])('%s pins container op %s (a conflicting op cannot be smuggled)', (oldId, op) => {
     const resolution = resolveToolId(oldId);
     expect(resolution.id).toBe('container');
@@ -143,11 +141,6 @@ describe('container access rules stay op-level (real alias registry)', () => {
     expect(verdict(denyOnly('create_container'), 'update')).toBe('allow');
     expect(verdict(denyOnly('update_container'), 'update')).toBe('deny');
     expect(verdict(denyOnly('update_container'), 'create')).toBe('allow');
-  });
-
-  it('move/archive of containers stay on node', () => {
-    expect(resolveToolId('move_container')).toMatchObject({ id: 'node', op: 'move' });
-    expect(resolveToolId('archive_container')).toMatchObject({ id: 'node', op: 'archive' });
   });
 });
 

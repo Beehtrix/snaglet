@@ -205,19 +205,13 @@ describe('CURATED_TOOL_IDS', () => {
 
   it('does not resolve an old id whose pinned params MCP clients cannot use', () => {
     // Each pins a value outside the external shape, so no call through it
-    // could succeed: update_identity scope self, self_inspect view
-    // runtime_self, workspace_project_tree scope current_project,
-    // database_search kind database.
-    for (const id of [
-      'update_identity',
-      'self_inspect',
-      'workspace_project_tree',
-      'database_search',
-    ]) {
+    // could succeed: update_identity scope self, workspace_project_tree scope
+    // current_project, database_search kind database.
+    for (const id of ['update_identity', 'workspace_project_tree', 'database_search']) {
       expect({ id, resolved: fromMcpToolName(toMcpToolName(id)) }).toEqual({ id, resolved: null });
     }
     // Old ids whose pins fit still resolve.
-    for (const id of ['doc_search', 'move_container', 'message_context', 'get_providers']) {
+    for (const id of ['workspace_search', 'get_providers']) {
       expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
     }
   });
@@ -269,8 +263,7 @@ describe('CURATED_TOOL_IDS', () => {
       // memory — agent-scoped, so excluded
       'memory_recall',
       // destructive archive edge — deny-by-default via omission
-      'archive_container',
-      'workspace_archive_node',
+      'archive_node',
     ];
     for (const id of forbidden) {
       expect(CURATED_TOOL_IDS).not.toContain(id);
@@ -299,12 +292,8 @@ describe('name mapping', () => {
     expect(fromMcpToolName('snaglet_shell_exec')).toBeNull();
     expect(fromMcpToolName('snaglet_memory_recall')).toBeNull();
     // ask is the canonical interactive clarification tool, but it is
-    // dispatch-only and never crosses the external MCP boundary. Its
-    // get_clarification alias resolves internally to ask and is likewise not an
-    // externally callable or advertised MCP name.
+    // dispatch-only and never crosses the external MCP boundary.
     expect(fromMcpToolName('snaglet_ask')).toBeNull();
-    expect(fromMcpToolName('snaglet_get_clarification')).toBeNull();
-    expect(fromMcpToolName('snaglet_archive_container')).toBeNull();
     expect(fromMcpToolName('snaglet_google_gmail')).toBeNull();
     expect(fromMcpToolName('snaglet_google_gmail_send')).toBeNull();
     expect(fromMcpToolName('snaglet_git')).toBeNull();
@@ -313,22 +302,17 @@ describe('name mapping', () => {
 });
 
 describe('projectTools', () => {
-  it('omits canonical ask and its old get_clarification alias without widening curation', () => {
+  it('omits canonical ask without widening curation', () => {
     const curatedBefore = [...CURATED_TOOL_IDS];
     const definitions: Record<string, ToolDefinition> = {
       ask: makeDef('ask', { dispatchOnly: true }),
-      get_clarification: makeDef('get_clarification', { dispatchOnly: true }),
       search: makeDef('search'),
     };
 
     expect(projectTools(definitions).map((tool) => tool.name)).toEqual(['snaglet_search']);
     expect(projectTools(definitions).some((tool) => tool.name === 'snaglet_ask')).toBe(false);
-    expect(
-      projectTools(definitions).some((tool) => tool.name === 'snaglet_get_clarification')
-    ).toBe(false);
     expect(CURATED_TOOL_IDS).toEqual(curatedBefore);
     expect(CURATED_TOOL_IDS).not.toContain('ask');
-    expect(CURATED_TOOL_IDS).not.toContain('get_clarification');
   });
 
   it('projects exactly the curated tools present in the registry — nothing leaks', () => {
@@ -477,13 +461,11 @@ describe('op-scoped curation for merged tools', () => {
     ]) {
       expect(isExternalOpAllowed('doc', op)).toBe(false);
     }
-    for (const id of ['get_doc', 'create_doc', 'edit_doc', 'workspace_edit_doc']) {
+    for (const id of ['get_doc', 'create_doc', 'edit_doc']) {
       expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
     }
     // delete_doc was never curated and must stay unresolvable.
-    for (const id of ['delete_doc', 'workspace_delete_doc']) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBeNull();
-    }
+    expect(fromMcpToolName(toMcpToolName('delete_doc'))).toBeNull();
     // Conversion keeps its external alias; the other doc ops stay internal.
     expect(fromMcpToolName('snaglet_convert_doc_to_container')).toBe('convert_doc_to_container');
     for (const id of ['doc_history', 'diff_doc', 'duplicate_doc']) {
@@ -498,17 +480,9 @@ describe('op-scoped curation for merged tools', () => {
     for (const op of ['delete', 'archive', null]) {
       expect(isExternalOpAllowed('container', op)).toBe(false);
     }
-    for (const id of [
-      'container',
-      'create_container',
-      'update_container',
-      'workspace_create_container',
-      'workspace_update_container',
-    ]) {
+    for (const id of ['container', 'create_container', 'update_container']) {
       expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
     }
-    // archive/move of containers stay on node (archive never curated).
-    expect(fromMcpToolName('snaglet_archive_container')).toBeNull();
   });
 
   it('keeps node(op) to the get, tree and move external surface', () => {
@@ -523,14 +497,7 @@ describe('op-scoped curation for merged tools', () => {
       // refused by the gateway (McpGatewayService.node test).
       expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
     }
-    for (const id of [
-      'rename',
-      'workspace_rename',
-      'archive_node',
-      'restore_node',
-      'archive_container',
-      'workspace_restore_node',
-    ]) {
+    for (const id of ['rename', 'archive_node', 'restore_node', 'workspace_restore_node']) {
       expect(fromMcpToolName(toMcpToolName(id))).toBeNull();
     }
   });

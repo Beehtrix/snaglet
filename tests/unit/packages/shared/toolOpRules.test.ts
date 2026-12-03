@@ -126,7 +126,7 @@ describe('param pins — narrow allow, broad deny (real alias table)', () => {
   it('scopeRule carries every pin, op included', () => {
     expect(scopeRule('git_status')).toMatchObject({ toolId: 'git', op: null });
     expect(scopeRule('git_status').pins).toEqual({ subcommand: 'status' });
-    expect(scopeRule('move_container').pins).toEqual({ op: 'move', kind: 'container' });
+    expect(scopeRule('get_providers').pins).toEqual({ op: 'list', operation: 'providers' });
     expect(scopeRule('git').pins).toEqual({});
   });
 
@@ -208,9 +208,9 @@ describe('param pins — narrow allow, broad deny (real alias table)', () => {
 
   it('describes scopes the way the editor and the ask reason show them', () => {
     expect(describeAllowScope(scopeRule('exec_command'))).toEqual({ key: 'ops', label: 'run' });
-    expect(describeAllowScope(scopeRule('move_container'))).toEqual({
+    expect(describeAllowScope(scopeRule('get_providers'))).toEqual({
       key: 'ops',
-      label: 'move (container only)',
+      label: 'list (providers only)',
     });
     expect(describeAllowScope(scopeRule('git_status'))).toEqual({
       key: 'subcommand',
@@ -304,22 +304,22 @@ describe('doc history family access', () => {
   });
   it.each([
     ['snapshot_doc', 'snapshot'],
-    ['list_snapshots', 'list-snapshots'],
     ['restore_snapshot', 'restore'],
     ['delete_snapshot', 'delete-snapshot'],
     ['duplicate_doc', 'duplicate'],
+    ['workspace_duplicate_doc', 'duplicate'],
     ['diff_doc', 'diff'],
+    ['workspace_diff_doc', 'diff'],
     ['convert_doc_to_container', 'convert-to-container'],
-  ])('keeps %s narrow', (id, selected) => {
-    for (const name of [id, `workspace_${id}`]) {
-      for (const op of [...family, 'get', 'delete', 'diff', 'duplicate', 'convert-to-container']) {
-        expect(evaluateOpAccess(allow(name), 'doc', op).decision).toBe(
-          op === selected ? 'allow' : 'ask'
-        );
-        expect(evaluateOpAccess(deny(name), 'doc', op).decision).toBe(
-          op === selected ? 'deny' : 'allow'
-        );
-      }
+    ['workspace_convert_doc_to_container', 'convert-to-container'],
+  ])('keeps %s narrow', (name, selected) => {
+    for (const op of [...family, 'get', 'delete', 'diff', 'duplicate', 'convert-to-container']) {
+      expect(evaluateOpAccess(allow(name), 'doc', op).decision).toBe(
+        op === selected ? 'allow' : 'ask'
+      );
+      expect(evaluateOpAccess(deny(name), 'doc', op).decision).toBe(
+        op === selected ? 'deny' : 'allow'
+      );
     }
   });
   it('keeps live history ids exact during rollout', () => {

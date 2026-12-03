@@ -107,7 +107,7 @@ describe('ToolExecutor permanent catalog aliases', () => {
 
   // Old ids removed from the alias map resolve to nothing: the call gets the
   // same result as any name without a handler.
-  it.each(['uuid_generate', 'sandbox_run'])(
+  it.each(['uuid_generate', 'sandbox_run', 'move_container', 'git_commit', 'get_clarification'])(
     'treats the removed old id %s as an unknown tool',
     async (name) => {
       handlers.set('shell', jest.fn().mockResolvedValue('canonical'));
@@ -281,11 +281,7 @@ describe('ToolExecutor merged document aliases', () => {
       { operation: 'delete', op: 'delete', snapshot_id: 's' },
       { op: 'delete-snapshot', snapshot_id: 's' },
     ],
-    [
-      'workspace_list_snapshots',
-      { doc_path: '/a', op: 'delete' },
-      { path: '/a', op: 'list-snapshots' },
-    ],
+    ['restore_snapshot', { doc_path: '/a', op: 'delete' }, { path: '/a', op: 'restore' }],
   ])('routes %s to doc with canonical routing', async (name, input, expected) => {
     const handler = jest.fn().mockResolvedValue('canonical');
     handlers.set('doc', handler);

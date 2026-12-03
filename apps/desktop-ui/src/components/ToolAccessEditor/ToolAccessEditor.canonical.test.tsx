@@ -22,6 +22,7 @@ const TOOLS: ToolOption[] = [
   { id: 'git', name: 'Git', categoryPath: 'integrations' },
   { id: 'google_gmail', name: 'Gmail', categoryPath: 'integrations' },
   { id: 'mcp', name: 'MCP', categoryPath: 'system' },
+  { id: 'model', name: 'Model', categoryPath: 'system' },
 ];
 
 const allow = (...allowList: string[]): ToolAccessConfig => ({
@@ -53,7 +54,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
   it('lists no old id anywhere in the picker, even when stored rules use them', () => {
     render(
       <ToolAccessEditor
-        value={allow('exec_command', 'workspace_search', 'get_clarification', 'move_container')}
+        value={allow('exec_command', 'workspace_search', 'get_node', 'get_providers')}
         tools={TOOLS}
         onSave={vi.fn()}
       />
@@ -65,7 +66,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
     for (const oldId of Object.keys(TOOL_ALIASES)) {
       expect(within(list).queryByText(oldId)).toBeNull();
     }
-    expect(screen.getByTestId('old-ids-ask')).toHaveTextContent('was get_clarification');
+    expect(screen.getByTestId('old-ids-node')).toHaveTextContent('was get_node');
   });
 
   it('shows a stored op alias as its canonical tool, scoped to its op, with a hint', () => {
@@ -121,14 +122,6 @@ describe('ToolAccessEditor — canonical ids only', () => {
     );
   });
 
-  it('a pin-less alias reads as the whole tool', () => {
-    render(<ToolAccessEditor value={allow('mcp_server')} tools={TOOLS} onSave={vi.fn()} />);
-
-    expect(box(/^mcp/i).checked).toBe(true);
-    expect(screen.queryByTestId('scoped-ops-mcp')).toBeNull();
-    expect(screen.getByTestId('old-ids-mcp')).toHaveTextContent('was mcp_server');
-  });
-
   it('shows deny git_push as blocking the whole git tool, as it does', () => {
     render(<ToolAccessEditor value={deny('git_push')} tools={TOOLS} onSave={vi.fn()} />);
 
@@ -141,22 +134,22 @@ describe('ToolAccessEditor — canonical ids only', () => {
   it('shows a deny naming an op alias as its op only: other pins never narrow a deny', () => {
     render(
       <ToolAccessEditor
-        value={deny('move_container', 'exec_command')}
+        value={deny('get_providers', 'exec_command')}
         tools={TOOLS}
         onSave={vi.fn()}
       />
     );
 
-    expect(screen.getByTestId('scoped-ops-node')).toHaveTextContent(/^ops: move$/);
+    expect(screen.getByTestId('scoped-ops-model')).toHaveTextContent(/^ops: list$/);
     expect(screen.getByTestId('scoped-ops-shell')).toHaveTextContent(/^ops: run$/);
     expect(screen.getByText(/only the ops shown are blocked/i)).toBeInTheDocument();
   });
 
-  it('labels a kind-scoped alias with its node kind', () => {
-    render(<ToolAccessEditor value={allow('move_container')} tools={TOOLS} onSave={vi.fn()} />);
+  it('labels an alias that pins more than its op with the other pin', () => {
+    render(<ToolAccessEditor value={allow('get_providers')} tools={TOOLS} onSave={vi.fn()} />);
 
-    expect(box(/^node/i).checked).toBe(true);
-    expect(screen.getByTestId('scoped-ops-node')).toHaveTextContent('ops: move (container only)');
+    expect(box(/^model/i).checked).toBe(true);
+    expect(screen.getByTestId('scoped-ops-model')).toHaveTextContent('ops: list (providers only)');
   });
 
   it('shows a rule stored under an old id as a chip on the canonical tool', () => {
@@ -174,7 +167,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
     const onSave = vi.fn(async () => {});
     render(
       <ToolAccessEditor
-        value={allow('exec_command', 'get_clarification')}
+        value={allow('exec_command', 'get_node')}
         tools={TOOLS}
         onSave={onSave}
         autosave
@@ -184,7 +177,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
     fireEvent.click(box(/^search/i));
     await advance(500);
 
-    expect(onSave).toHaveBeenCalledWith(allow('exec_command', 'get_clarification', 'search'));
+    expect(onSave).toHaveBeenCalledWith(allow('exec_command', 'get_node', 'search'));
   });
 
   it('removes a chip stored under an old id', async () => {
@@ -223,7 +216,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
     const onSave = vi.fn(async () => {});
     render(
       <ToolAccessEditor
-        value={allow('workspace_search', 'code_search', 'get_clarification')}
+        value={allow('workspace_search', 'database_search', 'get_node')}
         tools={TOOLS}
         onSave={onSave}
         autosave
@@ -233,7 +226,7 @@ describe('ToolAccessEditor — canonical ids only', () => {
     fireEvent.click(box(/^search/i));
     await advance(500);
 
-    expect(onSave).toHaveBeenCalledWith(allow('get_clarification'));
+    expect(onSave).toHaveBeenCalledWith(allow('get_node'));
   });
 
   it('a listed id keeps its own meaning, as on the server', () => {

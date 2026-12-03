@@ -68,8 +68,6 @@ describe('ToolExecutor', () => {
       expect(toolRegistry.hasHandler('get_current_datetime')).toBe(true);
       expect(toolRegistry.hasHandler('url_parse')).toBe(false); // retired
       expect(toolRegistry.hasHandler('resolve_path')).toBe(true);
-      expect(toolRegistry.hasHandler('repo_tree')).toBe(false);
-      expect(toolRegistry.hasHandler('find_files')).toBe(false);
       expect(toolRegistry.hasHandler('server_logs_stream')).toBe(false);
     });
 
@@ -950,9 +948,9 @@ describe('ToolExecutor', () => {
     });
   });
 
-  // code_search
+  // search kind code
 
-  (hasRg ? describe : describe.skip)('execute — code_search', () => {
+  (hasRg ? describe : describe.skip)('execute — search kind code', () => {
     let tmpDir: string;
 
     beforeEach(async () => {
@@ -969,7 +967,7 @@ describe('ToolExecutor', () => {
 
     it('should find a pattern in files', async () => {
       const result = await toolExecutor.execute(
-        { name: 'code_search', input: { query: 'the', path: tmpDir } },
+        { name: 'search', input: { kind: 'code', query: 'the', path: tmpDir } },
         makeAgentTool()
       );
 
@@ -980,7 +978,7 @@ describe('ToolExecutor', () => {
 
     it('should return no-matches message when nothing matches', async () => {
       const result = await toolExecutor.execute(
-        { name: 'code_search', input: { query: 'zzzznotexist', path: tmpDir } },
+        { name: 'search', input: { kind: 'code', query: 'zzzznotexist', path: tmpDir } },
         makeAgentTool()
       );
 
@@ -990,7 +988,7 @@ describe('ToolExecutor', () => {
 
     it('should fail when query is missing', async () => {
       const result = await toolExecutor.execute(
-        { name: 'code_search', input: { path: tmpDir } },
+        { name: 'search', input: { kind: 'code', path: tmpDir } },
         makeAgentTool()
       );
 
@@ -1292,12 +1290,12 @@ describe('ToolExecutor', () => {
     });
   });
 
-  // path_resolve
+  // resolve_path domain filesystem
 
-  describe('execute — path_resolve', () => {
+  describe('execute — resolve_path domain filesystem', () => {
     it('should resolve a project file to absolute path', async () => {
       const result = await toolExecutor.execute(
-        { name: 'path_resolve', input: { path: 'package.json' } },
+        { name: 'resolve_path', input: { domain: 'filesystem', path: 'package.json' } },
         makeAgentTool()
       );
 
@@ -1314,7 +1312,7 @@ describe('ToolExecutor', () => {
 
     it('should fail when path is missing', async () => {
       const result = await toolExecutor.execute(
-        { name: 'path_resolve', input: {} },
+        { name: 'resolve_path', input: { domain: 'filesystem' } },
         makeAgentTool()
       );
 
@@ -1323,12 +1321,15 @@ describe('ToolExecutor', () => {
     });
   });
 
-  // repo_tree
+  // file op list, mode tree
 
-  describe('execute — repo_tree', () => {
+  describe('execute — file list mode tree', () => {
     it('should return a tree string', async () => {
       const result = await toolExecutor.execute(
-        { name: 'repo_tree', input: { path: '.', depth: 1, maxEntries: 30 } },
+        {
+          name: 'file',
+          input: { op: 'list', mode: 'tree', path: '.', depth: 1, maxEntries: 30 },
+        },
         makeAgentTool()
       );
 
@@ -1337,14 +1338,21 @@ describe('ToolExecutor', () => {
     });
   });
 
-  // find_files
+  // file op list, mode find
 
-  (hasRg ? describe : describe.skip)('execute — find_files', () => {
+  (hasRg ? describe : describe.skip)('execute — file list mode find', () => {
     it('should return absolute file paths', async () => {
       const result = await toolExecutor.execute(
         {
-          name: 'find_files',
-          input: { path: '.', glob: '**/*.ts', nameContains: 'ToolExecutor', maxResults: 20 },
+          name: 'file',
+          input: {
+            op: 'list',
+            mode: 'find',
+            path: '.',
+            glob: '**/*.ts',
+            name_contains: 'ToolExecutor',
+            limit: 20,
+          },
         },
         makeAgentTool()
       );
@@ -1549,13 +1557,9 @@ describe('ToolExecutor', () => {
     });
 
     it.each([
-      ['send_imessage', 'imessage', { operation: 'send' }, { operation: 'read' }],
       ['snapshot_doc', 'doc_history', { operation: 'snapshot' }, { operation: 'delete' }],
-      ['doc_search', 'search', { kind: 'docs' }, { kind: 'code' }],
-      ['path_resolve', 'resolve_path', { domain: 'filesystem' }, { domain: 'workspace' }],
       ['workspace_orient', 'orient', { mode: 'workspace' }, { mode: 'local' }],
       ['update_identity', 'agent', { op: 'update', scope: 'self' }, { op: 'update' }],
-      ['view_image', 'file', { op: 'read', mode: 'image' }, { op: 'read' }],
     ])('allow %s covers only its own calls on %s', (entry, toolId, covered, refused) => {
       const policy = allowOnly(entry);
       expect(evaluateToolPermission(policy, toolId, covered, live()).decision).toBe('allow');
