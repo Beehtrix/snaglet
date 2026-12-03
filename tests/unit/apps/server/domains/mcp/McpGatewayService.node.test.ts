@@ -100,9 +100,7 @@ describe('McpGatewayService node(op)', () => {
     ['snaglet_node', { op: 'restore', id: 'doc-1' }],
     ['snaglet_node', {}],
     ['snaglet_rename', { id: 'doc-1', new_title: 'New' }],
-    ['snaglet_workspace_rename', { id: 'doc-1', new_title: 'New' }],
     ['snaglet_archive_node', { id: 'doc-1' }],
-    ['snaglet_archive_container', { id: 'container-1' }],
     ['snaglet_restore_node', { id: 'doc-1' }],
   ])('refuses %s %j (rename/archive/restore are not external)', async (name, args) => {
     const result = await call(name, args);

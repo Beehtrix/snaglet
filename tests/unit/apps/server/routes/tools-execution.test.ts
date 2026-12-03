@@ -502,7 +502,12 @@ describe('POST /api/tools/execute — narrow allow, broad deny (the per-call eng
 
   beforeEach(() => {
     jest.clearAllMocks();
-    const rows: Record<string, unknown> = { git: gitTool, shell: shellTool, echo_tool: sampleTool };
+    const rows: Record<string, unknown> = {
+      git: gitTool,
+      google_gmail: { ...sampleTool, id: 'google_gmail', name: 'Gmail', aliases: [] },
+      shell: shellTool,
+      echo_tool: sampleTool,
+    };
     mockFindToolById.mockImplementation(async (id: string) => rows[id] ?? null);
     mockExecute.mockResolvedValue(sampleResult);
     mockGetDefinition.mockReturnValue(undefined);
@@ -520,13 +525,13 @@ describe('POST /api/tools/execute — narrow allow, broad deny (the per-call eng
   const post = (name: string, input: Record<string, unknown>) =>
     request(app).post('/api/tools/execute').send({ name, input, agent_id: 'test-agent-a' });
 
-  it('allow git_status runs git status but refuses git push, by either id', async () => {
-    agentWith('allow_list', ['git_status']);
-    expect((await post('git', { subcommand: 'status' })).status).toBe(200);
-    const push = await post('git', { subcommand: 'push', remote: 'origin' });
-    expect(push.status).toBe(403);
-    expect(push.body.error.message).toContain('Allowed subcommand: status');
-    expect((await post('git_push', { remote: 'origin' })).status).toBe(403);
+  it('allow google_gmail_search runs a search but refuses a send, by either id', async () => {
+    agentWith('allow_list', ['google_gmail_search']);
+    expect((await post('google_gmail', { operation: 'search' })).status).toBe(200);
+    const send = await post('google_gmail', { operation: 'send', to: 'user@example.com' });
+    expect(send.status).toBe(403);
+    expect(send.body.error.message).toContain('Allowed operation: search');
+    expect((await post('google_gmail_send', { to: 'user@example.com' })).status).toBe(403);
     expect(mockExecute).toHaveBeenCalledTimes(1);
   });
 

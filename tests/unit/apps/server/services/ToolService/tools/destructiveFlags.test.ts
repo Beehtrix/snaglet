@@ -70,13 +70,10 @@ describe('destructive flags — delete/remove builtin audit', () => {
     const byId = new Map((await loadDefinitions()).map((d) => [d.id, d]));
     const oldIds = Object.entries(TOOL_ALIASES).filter(
       ([oldId, alias]) =>
-        DELETE_OR_REMOVE_ACTION.test(oldId) &&
-        alias.op &&
-        !alias.removed &&
-        !UNGATED_ALIAS_IDS.has(oldId)
+        DELETE_OR_REMOVE_ACTION.test(oldId) && alias.op && !UNGATED_ALIAS_IDS.has(oldId)
     );
 
-    expect(oldIds.map(([oldId]) => oldId)).toContain('thread_delete');
+    expect(oldIds.map(([oldId]) => oldId)).toContain('delete_doc');
     for (const [oldId, alias] of oldIds) {
       const target = byId.get(alias.id);
       expect({ oldId, guarded: target?.destructiveOps?.includes(alias.op!) ?? false }).toEqual({

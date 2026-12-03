@@ -1445,9 +1445,9 @@ describe('ToolExecutor', () => {
 
   describe("param-pinned old ids: an allow covers only that old id's calls (real registry)", () => {
     // The production gate (chat dispatch, /execute, the action gateway): judge
-    // the call, run it only on `allow`. Old ids such as git_status pin a param
-    // other than `op` (git{subcommand}); an allow rule naming one must not
-    // turn into an allow for the whole tool.
+    // the call, run it only on `allow`. Old ids such as google_gmail_send pin a
+    // param other than `op` (google_gmail{operation}); an allow rule naming one
+    // must not turn into an allow for the whole tool.
     type Policy = { mode: 'allow_list' | 'deny_list'; allowList: string[]; denyList: string[] };
     const live = () => ({ activeToolIds: new Set(toolRegistry.getToolIds()) });
     const gated = async (policy: Policy, name: string, input: Record<string, unknown>) => {
@@ -1488,38 +1488,6 @@ describe('ToolExecutor', () => {
       await rm(path.dirname(repo), { recursive: true, force: true });
     });
 
-    it('allow git_status: git status runs, git push is refused and never reaches the remote', async () => {
-      const policy = allowOnly('git_status');
-      const status = await gated(policy, 'git', { subcommand: 'status', cwd: repo });
-      expect(status.success).toBe(true);
-      expect(status.output).toContain('main');
-
-      const push = await gated(policy, 'git', {
-        subcommand: 'push',
-        remote: 'origin',
-        branch: 'main',
-        cwd: repo,
-      });
-      expect(push.success).toBe(false);
-      expect(push.error).toMatch(/Blocked \(ask\)/);
-      expect(remoteBranches()).toBe('');
-
-      // The old push id is refused the same way.
-      const oldPush = await gated(policy, 'git_push', {
-        remote: 'origin',
-        branch: 'main',
-        cwd: repo,
-      });
-      expect(oldPush.success).toBe(false);
-      expect(remoteBranches()).toBe('');
-    });
-
-    it('a call through the old id itself still runs under its own allow', async () => {
-      const result = await gated(allowOnly('git_status'), 'git_status', { cwd: repo });
-      expect(result.success).toBe(true);
-      expect(result.output).toContain('main');
-    });
-
     it('allow git (canonical) still pushes', async () => {
       const push = await gated(allowOnly('git'), 'git', {
         subcommand: 'push',
@@ -1529,21 +1497,6 @@ describe('ToolExecutor', () => {
       });
       expect(push.success).toBe(true);
       expect(remoteBranches()).toContain('main');
-    });
-
-    it('deny git_push blocks the whole git tool (status too)', async () => {
-      const policy: Policy = { mode: 'deny_list', allowList: [], denyList: ['git_push'] };
-      for (const subcommand of ['push', 'status']) {
-        const result = await gated(policy, 'git', {
-          subcommand,
-          remote: 'origin',
-          branch: 'main',
-          cwd: repo,
-        });
-        expect(result.success).toBe(false);
-        expect(result.error).toMatch(/Blocked \(deny\)/);
-      }
-      expect(remoteBranches()).toBe('');
     });
 
     it('allow google_gmail_send: send is covered, read/list/delete are refused', () => {
@@ -1558,8 +1511,7 @@ describe('ToolExecutor', () => {
 
     it.each([
       ['snapshot_doc', 'doc_history', { operation: 'snapshot' }, { operation: 'delete' }],
-      ['workspace_orient', 'orient', { mode: 'workspace' }, { mode: 'local' }],
-      ['update_identity', 'agent', { op: 'update', scope: 'self' }, { op: 'update' }],
+      ['get_providers', 'model', { op: 'list', operation: 'providers' }, { op: 'list' }],
     ])('allow %s covers only its own calls on %s', (entry, toolId, covered, refused) => {
       const policy = allowOnly(entry);
       expect(evaluateToolPermission(policy, toolId, covered, live()).decision).toBe('allow');

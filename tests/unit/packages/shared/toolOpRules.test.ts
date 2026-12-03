@@ -124,40 +124,42 @@ describe('param pins — narrow allow, broad deny (real alias table)', () => {
   const call = (params: Record<string, unknown>) => ({ callParams: params });
 
   it('scopeRule carries every pin, op included', () => {
-    expect(scopeRule('git_status')).toMatchObject({ toolId: 'git', op: null });
-    expect(scopeRule('git_status').pins).toEqual({ subcommand: 'status' });
+    expect(scopeRule('google_gmail_send')).toMatchObject({ toolId: 'google_gmail', op: null });
+    expect(scopeRule('google_gmail_send').pins).toEqual({ operation: 'send' });
     expect(scopeRule('get_providers').pins).toEqual({ op: 'list', operation: 'providers' });
     expect(scopeRule('git').pins).toEqual({});
   });
 
   it('a live id keeps its own meaning: no pins', () => {
-    expect(scopeRule('git_status', { activeToolIds: new Set(['git_status']) })).toMatchObject({
-      toolId: 'git_status',
+    expect(
+      scopeRule('google_gmail_send', { activeToolIds: new Set(['google_gmail_send']) })
+    ).toMatchObject({
+      toolId: 'google_gmail_send',
       pins: {},
     });
   });
 
   it('allowRuleCoversCall needs every pin, and fails closed on a missing one', () => {
-    const rule = scopeRule('update_identity');
-    expect(allowRuleCoversCall(rule, 'update', { op: 'update', scope: 'self' })).toBe(true);
-    expect(allowRuleCoversCall(rule, 'update', { op: 'update', scope: 'agent' })).toBe(false);
-    expect(allowRuleCoversCall(rule, 'update', { op: 'update' })).toBe(false);
-    expect(allowRuleCoversCall(rule, 'update')).toBe(false);
-    expect(allowRuleCoversCall(rule, 'get', { scope: 'self' })).toBe(false);
+    const rule = scopeRule('get_providers');
+    expect(allowRuleCoversCall(rule, 'list', { op: 'list', operation: 'providers' })).toBe(true);
+    expect(allowRuleCoversCall(rule, 'list', { op: 'list', operation: 'models' })).toBe(false);
+    expect(allowRuleCoversCall(rule, 'list', { op: 'list' })).toBe(false);
+    expect(allowRuleCoversCall(rule, 'list')).toBe(false);
+    expect(allowRuleCoversCall(rule, 'add', { operation: 'providers' })).toBe(false);
     expect(allowRuleCoversCall(scopeRule('agent'), 'delete', {})).toBe(true);
   });
 
-  it('allow git_status covers status only', () => {
-    const access = allow('git_status');
-    expect(evaluateOpAccess(access, 'git', null, call({ subcommand: 'status' })).decision).toBe(
-      'allow'
-    );
-    const verdict = evaluateOpAccess(access, 'git', null, call({ subcommand: 'push' }));
+  it('allow google_gmail_list covers list only, and the refusal names what is allowed', () => {
+    const access = allow('google_gmail_list');
+    expect(
+      evaluateOpAccess(access, 'google_gmail', null, call({ operation: 'list' })).decision
+    ).toBe('allow');
+    const verdict = evaluateOpAccess(access, 'google_gmail', null, call({ operation: 'send' }));
     expect(verdict.decision).toBe('ask');
     expect(verdict.decision !== 'allow' && verdict.reason).toBe(
-      'Not covered by an allow rule: subcommand `push` of `git` is not enabled for you. Allowed subcommand: status.'
+      'Not covered by an allow rule: operation `send` of `google_gmail` is not enabled for you. Allowed operation: list.'
     );
-    expect(evaluateOpAccess(access, 'git', null).decision).toBe('ask');
+    expect(evaluateOpAccess(access, 'google_gmail', null).decision).toBe('ask');
   });
 
   it('allow google_gmail_send covers send only', () => {
@@ -176,27 +178,32 @@ describe('param pins — narrow allow, broad deny (real alias table)', () => {
   });
 
   it('a canonical allow next to pinned ones still covers everything', () => {
-    const access = allow('git_status', 'git');
-    expect(evaluateOpAccess(access, 'git', null, call({ subcommand: 'push' })).decision).toBe(
-      'allow'
-    );
+    const access = allow('google_gmail_list', 'google_gmail');
+    expect(
+      evaluateOpAccess(access, 'google_gmail', null, call({ operation: 'send' })).decision
+    ).toBe('allow');
   });
 
-  it('deny git_push (no op pinned) blocks the whole tool', () => {
-    for (const subcommand of ['push', 'status']) {
-      const verdict = evaluateOpAccess(deny('git_push'), 'git', null, call({ subcommand }));
+  it('deny google_gmail_send (no op pinned) blocks the whole tool', () => {
+    for (const operation of ['send', 'list']) {
+      const verdict = evaluateOpAccess(
+        deny('google_gmail_send'),
+        'google_gmail',
+        null,
+        call({ operation })
+      );
       expect(verdict.decision).toBe('deny');
-      expect(verdict.decision !== 'allow' && verdict.rule).toBe('git_push');
+      expect(verdict.decision !== 'allow' && verdict.rule).toBe('google_gmail_send');
     }
   });
 
-  it('deny update_identity blocks op update for every scope, nothing else', () => {
-    for (const scope of ['self', 'agent', undefined]) {
+  it('deny get_providers blocks op list for every operation, nothing else', () => {
+    for (const operation of ['providers', 'models', undefined]) {
       expect(
-        evaluateOpAccess(deny('update_identity'), 'agent', 'update', call({ scope })).decision
+        evaluateOpAccess(deny('get_providers'), 'model', 'list', call({ operation })).decision
       ).toBe('deny');
     }
-    expect(evaluateOpAccess(deny('update_identity'), 'agent', 'get', call({})).decision).toBe(
+    expect(evaluateOpAccess(deny('get_providers'), 'model', 'add', call({})).decision).toBe(
       'allow'
     );
   });
@@ -212,9 +219,9 @@ describe('param pins — narrow allow, broad deny (real alias table)', () => {
       key: 'ops',
       label: 'list (providers only)',
     });
-    expect(describeAllowScope(scopeRule('git_status'))).toEqual({
-      key: 'subcommand',
-      label: 'status',
+    expect(describeAllowScope(scopeRule('google_gmail_send'))).toEqual({
+      key: 'operation',
+      label: 'send',
     });
     expect(describeAllowScope(scopeRule('workspace_list_archived'))).toEqual({
       key: 'kind',
@@ -356,7 +363,7 @@ describe('table read-class expansion is deny-only', () => {
 describe('thread membership ops count as update for denies only', () => {
   // add_agents/remove_agents were fields of update: a stored deny on any old
   // update id must keep blocking them.
-  test.each(['thread_update', 'update_thread', 'configure_thread', 'thread_settings_update'])(
+  test.each(['update_thread', 'configure_thread', 'thread_settings_update'])(
     'a deny on %s blocks add_agents and remove_agents',
     (rule) => {
       for (const op of ['add_agents', 'remove_agents']) {
@@ -365,9 +372,9 @@ describe('thread membership ops count as update for denies only', () => {
     }
   );
   test('without extending scoped allows, and without blocking other ops', () => {
-    expect(evaluateOpAccess(allow('thread_update'), 'thread', 'add_agents').decision).toBe('ask');
+    expect(evaluateOpAccess(allow('update_thread'), 'thread', 'add_agents').decision).toBe('ask');
     expect(evaluateOpAccess(allow('thread'), 'thread', 'remove_agents').decision).toBe('allow');
-    expect(evaluateOpAccess(deny('thread_update'), 'thread', 'leave').decision).toBe('allow');
-    expect(evaluateOpAccess(deny('thread_update'), 'thread', 'send').decision).toBe('allow');
+    expect(evaluateOpAccess(deny('update_thread'), 'thread', 'leave').decision).toBe('allow');
+    expect(evaluateOpAccess(deny('update_thread'), 'thread', 'send').decision).toBe('allow');
   });
 });

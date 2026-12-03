@@ -78,15 +78,12 @@ describe('tool aliases', () => {
   it('pins each retired thread id and alternate name to one op of thread(op)', () => {
     const expected: Record<string, string> = {
       thread_read: 'read',
-      thread_create: 'create',
       create_thread: 'create',
       new_thread: 'create',
       start_thread: 'create',
-      thread_update: 'update',
       update_thread: 'update',
       configure_thread: 'update',
       thread_settings_update: 'update',
-      thread_delete: 'delete',
     };
     for (const [oldId, op] of Object.entries(expected)) {
       const resolution = resolveToolId(oldId);
@@ -111,13 +108,10 @@ describe('tool aliases', () => {
       get_node: 'get',
       verify_ids: 'get',
       workspace_tree: 'tree',
-      workspace_project_tree: 'tree',
       move: 'move',
-      workspace_move: 'move',
       rename: 'rename',
       archive_node: 'archive',
       restore_node: 'restore',
-      workspace_restore_node: 'restore',
     };
     for (const [oldId, op] of Object.entries(expected)) {
       expect(resolveToolId(oldId)).toMatchObject({ id: 'node', op, aliasedFrom: oldId });
@@ -164,7 +158,7 @@ describe('tool aliases', () => {
     });
   });
 
-  it('carries old node-tool parameter names and scope pins over', () => {
+  it('carries old node-tool parameter names over', () => {
     const t = (id: string, params: Record<string, unknown>) =>
       transformToolAliasParams(resolveToolId(id), params);
     expect(t('move', { node_id: 'd', new_parent_id: 'c', new_parent_path: '/x' })).toMatchObject({
@@ -182,10 +176,6 @@ describe('tool aliases', () => {
       parent_id: 'c',
     });
     expect(t('workspace_tree', { container_id: 'c' })).toMatchObject({ op: 'tree', id: 'c' });
-    expect(t('workspace_project_tree', { scope: 'workspace' })).toMatchObject({
-      op: 'tree',
-      scope: 'current_project',
-    });
     // A caller cannot redirect an old id to another op.
     expect(t('get_node', { id: 'd', op: 'archive' })).toMatchObject({ op: 'get' });
   });
@@ -271,19 +261,14 @@ describe('pins: every routing value an old id forces is recorded', () => {
   );
 
   it.each([
-    ['git_status', { subcommand: 'status' }],
-    ['git_push', { subcommand: 'push' }],
     ['google_gmail_send', { operation: 'send' }],
     ['google_drive_share_file', { operation: 'share_file' }],
     ['snapshot_doc', { op: 'snapshot' }],
     ['workspace_search', { kind: 'workspace' }],
     ['workspace_list_archived', { kind: 'workspace', archived_only: true }],
-    ['workspace_resolve_path', { domain: 'workspace' }],
     ['list_tools', { op: 'search', mode: 'list' }],
     ['exec_command', { op: 'run' }],
     ['shell_exec', { op: 'run' }],
-    ['workspace_project_tree', { op: 'tree', scope: 'current_project' }],
-    ['update_identity', { op: 'update', scope: 'self' }],
     ['get_providers', { op: 'list', operation: 'providers' }],
   ])('%s pins %j', (id, pins) => {
     expect(resolveToolId(id).pins).toEqual(pins);

@@ -191,7 +191,6 @@ describe('old ids are op-pinned aliases (real alias registry)', () => {
     ['update_agent', 'agent', 'update'],
     ['abort_agent_run', 'agent', 'abort'],
     ['agent_activity', 'agent', 'activity'],
-    ['update_identity', 'agent', 'update'],
     ['list_models', 'model', 'list'],
     ['add_model', 'model', 'add'],
     ['get_providers', 'model', 'list'],
@@ -205,7 +204,6 @@ describe('old ids are op-pinned aliases (real alias registry)', () => {
   it('keeps the pinned discriminators the old ids carried', () => {
     const pinned = (id: string, params: Record<string, unknown>) =>
       transformToolAliasParams(resolveToolId(id), params);
-    expect(pinned('update_identity', { scope: 'agent' }).scope).toBe('self');
     expect(pinned('get_providers', {}).operation).toBe('providers');
     expect(pinned('get_provider_models', {}).operation).toBe('models');
   });

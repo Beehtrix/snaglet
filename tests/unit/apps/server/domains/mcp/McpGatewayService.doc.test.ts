@@ -79,7 +79,6 @@ describe('McpGatewayService doc(op)', () => {
     ['snaglet_doc', { op: 'delete', id: 'doc-1', force: true }],
     ['snaglet_doc', {}],
     ['snaglet_delete_doc', { id: 'doc-1' }],
-    ['snaglet_workspace_delete_doc', { id: 'doc-1' }],
     // an old curated name cannot be redirected to delete
     ['snaglet_edit_doc', { op: 'delete', id: 'doc-1' }],
   ])('refuses %s %j (delete is not external)', async (name, args) => {

@@ -22,8 +22,8 @@ export interface ToolAliasSpec {
    */
   op?: string;
   /**
-   * Every routing param the old id pins, `op` included (git_status →
-   * {subcommand:'status'}, get_providers → {op:'list', operation:'providers'}).
+   * Every routing param the old id pins, `op` included (google_gmail_send
+   * → {operation:'send'}, get_providers → {op:'list', operation:'providers'}).
    * The call transform forces these values, and an allow rule naming the old
    * id covers only calls carrying all of them (see toolOpRules).
    */
@@ -99,11 +99,10 @@ export function opAlias(
 
 /**
  * Op alias that also pins other routing params (get_providers →
- * model{op:'list', operation:'providers'}, update_identity → agent{op:'update',
- * scope:'self'}). All of them are forced on the call, and an allow rule naming
- * the old id covers only calls carrying every one: `allow: get_providers`
- * never allows listing models, `allow: update_identity` never updates another
- * agent. A deny rule naming it still blocks the whole op.
+ * model{op:'list', operation:'providers'}). All of them are forced on the
+ * call, and an allow rule naming the old id covers only calls carrying every
+ * one: `allow: get_providers` never allows listing models. A deny rule naming
+ * it still blocks the whole op.
  */
 function pinnedOpAlias(
   id: string,
@@ -210,38 +209,27 @@ const opAliases: Record<string, ToolAliasSpec> = {
   memory_edit: opAlias('memory', 'update'),
   memory_forget: opAlias('memory', 'delete'),
 
-  // thread(op): the old thread_* ids and their alternate names each pin one
+  // thread(op): the old thread ids and their alternate names each pin one
   // op, since an unpinned alias would arrive with no op. ask stays separate.
   thread_send: opAlias('thread', 'send'),
   thread_read: opAlias('thread', 'read'),
-  thread_create: opAlias('thread', 'create'),
   create_thread: opAlias('thread', 'create'),
   new_thread: opAlias('thread', 'create'),
   start_thread: opAlias('thread', 'create'),
-  thread_update: opAlias('thread', 'update'),
   update_thread: opAlias('thread', 'update'),
   configure_thread: opAlias('thread', 'update'),
   thread_settings_update: opAlias('thread', 'update'),
-  thread_delete: opAlias('thread', 'delete'),
 
   // node(op): move and rename are separate ops so an access rule naming one
   // old id never covers the other. Old parameter names map to the node
-  // fields; the workspace_* ids keep their kind/scope pins.
+  // fields.
   get_node: opAlias('node', 'get', { node_id: 'id' }),
   verify_ids: opAlias('node', 'get'),
   workspace_tree: opAlias('node', 'tree', { container_id: 'id' }),
-  workspace_project_tree: pinnedOpAlias(
-    'node',
-    'tree',
-    { scope: 'current_project' },
-    { container_id: 'id' }
-  ),
   move: opAlias('node', 'move', MOVE_RENAMES),
-  workspace_move: opAlias('node', 'move', MOVE_RENAMES),
   rename: opAlias('node', 'rename', { new_title: 'title' }),
   archive_node: opAlias('node', 'archive', { node_id: 'id' }),
   restore_node: opAlias('node', 'restore', { node_id: 'id', container_id: 'parent_id' }),
-  workspace_restore_node: opAlias('node', 'restore', { node_id: 'id', container_id: 'parent_id' }),
 
   // doc(op): each old id
   // pins exactly one op, so an access rule naming one never covers another
@@ -326,7 +314,6 @@ const opAliases: Record<string, ToolAliasSpec> = {
 const aliases: Record<string, ToolAliasSpec> = {
   // Search.
   workspace_search: alias('search', { kind: 'workspace' }),
-  semantic_file_search: alias('search', { kind: 'files' }, { maxResults: 'limit' }),
   database_search: alias('search', { kind: 'database' }),
   workspace_list_archived: alias(
     'search',
@@ -339,11 +326,6 @@ const aliases: Record<string, ToolAliasSpec> = {
       return params;
     }
   ),
-  workspace_list_recent: alias('search', { kind: 'workspace', sort: 'recent' }),
-
-  // Workspace and database naming.
-  workspace_resolve_path: alias('resolve_path', { domain: 'workspace' }),
-  workspace_orient: alias('orient', { mode: 'workspace' }),
 
   // Doc history.
   snapshot_doc: opAlias('doc', 'snapshot', DOC_RENAMES),
@@ -352,16 +334,12 @@ const aliases: Record<string, ToolAliasSpec> = {
 
   // agent(op): create_agent/get_agent/update_agent/abort_agent_run/
   // agent_activity merged (entity + verb-as-op). Each old id pins exactly one
-  // op, so an access rule naming it keeps covering only that op. Ids that also
-  // pinned a view/scope keep it pinned (a caller can't flip it), and an allow
-  // naming them covers only that view/scope: `allow: update_identity` updates
-  // the agent itself, never another agent.
+  // op, so an access rule naming it keeps covering only that op.
   create_agent: opAlias('agent', 'create'),
   get_agent: opAlias('agent', 'get'),
   update_agent: opAlias('agent', 'update'),
   abort_agent_run: opAlias('agent', 'abort'),
   agent_activity: opAlias('agent', 'activity'),
-  update_identity: pinnedOpAlias('agent', 'update', { scope: 'self' }),
 
   // model(op): list_models + add_model merged.
   list_models: opAlias('model', 'list'),
@@ -441,10 +419,6 @@ for (const [capability, operations] of Object.entries(googleOperations)) {
   }
 }
 aliases.google_gmail_labels = alias('google_gmail', { operation: 'list_labels' });
-
-for (const subcommand of ['push', 'status'] as const) {
-  aliases[`git_${subcommand}`] = alias('git', { subcommand });
-}
 
 Object.assign(aliases, opAliases);
 

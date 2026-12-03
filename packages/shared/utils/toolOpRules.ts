@@ -2,19 +2,19 @@
  * Alias-scoped tool-access rules.
  *
  * When old tools merge into one `tool(op)` (memory_save + memory_forget →
- * `memory`) or into one tool with a routing param (git_status/git_push →
- * `git{subcommand}`, google_gmail_send → `google_gmail{operation}`), a stored
- * allow/deny entry that names an old id must not change meaning. Plain alias
+ * `memory`) or into one tool with a routing param (google_gmail_send →
+ * `google_gmail{operation}`), a stored allow/deny entry that names an old id
+ * must not change meaning. Plain alias
  * equivalence would widen `allow: memory_save` into all of `memory` (delete
- * included) and `allow: git_status` into `git push`.
+ * included) and `allow: google_gmail_list` into a Gmail send.
  *
  * The rule: narrow allow, broad deny.
  *  - An allow entry naming an old id covers only the calls that old id itself
  *    could make: every param it pins (`op` and any other, see `pins` in
  *    toolAliases) must hold that value on the call.
  *  - A deny entry naming an old id stays as broad as it always was: the op it
- *    pins (or its finite operation family), or the whole tool when it pins no op (`deny: git_push` blocks all of
- *    `git`). Pins other than `op` never narrow a deny, so a pin can only ever
+ *    pins (or its finite operation family), or the whole tool when it pins no op (`deny: google_gmail_send` blocks all of
+ *    `google_gmail`). Pins other than `op` never narrow a deny, so a pin can only ever
  *    narrow access.
  *  - Entries naming the canonical id (or a pin-less alias) stay tool-wide.
  *  - A tool's own definition names (`aliases` on its definition, e.g. shell's
@@ -125,8 +125,8 @@ function pinQualifier(key: string, value: ToolPinValue): string {
 
 /**
  * How an allow rule's scope reads, keyed by the param that names it: `op` →
- * `{key:'ops', label:'list (providers only)'}`, git_status →
- * `{key:'subcommand', label:'status'}`. Null for a tool-wide rule.
+ * `{key:'ops', label:'list (providers only)'}`, google_gmail_send →
+ * `{key:'operation', label:'send'}`. Null for a tool-wide rule.
  */
 export function describeAllowScope(
   rule: Pick<ScopedRule, 'pins' | 'ops'>
@@ -237,7 +237,7 @@ export function evaluateOpAccess(
   // is left to the guard engine, which matches the command.
   const deny = targets(access.denyList).filter((rule) => rule.specifier === null);
   // A bare deny that pins no op (the canonical id, a pin-less alias, or an old
-  // id that pins only other params, such as git_push) blocks the whole tool:
+  // id that pins only other params, such as google_gmail_send) blocks the whole tool:
   // a pin never narrows a deny.
   const toolDeny = deny.find((rule) => rule.op === null && !rule.ops);
   if (toolDeny) {
@@ -275,8 +275,8 @@ export function evaluateOpAccess(
   // A tool-wide allow (canonical id or pin-less alias) covers every call.
   if (allow.length === 0 || allow.some((rule) => !isPinScoped(rule))) return { decision: 'allow' };
   // A scoped allow covers only calls carrying all of its old id's pins:
-  // `allow: git_status` is not `allow: git`, and `allow: get_providers` does
-  // not list models.
+  // `allow: google_gmail_list` is not `allow: google_gmail`, and
+  // `allow: get_providers` does not list models.
   const callParams = options.callParams;
   if (allow.some((rule) => allowRuleCoversCall(rule, op, callParams))) {
     return { decision: 'allow' };

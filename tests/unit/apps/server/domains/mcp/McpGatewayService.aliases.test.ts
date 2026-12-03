@@ -80,9 +80,11 @@ describe('McpGatewayService permanent catalog aliases', () => {
     'snaglet_uuid_generate',
     'snaglet_doc_search',
     'snaglet_git_log',
+    'snaglet_workspace_move',
+    'snaglet_thread_create',
   ])('answers the removed old name %s as an unknown tool', async (mcpName) => {
     getDefinitionMock.mockImplementation((id: string) =>
-      ['search', 'shell', 'git'].includes(id) ? definition(id) : undefined
+      ['search', 'shell', 'git', 'node', 'thread'].includes(id) ? definition(id) : undefined
     );
 
     const result = await mcpGatewayService.executeExternalToolCall(

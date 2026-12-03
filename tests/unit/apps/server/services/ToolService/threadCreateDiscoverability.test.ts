@@ -1,7 +1,7 @@
 /**
- * thread_create discoverability: agents searching "create a new thread" /
+ * thread op:create discoverability: agents searching "create a new thread" /
  * "start thread" must find it. Pins the two data levers: `aliases` (resolved
- * back to thread_create by get_tool_schema via Tools.findByAlias, persisted to
+ * back to thread by get_tool_schema via Tools.findByAlias, persisted to
  * the tools row by upsertTool) and phrase + single-word `keywords` (matched by
  * search_tools' whole-query keyword pass and its tokenized fallback).
  */
@@ -12,7 +12,7 @@ import { resolveToolId } from '@snaglet/shared/utils';
 describe('thread create discoverability contract (thread(op))', () => {
   test('create lives on the merged thread tool', () => {
     expect(definition.id).toBe('thread');
-    expect(resolveToolId('thread_create')).toMatchObject({ id: 'thread', op: 'create' });
+    expect(resolveToolId('create_thread')).toMatchObject({ id: 'thread', op: 'create' });
   });
 
   test('exposes the create/new/start alias phrasings', () => {

@@ -168,7 +168,8 @@ describe('node access rules stay op-level (real alias registry)', () => {
     expect(opOf('rename', { new_title: 'T' })).toBe(RENAME_CALL);
   });
 
-  it.each(['move', 'workspace_move'])('allow %s → move allowed, rename refused', (entry) => {
+  it('allow move → move allowed, rename refused', () => {
+    const entry = 'move';
     expect(evaluateOpAccess(allowOnly(entry), 'node', MOVE_CALL).decision).toBe('allow');
     expect(evaluateOpAccess(allowOnly(entry), 'node', RENAME_CALL).decision).not.toBe('allow');
   });

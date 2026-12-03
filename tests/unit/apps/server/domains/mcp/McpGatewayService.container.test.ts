@@ -48,8 +48,6 @@ const NAMES_AND_OPS: Array<[string, Record<string, unknown>]> = [
   ['snaglet_container', { op: 'update', id: 'container-1' }],
   ['snaglet_create_container', { name: 'X' }],
   ['snaglet_update_container', { container_id: 'container-1' }],
-  ['snaglet_workspace_create_container', { name: 'X' }],
-  ['snaglet_workspace_update_container', { id: 'container-1' }],
 ];
 
 describe('McpGatewayService container(op)', () => {

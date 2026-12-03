@@ -14,12 +14,12 @@ const nullableToolAccessMode = {
 
 /**
  * thread(op): read, create, update, add_agents, remove_agents, delete, leave
- * and send for workspace threads (the old ids thread_read, thread_create,
- * thread_update, thread_delete and thread_send are op-pinned aliases; ops
+ * and send for workspace threads (the old ids thread_read and thread_send are
+ * op-pinned aliases; ops
  * leave_thread and remove_me mean leave). Who is in a thread changes only
  * through add_agents, remove_agents and leave, never update, so a settings
  * change cannot take an agent out by accident.
- * get_clarification (pauses the run) is a separate tool. thread is core so
+ * ask (pauses the run) is a separate tool. thread is core so
  * send is always at hand.
  *
  * Schema is flat (like `file`): each property says which op reads it. The

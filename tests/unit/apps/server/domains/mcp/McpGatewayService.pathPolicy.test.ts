@@ -178,12 +178,6 @@ describe('snaglet_search kind:"code" confinement', () => {
     expect(callArg.input.path).toBe(path.join(projectDir, 'src'));
     expect(agentTool.settings).toEqual({ root_dir: projectDir });
   });
-
-  it('applies the same confinement through the code_search alias', async () => {
-    const result = await call('snaglet_code_search', { query: 'key', path: outsideDir });
-    expect(result.isError).toBe(true);
-    expect(executeMock).not.toHaveBeenCalled();
-  });
 });
 
 describe('other gateway-exposed search kinds', () => {

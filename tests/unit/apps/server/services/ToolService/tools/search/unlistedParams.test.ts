@@ -5,8 +5,7 @@
  * input through `normalizeToolParams` straight to the handler, and tools are
  * sent without `strict`), so a field leaving the schema keeps its behavior.
  * These tests pin that for every unlisted field — directly and through the
- * `database_search`, `workspace_list_archived` and `workspace_list_recent`
- * aliases — and pin that each one stays discoverable (get_tool_schema's
+ * `database_search` and `workspace_list_archived` aliases — and pin that each one stays discoverable (get_tool_schema's
  * `unlisted_parameters` and TOOL.md).
  */
 import { readFileSync } from 'node:fs';
@@ -274,21 +273,5 @@ describe('search unlisted params — through the aliases', () => {
     );
     await search(input, settings, context);
     expect(handlers.archived).toHaveBeenCalledWith({ limit: 3, type: 'container' });
-  });
-
-  it('workspace_list_recent pins sort and keeps since/container_path', async () => {
-    const input = viaAlias('workspace_list_recent', {
-      since: '2026-10-01T00:00:00Z',
-      container_path: '/Snaglet',
-    });
-    expect(input).toEqual(
-      expect.objectContaining({
-        sort: 'recent',
-        since: '2026-10-01T00:00:00Z',
-        container_path: '/Snaglet',
-      })
-    );
-    await expect(search(input, settings, context)).resolves.toBe('recent');
-    expect(handlers.recent).toHaveBeenCalledWith(input, settings, context);
   });
 });

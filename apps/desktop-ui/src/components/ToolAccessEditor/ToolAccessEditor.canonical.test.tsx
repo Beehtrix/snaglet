@@ -75,6 +75,8 @@ describe('ToolAccessEditor — canonical ids only', () => {
     expect(box(/^shell/i).checked).toBe(true);
     expect(screen.getByTestId('scoped-ops-shell')).toHaveTextContent('ops: run');
     expect(screen.getByTestId('old-ids-shell')).toHaveTextContent('was exec_command');
+    expect(screen.getByText(/only the uses shown are allowed/i)).toBeInTheDocument();
+    expect(screen.queryByText(/any use allowed/i)).toBeNull();
   });
 
   it('shows a param-pinned alias on its canonical tool, scoped to its pin', () => {
@@ -85,27 +87,12 @@ describe('ToolAccessEditor — canonical ids only', () => {
     expect(screen.getByTestId('old-ids-search')).toHaveTextContent('was workspace_search');
   });
 
-  it('shows allow git_status as status only, not the whole git tool', () => {
-    render(<ToolAccessEditor value={allow('git_status')} tools={TOOLS} onSave={vi.fn()} />);
+  it('shows allow google_gmail_send as send only, not the whole Gmail tool', () => {
+    render(<ToolAccessEditor value={allow('google_gmail_send')} tools={TOOLS} onSave={vi.fn()} />);
 
-    expect(box(/^git/i).checked).toBe(true);
-    expect(screen.getByTestId('scoped-ops-git')).toHaveTextContent(/^subcommand: status$/);
-    expect(screen.getByTestId('old-ids-git')).toHaveTextContent('was git_status');
-    expect(screen.getByText(/only the uses shown are allowed/i)).toBeInTheDocument();
-    expect(screen.queryByText(/any use allowed/i)).toBeNull();
-  });
-
-  it('a rule added to a scoped row replaces its bare old-id entry, as the hint says', async () => {
-    const onSave = vi.fn(async () => {});
-    render(<ToolAccessEditor value={allow('git_status')} tools={TOOLS} onSave={onSave} autosave />);
-
-    fireEvent.change(screen.getByRole('textbox', { name: /add command rule for git/i }), {
-      target: { value: 'git log:*' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    await advance(500);
-
-    expect(onSave).toHaveBeenCalledWith(allow('git(git log:*)'));
+    expect(box(/^gmail/i).checked).toBe(true);
+    expect(screen.getByTestId('scoped-ops-google_gmail')).toHaveTextContent(/^operation: send$/);
+    expect(screen.getByTestId('old-ids-google_gmail')).toHaveTextContent('was google_gmail_send');
   });
 
   it('unions several pinned allows on one row', () => {
@@ -122,13 +109,12 @@ describe('ToolAccessEditor — canonical ids only', () => {
     );
   });
 
-  it('shows deny git_push as blocking the whole git tool, as it does', () => {
-    render(<ToolAccessEditor value={deny('git_push')} tools={TOOLS} onSave={vi.fn()} />);
+  it('shows deny google_gmail_send as blocking the whole Gmail tool, as it does', () => {
+    render(<ToolAccessEditor value={deny('google_gmail_send')} tools={TOOLS} onSave={vi.fn()} />);
 
-    expect(box(/^git/i).checked).toBe(true);
-    expect(screen.queryByTestId('scoped-ops-git')).toBeNull();
-    expect(screen.getByTestId('old-ids-git')).toHaveTextContent('was git_push');
-    expect(screen.getByText(/blocked entirely/i)).toBeInTheDocument();
+    expect(box(/^gmail/i).checked).toBe(true);
+    expect(screen.queryByTestId('scoped-ops-google_gmail')).toBeNull();
+    expect(screen.getByTestId('old-ids-google_gmail')).toHaveTextContent('was google_gmail_send');
   });
 
   it('shows a deny naming an op alias as its op only: other pins never narrow a deny', () => {

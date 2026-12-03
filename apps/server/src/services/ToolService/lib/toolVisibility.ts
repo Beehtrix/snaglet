@@ -115,7 +115,7 @@ export function isToolVisible(
   // is denied; otherwise it is enforced per-call by evaluateOpAccess.
   // A bare entry naming one of the tool's plain definition names (`bash` for
   // shell) denies the tool too, as chat dispatch and the permission engine do.
-  // An old id that pins only a non-op param (git_push) denies the whole tool:
+  // An old id that pins only a non-op param (google_gmail_send) denies the whole tool:
   // pins never narrow a deny.
   const deniedOps = new Set<string>();
   const wholeToolDenied = access.denyList.some((entry) => {

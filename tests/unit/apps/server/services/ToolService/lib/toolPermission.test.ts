@@ -274,40 +274,6 @@ describe('evaluateToolPermission', () => {
         })
       ).toMatchObject({ decision: 'deny', rule: 'shell_exec(git:*)' });
     });
-
-    it('applies a shell git deny to legacy git_push calls', () => {
-      const a = access({ mode: 'deny_list', denyList: ['shell_exec(git:*)'] });
-
-      expect(
-        evaluateToolPermission(a, 'git_push', {
-          remote: 'origin',
-          branch: 'feature',
-        })
-      ).toMatchObject({ decision: 'deny', rule: 'shell_exec(git:*)' });
-    });
-
-    it('matches a stored legacy-id deny rule against the canonical git tool', () => {
-      const a = access({ mode: 'deny_list', denyList: ['git_push(git push:*)'] });
-
-      expect(
-        evaluateToolPermission(a, 'git', {
-          subcommand: 'push',
-          remote: 'origin',
-          branch: 'feature',
-        })
-      ).toMatchObject({ decision: 'deny', rule: 'git_push(git push:*)' });
-    });
-
-    it('matches a canonical deny rule against a legacy-id call', () => {
-      const a = access({ mode: 'deny_list', denyList: ['git(git push:*)'] });
-
-      expect(
-        evaluateToolPermission(a, 'git_push', {
-          remote: 'origin',
-          branch: 'feature',
-        })
-      ).toMatchObject({ decision: 'deny', rule: 'git(git push:*)' });
-    });
   });
 });
 
@@ -398,8 +364,7 @@ describe('tool-wide node allow', () => {
   });
 });
 
-// Alias ids that pin a param other than `op` (git_status → git{subcommand},
-// google_gmail_send → google_gmail{operation}, …). An allow rule naming the
+// Alias ids that pin a param other than `op` (google_gmail_send → google_gmail{operation}, …). An allow rule naming the
 // alias covers only the calls that alias could make (every pin matches), while a deny rule naming it stays
 // broad (the whole tool, or its op when it pins one). Real alias table.
 describe('param-pinned aliases: narrow allow, broad deny', () => {
@@ -409,50 +374,9 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
     evaluateToolPermission(a, toolId, input).decision;
   const PUSH = { subcommand: 'push', remote: 'origin', branch: 'main' };
 
-  describe('git_* (subcommand)', () => {
-    it('allow git_status: git status passes, git push is refused', () => {
-      expect(verdict(allowOnly('git_status'), 'git', { subcommand: 'status' })).toBe('allow');
-      expect(verdict(allowOnly('git_status'), 'git', PUSH)).toBe('ask');
-      for (const subcommand of ['commit', 'checkout', 'stash', 'pull', 'log']) {
-        expect(verdict(allowOnly('git_status'), 'git', { subcommand })).toBe('ask');
-      }
-    });
-
-    it('a call that omits the pinned subcommand is not covered', () => {
-      expect(verdict(allowOnly('git_status'), 'git', {})).toBe('ask');
-    });
-
-    it('calls made through the old ids keep working (the pin is forced)', () => {
-      expect(verdict(allowOnly('git_status'), 'git_status', {})).toBe('allow');
-      expect(verdict(allowOnly('git_status'), 'git_status', { subcommand: 'push' })).toBe('allow');
-      expect(verdict(allowOnly('git_status'), 'git_push', { remote: 'origin' })).toBe('ask');
-    });
-
-    it('a pinned allow next to a specifier rule never acts as a bare allow', () => {
-      const a = allowOnly('git_status', 'git(git push:*)');
-      expect(verdict(a, 'git', { subcommand: 'status' })).toBe('allow');
-      expect(verdict(a, 'git', PUSH)).toBe('allow');
-      expect(verdict(a, 'git', { subcommand: 'commit', message: 'x' })).toBe('ask');
-    });
-
-    it('several pinned allows union their pins', () => {
-      const a = allowOnly('git_status', 'git_push');
-      expect(verdict(a, 'git', PUSH)).toBe('allow');
-      expect(verdict(a, 'git', { subcommand: 'log' })).toBe('ask');
-    });
-
+  describe('git', () => {
     it('allow git (canonical) still covers every subcommand', () => {
       expect(verdict(allowOnly('git'), 'git', PUSH)).toBe('allow');
-    });
-
-    it('deny git_push stays tool-wide: it denies push and status alike', () => {
-      expect(verdict(denyOnly('git_push'), 'git', PUSH)).toBe('deny');
-      expect(verdict(denyOnly('git_push'), 'git', { subcommand: 'status' })).toBe('deny');
-    });
-
-    it('deny git_push wins over a canonical allow', () => {
-      const a = access({ mode: 'allow_list', allowList: ['git'], denyList: ['git_push'] });
-      expect(verdict(a, 'git', PUSH)).toBe('deny');
     });
 
     it('a git command rule stored under a shell id still governs the git tool', () => {
@@ -473,6 +397,12 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
       }
       expect(verdict(a, 'google_gmail', {})).toBe('ask');
       expect(verdict(a, 'google_gmail_send', { to: 'user@example.com' })).toBe('allow');
+    });
+
+    it('several pinned allows union their pins', () => {
+      const a = allowOnly('google_gmail_send', 'google_gmail_search');
+      expect(verdict(a, 'google_gmail', { operation: 'search' })).toBe('allow');
+      expect(verdict(a, 'google_gmail', { operation: 'delete' })).toBe('ask');
     });
 
     it('google_gmail_labels pins list_labels', () => {
@@ -522,24 +452,11 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
         { kind: 'workspace', archived_only: true },
         { kind: 'workspace' },
       ],
-      ['workspace_resolve_path', 'resolve_path', { domain: 'workspace' }, { domain: 'filesystem' }],
-      [
-        'update_identity',
-        'agent',
-        { op: 'update', scope: 'self' },
-        { op: 'update', agent_id: 'test-agent-a' },
-      ],
       [
         'get_providers',
         'model',
         { op: 'list', operation: 'providers' },
         { op: 'list', operation: 'models' },
-      ],
-      [
-        'workspace_project_tree',
-        'node',
-        { op: 'tree', scope: 'current_project' },
-        { op: 'tree', id: 'c-1' },
       ],
     ])('allow %s on %s covers only its pinned calls', (entry, toolId, covered, refused) => {
       expect(verdict(allowOnly(entry), toolId, covered)).toBe('allow');
@@ -548,17 +465,14 @@ describe('param-pinned aliases: narrow allow, broad deny', () => {
       expect(verdict(allowOnly(entry), entry, {})).toBe('allow');
     });
 
-    it.each([
-      ['workspace_search', 'search', { kind: 'code' }],
-      ['workspace_resolve_path', 'resolve_path', { domain: 'filesystem' }],
-    ])('deny %s (no op pinned) stays tool-wide', (entry, toolId, otherCall) => {
-      expect(verdict(denyOnly(entry), toolId, otherCall)).toBe('deny');
-    });
+    it.each([['workspace_search', 'search', { kind: 'code' }]])(
+      'deny %s (no op pinned) stays tool-wide',
+      (entry, toolId, otherCall) => {
+        expect(verdict(denyOnly(entry), toolId, otherCall)).toBe('deny');
+      }
+    );
 
-    it.each([
-      ['update_identity', 'agent', { op: 'update', agent_id: 'test-agent-a' }, { op: 'get' }],
-      ['get_providers', 'model', { op: 'list', operation: 'models' }, { op: 'add' }],
-    ])(
+    it.each([['get_providers', 'model', { op: 'list', operation: 'models' }, { op: 'add' }]])(
       'deny %s stays op-wide: its other pins never narrow it',
       (entry, toolId, sameOp, otherOp) => {
         expect(verdict(denyOnly(entry), toolId, sameOp)).toBe('deny');

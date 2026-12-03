@@ -73,7 +73,7 @@ describe('CURATED_TOOL_IDS', () => {
     for (const id of ['thread', 'agent', 'model']) {
       expect(CURATED_TOOL_IDS).toContain(id);
     }
-    for (const id of ['thread_delete', 'mcp']) {
+    for (const id of ['mcp']) {
       expect(CURATED_TOOL_IDS).not.toContain(id);
     }
     // agent(op)/model(op): abort, create, get (roster), list models, and agent
@@ -108,11 +108,8 @@ describe('CURATED_TOOL_IDS', () => {
   });
 
   it('keeps the old thread MCP names reachable, and only for curated ops', () => {
-    for (const id of ['thread_read', 'thread_create', 'thread_update', 'thread_send']) {
+    for (const id of ['thread_read', 'create_thread', 'update_thread', 'thread_send']) {
       expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
-    }
-    for (const id of ['thread_delete']) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBeNull();
     }
   });
 
@@ -205,9 +202,8 @@ describe('CURATED_TOOL_IDS', () => {
 
   it('does not resolve an old id whose pinned params MCP clients cannot use', () => {
     // Each pins a value outside the external shape, so no call through it
-    // could succeed: update_identity scope self, workspace_project_tree scope
-    // current_project, database_search kind database.
-    for (const id of ['update_identity', 'workspace_project_tree', 'database_search']) {
+    // could succeed: database_search pins kind database.
+    for (const id of ['database_search']) {
       expect({ id, resolved: fromMcpToolName(toMcpToolName(id)) }).toEqual({ id, resolved: null });
     }
     // Old ids whose pins fit still resolve.
@@ -297,7 +293,6 @@ describe('name mapping', () => {
     expect(fromMcpToolName('snaglet_google_gmail')).toBeNull();
     expect(fromMcpToolName('snaglet_google_gmail_send')).toBeNull();
     expect(fromMcpToolName('snaglet_git')).toBeNull();
-    expect(fromMcpToolName('snaglet_git_push')).toBeNull();
   });
 });
 
@@ -497,7 +492,7 @@ describe('op-scoped curation for merged tools', () => {
       // refused by the gateway (McpGatewayService.node test).
       expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
     }
-    for (const id of ['rename', 'archive_node', 'restore_node', 'workspace_restore_node']) {
+    for (const id of ['rename', 'archive_node', 'restore_node']) {
       expect(fromMcpToolName(toMcpToolName(id))).toBeNull();
     }
   });

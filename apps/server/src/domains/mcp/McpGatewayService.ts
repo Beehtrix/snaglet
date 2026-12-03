@@ -529,7 +529,7 @@ class McpGatewayService {
   }
 
   /**
-   * semantic_file_search external constraint:
+   * search kind:files external constraint:
    * semantic arm only. project_id is required; the host-filesystem fallback is
    * disabled; an unindexed project returns an honest empty. The pre-flight
    * reproduces the tool's own vector-arm gate (embeddings available + project
@@ -541,7 +541,7 @@ class McpGatewayService {
     const projectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
     if (!projectId) {
       return denial(
-        'semantic_file_search requires `project_id` for external callers. Find project ids ' +
+        'snaglet_search kind:files requires `project_id` for external callers. Find project ids ' +
           'via snaglet_node op:tree, then retry with project_id set.'
       );
     }
@@ -612,7 +612,7 @@ class McpGatewayService {
   }
 
   /**
-   * Post-filter for semantic_file_search: if the tool's keyword/filesystem
+   * Post-filter for search kind:files: if the tool's keyword/filesystem
    * arm produced the output (indexed: false), replace it with an honest empty.
    * Returns the replacement text, or null to keep the original output.
    */

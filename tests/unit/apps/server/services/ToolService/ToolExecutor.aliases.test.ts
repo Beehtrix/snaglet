@@ -107,17 +107,23 @@ describe('ToolExecutor permanent catalog aliases', () => {
 
   // Old ids removed from the alias map resolve to nothing: the call gets the
   // same result as any name without a handler.
-  it.each(['uuid_generate', 'sandbox_run', 'move_container', 'git_commit', 'get_clarification'])(
-    'treats the removed old id %s as an unknown tool',
-    async (name) => {
-      handlers.set('shell', jest.fn().mockResolvedValue('canonical'));
+  it.each([
+    'uuid_generate',
+    'sandbox_run',
+    'move_container',
+    'git_commit',
+    'get_clarification',
+    'workspace_move',
+    'thread_create',
+    'git_status',
+  ])('treats the removed old id %s as an unknown tool', async (name) => {
+    handlers.set('shell', jest.fn().mockResolvedValue('canonical'));
 
-      const result = await toolExecutor.execute({ name, input: {} }, agentTool(name));
+    const result = await toolExecutor.execute({ name, input: {} }, agentTool(name));
 
-      expect(result).toMatchObject({ success: false, error: `No handler for tool '${name}'` });
-      expect(handlers.get('shell')).not.toHaveBeenCalled();
-    }
-  );
+    expect(result).toMatchObject({ success: false, error: `No handler for tool '${name}'` });
+    expect(handlers.get('shell')).not.toHaveBeenCalled();
+  });
 
   it.each([
     {
@@ -200,22 +206,22 @@ describe('ToolExecutor permanent catalog aliases', () => {
   });
 
   it('transforms a retired target id before action target policy evaluation', async () => {
-    const gitHandler = jest.fn().mockResolvedValue('should not run');
-    handlers.set('git', gitHandler);
-    resolveAgentToolsMock.mockResolvedValue([agentTool('git')]);
+    const shellHandler = jest.fn().mockResolvedValue('should not run');
+    handlers.set('shell', shellHandler);
+    resolveAgentToolsMock.mockResolvedValue([agentTool('shell')]);
     findAgentByIdMock.mockResolvedValue({
       id: 'agent-1',
       toolAccessMode: 'deny_list',
       toolAccessAllowList: [],
-      toolAccessDenyList: ['git_push(git push:*)'],
+      toolAccessDenyList: ['exec_command(rm:*)'],
     });
 
     const result = await toolExecutor.execute(
       {
         name: 'action',
         input: {
-          tool: 'git_push',
-          params: { remote: 'origin', branch: 'main' },
+          tool: 'exec_command',
+          params: { cmd: 'rm -rf /tmp/example' },
         },
       },
       agentTool('action'),
@@ -224,7 +230,7 @@ describe('ToolExecutor permanent catalog aliases', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/blocked by tool-access policy/i);
-    expect(gitHandler).not.toHaveBeenCalled();
+    expect(shellHandler).not.toHaveBeenCalled();
   });
 
   it('does not let an action-routed canonical git push bypass a shell git deny', async () => {

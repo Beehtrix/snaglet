@@ -134,7 +134,7 @@ describe('id-param standardization — real registry', () => {
   });
 
   it('scope/filter params on search, list, and tree tools are left alone', () => {
-    for (const toolId of ['workspace_tree', 'workspace_list_recent']) {
+    for (const toolId of ['workspace_tree']) {
       expect(toolRegistry.getDefinition(toolId)?.param_aliases).toBeUndefined();
     }
   });

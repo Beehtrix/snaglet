@@ -42,8 +42,8 @@ const ALWAYS_AVAILABLE_HINT =
  * How one stored entry reads in the editor; people only see canonical ids.
  * An old id (an alias kept so stored rules resolve) shows under the tool it
  * names with a "was …" hint. Allow is narrow and deny is broad, as on the
- * server: allow `git_status` covers only subcommand status, while deny
- * `git_push` (which pins no op) blocks all of git. Other names the server
+ * server: allow `google_gmail_list` covers only operation list, while deny
+ * `google_gmail_send` (which pins no op) blocks all of Gmail. Other names the server
  * reads as the tool get a "saved as …" hint; anything else is `unmatched`.
  * Display only: entries are never rewritten on save, since a pinned old id
  * (`exec_command`) has no canonical spelling and rewriting would widen it.

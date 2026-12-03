@@ -1925,7 +1925,7 @@ describe('dispatchToolCalls — unattended runs (automation and hook wakes)', ()
 describe('dispatchToolCalls — alias ids never widen an allow rule', () => {
   // Chat dispatch matches rules through the tool's definition `aliases` too.
   // Several of those names are alias ids pinned to one op (table_read,
-  // get_doc) or one param (git_status), so an allow naming them must keep
+  // get_doc) or one param (google_gmail_search), so an allow naming them must keep
   // that scope here exactly as in every other path: no human prompt only
   // for the calls the alias itself could make.
   const withAliases = (id: string, aliases: string[]): ResolvedAgentTool => {
@@ -1977,13 +1977,13 @@ describe('dispatchToolCalls — alias ids never widen an allow rule', () => {
     expect(waitForConfirmation).toHaveBeenCalledTimes(1);
   });
 
-  it('allow git_status runs status without asking but asks before a push', async () => {
-    const git = makeTool('git');
-    await run(git, allowOnly('git_status'), { subcommand: 'status' });
+  it('allow google_gmail_search runs a search without asking but asks before a send', async () => {
+    const gmail = makeTool('google_gmail');
+    await run(gmail, allowOnly('google_gmail_search'), { operation: 'search' });
     expect(waitForConfirmation).not.toHaveBeenCalled();
 
     jest.clearAllMocks();
-    await run(git, allowOnly('git_status'), { subcommand: 'push', remote: 'origin' });
+    await run(gmail, allowOnly('google_gmail_search'), { operation: 'send', to: 'a@example.com' });
     expect(waitForConfirmation).toHaveBeenCalledTimes(1);
   });
 
