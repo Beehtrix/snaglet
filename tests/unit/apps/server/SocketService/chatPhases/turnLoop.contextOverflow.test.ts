@@ -15,7 +15,6 @@ const logActivityMock = jest.fn();
 const resolveUtilityModelMock = jest.fn();
 const generateUtilityTextMock = jest.fn();
 const logsWarn = jest.fn();
-const loggerInfo = jest.fn();
 const persistRunErrorMock = jest.fn();
 const summarizeFoldedHistoryMock = jest.fn();
 const saveCompactionMock = jest.fn();
@@ -66,7 +65,7 @@ jest.mock('@server/services/LogsService', () => ({
 }));
 
 jest.mock('@server/config/logger', () => ({
-  logger: { info: (...a: unknown[]) => loggerInfo(...a), warn: jest.fn(), debug: jest.fn() },
+  logger: { info: jest.fn(), warn: jest.fn(), debug: jest.fn() },
 }));
 
 // The status and typing emitters are stubbed. The real tool-result condenser runs.
@@ -378,7 +377,6 @@ beforeEach(() => {
   resolveUtilityModelMock.mockReset();
   generateUtilityTextMock.mockReset();
   logsWarn.mockReset();
-  loggerInfo.mockReset();
   persistRunErrorMock.mockReset().mockResolvedValue(null);
   summarizeFoldedHistoryMock.mockReset().mockResolvedValue({
     ok: true,
