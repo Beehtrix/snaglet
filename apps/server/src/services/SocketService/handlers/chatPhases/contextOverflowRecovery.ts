@@ -1,7 +1,4 @@
-/**
- * Recovery for a provider rejecting a prompt that exceeds the model's context window: the turn
- * loop retries once against the tighter budget returned here.
- */
+/** Recovery for a provider rejecting a prompt that exceeds the model's context window. */
 
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { logger } from '@server/config/logger';
@@ -21,6 +18,7 @@ export const OVERFLOW_BLIND_SHRINK_FRACTION = 0.5;
 /** Largest share of the new trigger the latest tool results may keep. */
 export const OVERFLOW_LATEST_RESULT_SHARE = 0.5;
 
+/** The tightened budget for the retry, and how its size was derived. */
 export interface OverflowFoldPlan {
   /** The run's budget, tightened to what fits. */
   budget: ContextBudget;
@@ -194,7 +192,7 @@ function describeRecovery(d: {
 }
 
 /**
- * Rebuilds the prompt against a tighter budget and return the messages to send again.
+ * Rebuilds the prompt against a tighter budget and returns the messages to send again.
  * Throws ContextOverflowError when the turn already used its one recovery, or when the rebuild
  * did not shrink the prompt.
  */

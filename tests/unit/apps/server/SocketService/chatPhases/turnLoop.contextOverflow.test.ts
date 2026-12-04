@@ -69,7 +69,7 @@ jest.mock('@server/config/logger', () => ({
   logger: { info: (...a: unknown[]) => loggerInfo(...a), warn: jest.fn(), debug: jest.fn() },
 }));
 
-// Status/typing emitters stubbed; the real tool-result condenser runs.
+// The status and typing emitters are stubbed. The real tool-result condenser runs.
 jest.mock('@server/services/SocketService/handlers/chatHelpers', () => {
   const actual = jest.requireActual(
     '@server/services/SocketService/handlers/chatHelpers/toolResultCondense'
@@ -347,7 +347,7 @@ const finalResult = () => ({
   latestThinking: '',
 });
 
-/** Reject the first `rejections` model calls with `error()`, then answer. */
+/** Rejects the first `rejections` model calls with `error()`, then answer. */
 function provider(rejections: number, error: () => unknown = overflowError) {
   let calls = 0;
   streamModelCallMock.mockImplementation(
@@ -394,7 +394,6 @@ describe('turnLoop — a provider rejects the prompt as too long', () => {
 
     await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
 
-    // One forced fold, saved as a compaction like any automatic fold, and one retry.
     expect(summarizeFoldedHistoryMock).toHaveBeenCalledTimes(1);
     expect(saveCompactionMock).toHaveBeenCalledTimes(1);
     expect(scheduleMemoryExtractionMock).toHaveBeenCalledTimes(1);
@@ -410,7 +409,6 @@ describe('turnLoop — a provider rejects the prompt as too long', () => {
     expect(retried.map(text)).toContain(TRIGGER);
     expect(retried.map(text).join('\n')).not.toContain('line 0 ');
 
-    // The turn succeeded: a final reply, no failed run, no error for the person.
     expect(handleFinalReplyMock).toHaveBeenCalledTimes(1);
     expect(runsCreate).toHaveBeenCalledTimes(1);
     expect(runsMarkFailed).not.toHaveBeenCalled();
@@ -486,7 +484,6 @@ describe('turnLoop — a provider rejects the prompt as too long', () => {
 
     await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
 
-    // One fold, one retry, and no more.
     expect(summarizeFoldedHistoryMock).toHaveBeenCalledTimes(1);
     expect(streamModelCallMock).toHaveBeenCalledTimes(2);
     expect(handleFinalReplyMock).not.toHaveBeenCalled();

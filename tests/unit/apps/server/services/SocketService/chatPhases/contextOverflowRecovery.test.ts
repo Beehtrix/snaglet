@@ -1,8 +1,3 @@
-/**
- * contextOverflowRecovery — how the forced fold is sized after a provider rejects the prompt as
- * too long, the cut applied to oversized newest tool results, and the wording of the failure.
- */
-
 import type { ContextBudget } from '@server/services/ContextWindowService';
 import type { ProviderMessage } from '@server/services/ProviderChatService/types';
 import {
