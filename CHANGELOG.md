@@ -14,6 +14,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Gemini accepts.
 - Threads now compact at the right time. Snaglet uses the token counts the provider reports with
   each reply to decide when to compact, where it used to rely on its own estimate, which ran low.
+  The context usage shown for a thread uses the same corrected count.
 - A long thread no longer gets stuck when the model rejects a message as too long. Snaglet now
   compacts the thread's history and sends the message again, once. If it still does not fit, the
   error says the thread is too large and what you can do.
