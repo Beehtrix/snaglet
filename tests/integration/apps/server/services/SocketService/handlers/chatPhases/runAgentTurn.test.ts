@@ -63,7 +63,13 @@ jest.mock('@server/services/ContextWindowService', () => ({
     maxTokens: 4096,
     reservedForResponse: 1024,
   }),
-  compressMessages: jest.fn((msgs: unknown[]) => msgs),
+  compressMessages: jest.fn((msgs: unknown[]) => ({
+    messages: msgs,
+    compressed: false,
+    originalCount: msgs.length,
+    keptCount: msgs.length,
+    estimatedTokens: 0,
+  })),
   // Stub: these suites assert turn mechanics, never the boundary. The real
   // walk is covered by ContextWindowService.test.ts (findCurrentRunBoundary).
   findCurrentRunBoundary: jest.fn((messages: unknown[]) => messages.length),
@@ -316,9 +322,7 @@ import { resolveContextBudget } from '@server/services/ContextWindowService';
 import type { ConversationBudget } from '@server/services/ConversationBudget';
 // Identity-mocked (see the chatHelpers mock above): receives `agentMessages`
 // verbatim, so its first arg is the reliable window into what the turn folded
-// into context before the (mocked) compression layer. The `compressMessages`
-// mock returns the array rather than `{ messages }`, so inspecting the model
-// call's messages arg would be undefined — inspect this instead.
+// into context before the (mocked) compression layer.
 import { condenseProcessedToolResults } from '@server/services/SocketService/handlers/chatHelpers';
 
 // Helpers
