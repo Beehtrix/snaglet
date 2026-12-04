@@ -16,7 +16,7 @@ export const OVERFLOW_TARGET_WINDOW_FRACTION = 0.85;
 /** Share of the rejected estimate to aim for when the provider gave no token counts. */
 export const OVERFLOW_BLIND_SHRINK_FRACTION = 0.5;
 /** Largest share of the new trigger the latest tool results may keep. */
-export const OVERFLOW_LATEST_RESULT_SHARE = 0.5;
+const OVERFLOW_LATEST_RESULT_SHARE = 0.5;
 
 /** The tightened budget for the retry, and how its size was derived. */
 export interface OverflowFoldPlan {
