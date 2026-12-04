@@ -183,6 +183,7 @@ import type { ReplayUnitSpan } from '@server/services/SocketService/handlers/cha
 import { COMPACTION_SUMMARY_HEADER } from '@server/services/contextWindow/compactionMessage';
 import { ContextOverflowError } from '@server/services/SocketService/handlers/chatPhases/contextOverflowRecovery';
 import { runAgentTurnLoop } from '@server/services/SocketService/handlers/chatPhases/turnLoop';
+import { resetEstimateRatios } from '@server/services/contextWindow/estimateCalibration';
 import type {
   RunAgentTurnDeps,
   RunAgentTurnSharedState,
@@ -362,6 +363,7 @@ function provider(rejections: number, error: () => unknown = overflowError) {
 
 beforeEach(() => {
   delete process.env.COMPACT_CONVERSATIONS;
+  resetEstimateRatios();
   payloads = [];
   wsBroadcast.mockReset();
   wsSend.mockReset();
@@ -426,39 +428,19 @@ describe('turnLoop — a provider rejects the prompt as too long', () => {
     });
   });
 
-  it('says what happened: a warning, a [context] log line, and a cleared pending bubble', async () => {
+  it('logs a warning and clears the pending bubble', async () => {
     provider(1);
 
     await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
 
     expect(logsWarn).toHaveBeenCalledWith(
-      'context overflow: forcing a history fold and retrying once',
-      expect.objectContaining({
-        threadId: THREAD_ID,
-        providerPromptTokens: 2_600,
-        providerLimitTokens: 2_000,
-        sizedFrom: 'provider_counts',
-      })
+      'context overflow: compacted the history to retry once',
+      expect.objectContaining({ threadId: THREAD_ID, normalTrigger: 7_500 })
     );
-    const lines = loggerInfo.mock.calls.map((call) => String(call[0]));
-    expect(lines.some((line) => line.startsWith('[context] overflow recovery:'))).toBe(true);
     expect(broadcastsOf('socket:agent:stream:retry')).toHaveLength(1);
   });
 
-  it('sizes the fold from the provider counts, so the retry fits the real limit', async () => {
-    provider(1);
-
-    await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
-
-    // About 880 estimated tokens fit: the estimate was 1,500 against 2,600 real tokens.
-    const { estimateSessionTokens } = jest.requireActual('@server/services/TokenEstimator');
-    const retried = estimateSessionTokens(payloads[1]!, '', 'anthropic', 'test-model') as number;
-    const rejected = estimateSessionTokens(payloads[0]!, '', 'anthropic', 'test-model') as number;
-    const fits = Math.floor((2_000 - 200) * 0.85 * (rejected / 2_600));
-    expect(retried).toBeLessThanOrEqual(fits);
-  });
-
-  it('folds to half the rejected size when the provider states no counts', async () => {
+  it('folds to half the rejected size', async () => {
     provider(
       1,
       () =>
@@ -493,17 +475,15 @@ describe('turnLoop — a provider rejects the prompt as too long', () => {
     expect(errors).toHaveLength(1);
     const message = String(errors[0]![1].payload.message);
     expect(message).toContain("too large for the model's context window");
-    expect(message).toContain('Start a new thread');
-    expect(message).toContain('2,600 tokens against a limit of 2,000');
-    expect(message).not.toContain('invalid_request_error');
+    expect(message).toContain('start a new thread');
+    expect(message).toContain('The provider said: prompt is too long: 2600 tokens > 2000');
 
     expect(persistRunErrorMock).toHaveBeenCalledTimes(1);
     const persisted = persistRunErrorMock.mock.calls[0]![0] as { rawError: ContextOverflowError };
     expect(persisted.rawError).toBeInstanceOf(ContextOverflowError);
-    expect(persisted.rawError.outcome).toBe('refolded');
   });
 
-  it('allows one forced fold per turn, even when a later model call overflows', async () => {
+  it('allows one forced fold per model attempt, even when a later call overflows', async () => {
     // Call 1 is rejected, the retry asks for a tool, and the call after the tool is rejected.
     let calls = 0;
     streamModelCallMock.mockImplementation(
@@ -543,7 +523,7 @@ describe('turnLoop — a provider rejects the prompt as too long', () => {
     );
   });
 
-  it('does not retry when nothing can fold, and says the request itself is too large', async () => {
+  it('does not retry when nothing can fold', async () => {
     // A fresh thread: the whole payload is the run's own head.
     prepareCtxMock.mockResolvedValue(
       ATTEMPT_CTX({
@@ -563,9 +543,7 @@ describe('turnLoop — a provider rejects the prompt as too long', () => {
     expect(summarizeFoldedHistoryMock).not.toHaveBeenCalled();
     expect(runsMarkFailed).toHaveBeenCalledTimes(1);
     const message = String(broadcastsOf('socket:error')[0]![1].payload.message);
-    expect(message).toContain('too large by itself');
-    const persisted = persistRunErrorMock.mock.calls[0]![0] as { rawError: ContextOverflowError };
-    expect(persisted.rawError.outcome).toBe('unfoldable');
+    expect(message).toContain('compacting its history did not make it fit');
   });
 
   it('still retries on a digest when the summary model fails, and raises the summary halt', async () => {
@@ -642,5 +620,75 @@ describe('turnLoop — a provider rejects the prompt as too long', () => {
     expect(String(broadcastsOf('socket:error')[0]![1].payload.message)).toContain(
       'invalid api key'
     );
+  });
+});
+
+describe('turnLoop — the provider counts more tokens than the estimate', () => {
+  // The estimate (about 1,500) is under this trigger; the provider's count of 6,000 is over it.
+  const tightBudget: ContextBudget = { ...budget, usableBudget: 6_000, tokenThreshold: 4_000 };
+  const reply = (toolCalls: unknown[]) => ({
+    result: {
+      reply: toolCalls.length > 0 ? '' : 'Done.',
+      toolCalls,
+      stopReason: toolCalls.length > 0 ? 'tool_use' : 'end_turn',
+      usage: { inputTokens: 6_000, outputTokens: 5 },
+    },
+    emittedTyping: false,
+    latestThinking: '',
+  });
+  const record = (replies: Array<ReturnType<typeof reply>>) => {
+    let calls = 0;
+    streamModelCallMock.mockImplementation(
+      async ({ messagesForAgent }: { messagesForAgent: ProviderMessage[] }) => {
+        payloads.push([...messagesForAgent]);
+        return replies[calls++]!;
+      }
+    );
+  };
+
+  it('compacts before the next call in the same run', async () => {
+    prepareCtxMock.mockResolvedValue(ATTEMPT_CTX({ budget: tightBudget }));
+    record([reply([{ id: 'call-1', name: 'action', input: { tool: 'file_read' } }]), reply([])]);
+    dispatchToolCallsMock.mockImplementation(
+      async (input: { agentMessages: ProviderMessage[] }) => {
+        input.agentMessages.push({
+          role: 'user',
+          content: [{ type: 'tool_result', tool_use_id: 'call-1', content: 'ok' }],
+        });
+        return { latestThinking: '' };
+      }
+    );
+
+    await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
+
+    expect(streamModelCallMock).toHaveBeenCalledTimes(2);
+    expect(summarizeFoldedHistoryMock).toHaveBeenCalledTimes(1);
+    expect(text(payloads[0]![0])).not.toContain(COMPACTION_SUMMARY_HEADER);
+    expect(text(payloads[1]![0])).toContain(COMPACTION_SUMMARY_HEADER);
+    expect(runsMarkFailed).not.toHaveBeenCalled();
+  });
+
+  it('compacts before the first call of the next turn in the thread', async () => {
+    prepareCtxMock.mockImplementation(async () => ATTEMPT_CTX({ budget: tightBudget }));
+    record([reply([]), reply([])]);
+
+    await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
+    expect(summarizeFoldedHistoryMock).not.toHaveBeenCalled();
+
+    await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
+    expect(summarizeFoldedHistoryMock).toHaveBeenCalledTimes(1);
+    expect(text(payloads[1]![0])).toContain(COMPACTION_SUMMARY_HEADER);
+  });
+
+  it('leaves the trigger alone when the provider reports no count', async () => {
+    prepareCtxMock.mockImplementation(async () => ATTEMPT_CTX({ budget: tightBudget }));
+    const silent = reply([]);
+    silent.result.usage = { inputTokens: 0, outputTokens: 0 };
+    record([silent, reply([])]);
+
+    await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
+    await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
+
+    expect(summarizeFoldedHistoryMock).not.toHaveBeenCalled();
   });
 });

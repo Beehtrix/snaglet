@@ -65,52 +65,7 @@ export function isTransientProviderError(raw: unknown): boolean {
   return TRANSIENT_MESSAGE_RE.test(combinedMessage);
 }
 
-/** Token counts from a provider's context overflow error, when its message states them. */
-export interface ContextOverflowInfo {
-  promptTokens?: number;
-  /** Output tokens the provider counted against the limit as well. */
-  requestedOutputTokens?: number;
-  limitTokens?: number;
-}
-
-/** Error messages that state token counts, most specific first. */
-const CONTEXT_OVERFLOW_COUNT_PATTERNS: readonly RegExp[] = [
-  // Anthropic: "prompt is too long: 1000123 tokens > 1000000 maximum"
-  new RegExp(
-    String.raw`prompt is too long:\s*(?<prompt>\d[\d,_]*)\s*tokens?\s*>\s*(?<limit>\d[\d,_]*)`,
-    'i'
-  ),
-  // Anthropic: "input length and \`max_tokens\` exceed context limit: 195000 + 8192 > 200000"
-  new RegExp(
-    String.raw`exceed context limit:\s*(?<prompt>\d[\d,_]*)\s*\+\s*(?<output>\d[\d,_]*)\s*>\s*(?<limit>\d[\d,_]*)`,
-    'i'
-  ),
-  // OpenAI-compatible: "maximum context length is 8192 tokens. However, you requested 9000
-  // tokens (8000 in the messages, 1000 in the completion)"
-  new RegExp(
-    String.raw`maximum context length is\s*(?<limit>\d[\d,_]*)\s*tokens[\s\S]{0,120}?\(\s*(?<prompt>\d[\d,_]*)\s*in the messages,\s*(?<output>\d[\d,_]*)\s*in the completion`,
-    'i'
-  ),
-  // OpenAI-compatible: "maximum context length is 128000 tokens. However, your messages
-  // resulted in 131072 tokens"
-  new RegExp(
-    String.raw`maximum context length is\s*(?<limit>\d[\d,_]*)\s*tokens[\s\S]{0,80}?resulted in\s*(?<prompt>\d[\d,_]*)\s*tokens`,
-    'i'
-  ),
-  // Gemini: "The input token count (1200000) exceeds the maximum number of tokens allowed
-  // (1048576)"
-  new RegExp(
-    String.raw`input token count\s*\(?\s*(?<prompt>\d[\d,_]*)\s*\)?\s*exceeds the maximum number of tokens allowed\s*\(?\s*(?<limit>\d[\d,_]*)`,
-    'i'
-  ),
-  // xAI: "maximum prompt length is 131072 but the request contains 140000 tokens"
-  new RegExp(
-    String.raw`maximum prompt length is\s*(?<limit>\d[\d,_]*)[\s\S]{0,40}?request contains\s*(?<prompt>\d[\d,_]*)\s*tokens`,
-    'i'
-  ),
-];
-
-/** Context overflow wording, for errors that state no counts. */
+/** Wording providers use when a prompt exceeds the model's context window. */
 const CONTEXT_OVERFLOW_MESSAGE_RE = new RegExp(
   [
     String.raw`context[_ ]length[_ ]exceeded`,
@@ -131,19 +86,10 @@ const CONTEXT_OVERFLOW_MESSAGE_RE = new RegExp(
 /** Rate limits also mention tokens, and are not overflows. */
 const TOKEN_RATE_LIMIT_RE = /rate[_ -]?limit|per[_ -]min|\bTPM\b|quota/i;
 
-function parseTokenCount(value: string | undefined): number | undefined {
-  if (!value) return undefined;
-  const parsed = Number(value.replace(/[,_]/g, ''));
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
-}
-
-/**
- * Returns overflow details when a provider error means the prompt exceeded the context window,
- * or null for any other error, including aborts and rate limits.
- */
-export function classifyContextOverflow(raw: unknown): ContextOverflowInfo | null {
+/** Returns whether a provider error means the prompt exceeded the model's context window. */
+export function isContextOverflowError(raw: unknown): boolean {
   const chain = collectErrorChain(raw);
-  if (chain.length === 0 || chain.some(isAbortError)) return null;
+  if (chain.length === 0 || chain.some(isAbortError)) return false;
 
   const combinedMessage = chain
     .map(readMessage)
@@ -153,27 +99,11 @@ export function classifyContextOverflow(raw: unknown): ContextOverflowInfo | nul
     const code = readCode(value);
     return code === 'CONTEXT_LENGTH_EXCEEDED' || code === 'CONTEXT_WINDOW_EXCEEDED';
   });
-  if (!hasOverflowCode && !CONTEXT_OVERFLOW_MESSAGE_RE.test(combinedMessage)) return null;
-  if (
-    chain.some((value) => readStatuses(value).includes(429)) ||
-    TOKEN_RATE_LIMIT_RE.test(combinedMessage)
-  ) {
-    return null;
-  }
-
-  for (const pattern of CONTEXT_OVERFLOW_COUNT_PATTERNS) {
-    const groups = pattern.exec(combinedMessage)?.groups;
-    if (!groups) continue;
-    const promptTokens = parseTokenCount(groups.prompt);
-    const requestedOutputTokens = parseTokenCount(groups.output);
-    const limitTokens = parseTokenCount(groups.limit);
-    return {
-      ...(promptTokens !== undefined ? { promptTokens } : {}),
-      ...(requestedOutputTokens !== undefined ? { requestedOutputTokens } : {}),
-      ...(limitTokens !== undefined ? { limitTokens } : {}),
-    };
-  }
-  return {};
+  if (!hasOverflowCode && !CONTEXT_OVERFLOW_MESSAGE_RE.test(combinedMessage)) return false;
+  return (
+    !chain.some((value) => readStatuses(value).includes(429)) &&
+    !TOKEN_RATE_LIMIT_RE.test(combinedMessage)
+  );
 }
 
 function collectErrorChain(raw: unknown): unknown[] {

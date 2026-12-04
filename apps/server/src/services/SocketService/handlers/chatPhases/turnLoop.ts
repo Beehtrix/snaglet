@@ -38,12 +38,18 @@ import { handleFinalReply } from './finalReply';
 import { streamModelCall } from './llmStream';
 import { isProviderStreamStallError } from './streamIdleWatchdog';
 import {
-  classifyContextOverflow,
+  isContextOverflowError,
   isProviderRetryHandledError,
   isTransientProviderError,
 } from '@server/services/ProviderChatService/errors';
 import type { ProviderMessage } from '@server/services/ProviderChatService/types';
 import { recoverFromContextOverflow } from './contextOverflowRecovery';
+import {
+  calibrateBudget,
+  recallEstimateRatio,
+  recordPromptUsage,
+} from '@server/services/contextWindow/estimateCalibration';
+import { estimateSessionTokens } from '@server/services/TokenEstimator';
 import { drainToolLoopMidRunMessages } from './midRunMessages';
 import { isOutputLimitStop, OUTPUT_LIMIT_CONTINUE_PROMPT } from './outputLimit';
 import { requestMaxOutputTokens } from '@server/services/ContextWindowService';
@@ -275,8 +281,6 @@ export async function runAgentTurnLoop(
       const t0 = turnContext.startedAt;
       let runtimeAgent: SnagletAgent = runtimeAgentTemplate;
       let modelHandled = false;
-      // One context overflow recovery per turn, across model candidates and tool iterations.
-      let overflowRecoveryUsed = false;
 
       for (let attemptIndex = 0; attemptIndex < modelCandidates.length; attemptIndex++) {
         const modelCandidate = modelCandidates[attemptIndex]!;
@@ -480,8 +484,9 @@ export async function runAgentTurnLoop(
           // A history fold removes messages from the front of agentMessages; both indexes below
           // follow it (see onHistoryFolded).
           let currentRunBoundary = attemptRunBoundary;
-          // An overflow recovery replaces this with a tighter budget for the rest of the attempt.
-          let promptBudget = budget;
+          // The trigger follows the provider's token counts once a reply has reported them.
+          let promptBudget = calibrateBudget(budget, recallEstimateRatio(session.threadId, budget));
+          let overflowRecoveryUsed = false;
           const runCompactor = createRunCompactor({
             threadId: session.threadId,
             agentId: agent.id,
@@ -716,20 +721,15 @@ export async function runAgentTurnLoop(
                     },
                   });
                 } catch (streamErr) {
-                  const overflow = abortController.signal.aborted
-                    ? null
-                    : classifyContextOverflow(streamErr);
-                  if (overflow) {
+                  if (!abortController.signal.aborted && isContextOverflowError(streamErr)) {
                     const alreadyUsed = overflowRecoveryUsed;
                     overflowRecoveryUsed = true;
                     messagesForAgent = await recoverFromContextOverflow({
-                      overflow,
                       cause: streamErr,
                       alreadyUsed,
                       budget: promptBudget,
                       systemPrompt: runtimeAgent.systemPrompt,
                       rejectedMessages: messagesForAgent,
-                      agentMessages: agentMessages as ProviderMessage[],
                       rebuild: (tightened) => {
                         promptBudget = tightened;
                         return buildPrompt();
@@ -804,6 +804,19 @@ export async function runAgentTurnLoop(
               }
             })();
             const { result, emittedTyping } = streamResult;
+            const estimateRatio = recordPromptUsage({
+              threadId: session.threadId,
+              model: budget,
+              estimatedPromptTokens:
+                estimateSessionTokens(
+                  messagesForAgent,
+                  runtimeAgent.systemPrompt,
+                  budget.provider,
+                  budget.modelId
+                ) + budget.toolCatalogTokens,
+              reportedPromptTokens: result.usage?.inputTokens,
+            });
+            if (estimateRatio !== null) promptBudget = calibrateBudget(budget, estimateRatio);
             // The provider accepted this attempt's payload and answered (text
             // or tool calls). That — not assembling the payload — is the moment
             // the agent can be said to have perceived the vision context, so it
