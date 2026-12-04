@@ -7,7 +7,7 @@ const MIN_AVAILABLE_BYTES = 512 * 1024 * 1024;
 const RETRY_MS = 1_000;
 
 /** On macOS, cache can leave few free pages even when the kernel reports normal pressure. */
-async function isMemoryLow(signal: AbortSignal): Promise<boolean> {
+export async function isMemoryLow(signal: AbortSignal): Promise<boolean> {
   if (process.platform === 'darwin') {
     try {
       const { stdout } = await sysctl(
