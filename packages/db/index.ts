@@ -67,29 +67,7 @@ export * from './tables/table_references';
 
 // Base Model class
 export { Model } from './Model';
-export type {
-  ModelDefinition,
-  ListOptions,
-  CountOptions,
-  ColumnMap,
-  IntrospectionOptions,
-  ColumnInfo,
-  DbObjectKind,
-  ConstraintType,
-  ConstraintInfo,
-  IndexInfo,
-  ViewDataSource,
-} from './Model';
-export { View } from './View';
-export type {
-  ViewDefinition,
-  ViewColumnInfo,
-  ViewConstraintInfo,
-  ViewIndexInfo,
-  DescribeResult,
-  StatsResult,
-  ModelRowType,
-} from './View';
+export type { ModelDefinition, ListOptions, CountOptions, ColumnMap } from './Model';
 
 // SQL utilities
 export * from './sql-utils';
