@@ -86,6 +86,8 @@ Follow [Conventions](docs/conventions.md). In short: strict TypeScript, no
 `any`, `getErrorMessage(err)` in catch blocks, `safeJsonParse` for untrusted
 JSON, and tests in proportion to the behavior you change.
 
+The [agent guide](AGENTS.md) links shared playbooks in `.agents/skills/`. They are plain Markdown and do not require a particular coding assistant.
+
 ## Documentation
 
 Docs describe what the code does now, in present tense. Proposals, plans and

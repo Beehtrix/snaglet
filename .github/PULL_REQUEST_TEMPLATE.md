@@ -2,6 +2,12 @@
 
 <!-- What changed and why? One or two sentences. -->
 
+## Closes
+
+<!-- Fill in the issue number. Remove this section if no issue is resolved. -->
+
+Closes #
+
 ## Changes
 
 <!-- Bullet-point list of the notable changes. -->
@@ -26,6 +32,6 @@
 
 ## Related
 
-<!-- Link related issues or docs. Use Closes #123 only for an issue this change resolves. -->
+<!-- Link related issues or docs that this PR does not close. -->
 
 <!-- If applicable, end with BREAKING CHANGE: followed by the impact and migration steps. -->
