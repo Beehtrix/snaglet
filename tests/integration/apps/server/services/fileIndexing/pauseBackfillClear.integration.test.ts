@@ -31,7 +31,7 @@ import {
   type EmbeddingProvider,
 } from '@server/services/embedding/EmbeddingProvider';
 import { sweepMissingFileEmbeddings } from '@server/services/embedding/fileContentEmbedding';
-import { ensureWatchConfig, reindexAll, writeIndexConfig } from '@server/services/fileIndexing';
+import { reindexAll, writeIndexConfig } from '@server/services/fileIndexing';
 import { readWatchConfig, watchConfigPath } from '@server/services/fileIndexing/watchConfig';
 import {
   cancelProjectBackfill,
@@ -84,7 +84,11 @@ let projectA: ProjectRow;
 let projectB: ProjectRow;
 
 async function makeProject(name: string, folderPath: string): Promise<ProjectRow> {
-  const container = await Containers.create({ name: `${name}-c`, category: 'project' });
+  const container = await Containers.create({
+    name: `${name}-c`,
+    category: 'project',
+    fileIndexingEnabled: true,
+  });
   containerIds.push(container.id);
   return Projects.create({ name, containerId: container.id, folderPath });
 }
@@ -126,8 +130,8 @@ describe('pause / backfill / clear lifecycle (real DB + FS)', () => {
     await writeFile(path.join(dirA, 'unique.ts'), UNIQUE_BODY);
     await writeFile(path.join(dirA, 'shared.ts'), SHARED_BODY);
     await writeFile(path.join(dirB, 'shared.ts'), SHARED_BODY);
-    await ensureWatchConfig(dirA);
-    await ensureWatchConfig(dirB);
+    await writeIndexConfig(dirA, { enabled: true });
+    await writeIndexConfig(dirB, { enabled: true });
 
     projectA = await makeProject(`pbc-a-${RUN}`, dirA);
     projectB = await makeProject(`pbc-b-${RUN}`, dirB);
@@ -214,7 +218,7 @@ describe('pause / backfill / clear lifecycle (real DB + FS)', () => {
   it('backfill reads every file again instead of settling it from a cached stat', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'snaglet-pbc-stale-'));
     tmpDirs.push(dir);
-    await ensureWatchConfig(dir);
+    await writeIndexConfig(dir, { enabled: true });
     const file = path.join(dir, 'stale.txt');
     await writeFile(file, `stale-${RUN}`);
     const project = await makeProject(`pbc-stale-${RUN}`, dir);
@@ -249,7 +253,7 @@ describe('pause / backfill / clear lifecycle (real DB + FS)', () => {
   it('cancels after one candidate, retains vectors, releases the slot and resumes only missing work', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'snaglet-pbc-cancel-'));
     tmpDirs.push(dir);
-    await ensureWatchConfig(dir);
+    await writeIndexConfig(dir, { enabled: true });
     await writeFile(path.join(dir, 'first.txt'), `cancel-first-${RUN}`);
     await writeFile(path.join(dir, 'second.txt'), `cancel-second-${RUN}`);
     const project = await makeProject(`pbc-cancel-${RUN}`, dir);
@@ -298,7 +302,7 @@ describe('pause / backfill / clear lifecycle (real DB + FS)', () => {
   it('cancels during scanning without entering the embedding phase', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'snaglet-pbc-cancel-scan-'));
     tmpDirs.push(dir);
-    await ensureWatchConfig(dir);
+    await writeIndexConfig(dir, { enabled: true });
     await writeFile(path.join(dir, 'scan.txt'), `cancel-scan-${RUN}`);
     const project = await makeProject(`pbc-cancel-scan-${RUN}`, dir);
     await startProjectBackfill(project.id);

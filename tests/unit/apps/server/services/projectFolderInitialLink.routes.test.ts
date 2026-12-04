@@ -3,6 +3,7 @@ import request from 'supertest';
 import { mkdtemp, mkdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { isWatchEnabled } from '@server/services/fileIndexing/watchConfig';
 import type { ProjectRow } from '@snaglet/db/tables/projects';
 
 const mockFind = jest.fn();
@@ -12,7 +13,6 @@ const mockLink = jest.fn();
 const mockChanged = jest.fn();
 const mockRelocated = jest.fn();
 const mockStop = jest.fn();
-const mockEnsure = jest.fn();
 jest.mock('@snaglet/db', () => ({
   Projects: {
     findById: mockFind,
@@ -36,7 +36,9 @@ jest.mock('@server/services/projectFolder', () => ({
   unlinkProjectFolder: jest.fn(),
 }));
 jest.mock('@server/services/fileIndexing', () => ({
-  ensureWatchConfig: mockEnsure,
+  ...jest.requireActual<object>('@server/services/fileIndexing/watchConfig'),
+  ...jest.requireActual<object>('@server/services/fileIndexing/projectConfig'),
+  getDefaultExclusions: () => ({ dirs: [], filenames: [], extensions: [] }),
   onProjectFolderChanged: mockChanged,
   onProjectFolderRelocated: mockRelocated,
   stopProjectFolderWatchers: mockStop,
@@ -92,10 +94,25 @@ describe('initial folder link versus recovery conflicts', () => {
       .send({ folderPath: candidate })
       .expect(200);
     expect(response.body.data.folderPath).toBe(candidate);
-    expect(mockEnsure).toHaveBeenCalledWith(candidate, row.id);
+    expect(await isWatchEnabled(candidate)).toBe(false);
     expect(mockLink).toHaveBeenCalledWith(row.id, candidate);
     expect(mockChanged).toHaveBeenCalledWith(row.id);
     expect(mockRelocated).not.toHaveBeenCalled();
+  });
+
+  it('enables a newly linked folder only when requested in project settings', async () => {
+    await request(app)
+      .put(`/api/projects/${row.id}/folder-path`)
+      .send({ folderPath: candidate })
+      .expect(200);
+    expect(row.fileIndexingEnabled).toBe(false);
+    const response = await request(app)
+      .put(`/api/projects/${row.id}/index-config`)
+      .send({ enabled: true })
+      .expect(200);
+    expect(response.body.data.enabled).toBe(true);
+    expect(row.fileIndexingEnabled).toBe(true);
+    expect(await isWatchEnabled(candidate)).toBe(true);
   });
 
   it('still recovers a proven moved folder without normal replacement', async () => {

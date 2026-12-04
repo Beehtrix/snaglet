@@ -12,10 +12,11 @@ container is a plain folder in the Workspace tree.
 
 ## Linked folders
 
-- Set the folder in the project's **Properties**. Snaglet shows how many files it will index,
-  then indexes them for search and agents. They list under **Files**, with read-only previews of
-  text, Markdown, PDFs and common audio.
-- Linking adds a `snaglet.config.json` to the folder if it has none. Edit it by hand or with
+- Set the folder in the project's **Properties**. Linking previews the eligible file count but does not
+  turn indexing on. Choose **Enable background indexing** to make the files searchable.
+  Projects that were already indexing keep their settings.
+- Linking adds a `snaglet.config.json` to the folder with indexing off if it has none. Both the project
+  switch and `embeddings.enabled` must be on to index. Edit file rules by hand or with
   **Indexing paths and rules**:
 
 ```json
