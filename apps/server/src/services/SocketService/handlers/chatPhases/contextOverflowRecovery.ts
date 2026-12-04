@@ -1,8 +1,6 @@
 /**
- * Recovery for a provider rejecting a request because the prompt exceeds the model's context
- * window. Compaction triggers on an estimate, so a low estimate lets the real prompt overflow.
- * The turn loop then forces one fold and retries once. Nothing is folded here: this returns a
- * tighter budget and the prompt builder's existing compaction layers do the work.
+ * Recovery for a provider rejecting a prompt that exceeds the model's context window: the turn
+ * loop retries once against the tighter budget returned here.
  */
 
 import { getErrorMessage } from '@snaglet/shared/utils';

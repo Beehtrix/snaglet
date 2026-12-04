@@ -1,13 +1,7 @@
 /**
- * turnLoop — recovery when a provider rejects the prompt as too long. Compaction triggers on an
- * estimate; when the estimate runs low the provider refuses the request before anything folds.
- * The turn must then force one history fold sized from the provider's own counts, retry the
- * model call once, and either finish or fail with a message a person can act on.
- *
- * The real prompt builder, compression and history compactor run; the summarizer, the compaction
- * store and everything outside the context path are stubbed as in turnLoop.runCompaction.test.
+ * Runs the real prompt builder, compression and history compactor. The summarizer and the
+ * compaction store are stubbed.
  */
-
 const wsBroadcast = jest.fn();
 const wsSend = jest.fn();
 const runsCreate = jest.fn();
@@ -458,9 +452,7 @@ describe('turnLoop — a provider rejects the prompt as too long', () => {
 
     await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
 
-    // The rejected payload estimated about 1,500 tokens while the provider counted 2,600, so
-    // only about 880 estimated tokens really fit. The retry must be under that, not merely
-    // under the rejected size.
+    // About 880 estimated tokens fit: the estimate was 1,500 against 2,600 real tokens.
     const { estimateSessionTokens } = jest.requireActual('@server/services/TokenEstimator');
     const retried = estimateSessionTokens(payloads[1]!, '', 'anthropic', 'test-model') as number;
     const rejected = estimateSessionTokens(payloads[0]!, '', 'anthropic', 'test-model') as number;
