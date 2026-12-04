@@ -115,6 +115,45 @@ describe('initial folder link versus recovery conflicts', () => {
     expect(await isWatchEnabled(candidate)).toBe(true);
   });
 
+  it('does not carry indexing consent from the previous folder to an unconfigured folder', async () => {
+    const original = path.join(root, 'original');
+    await mkdir(original);
+    await writeFile(
+      path.join(original, 'snaglet.config.json'),
+      JSON.stringify({ embeddings: { enabled: true } })
+    );
+    row.folderPath = original;
+    row.fileIndexingEnabled = true;
+
+    const configUrl = `/api/projects/${row.id}/index-config`;
+    expect((await request(app).get(configUrl).expect(200)).body.data.enabled).toBe(true);
+    await request(app)
+      .put(`/api/projects/${row.id}/folder-path`)
+      .send({ folderPath: candidate, confirmFolderLink: true })
+      .expect(200);
+    expect(row.folderPath).toBe(candidate);
+    expect((await request(app).get(configUrl).expect(200)).body.data).toMatchObject({
+      configExists: true,
+      enabled: false,
+    });
+    expect(await isWatchEnabled(original)).toBe(true);
+  });
+
+  it('keeps an opted-in folder enabled when saving the same link', async () => {
+    row.folderPath = candidate;
+    row.fileIndexingEnabled = true;
+    await writeFile(
+      path.join(candidate, 'snaglet.config.json'),
+      JSON.stringify({ embeddings: { enabled: true } })
+    );
+    await request(app)
+      .put(`/api/projects/${row.id}/folder-path`)
+      .send({ folderPath: candidate })
+      .expect(200);
+    const config = await request(app).get(`/api/projects/${row.id}/index-config`).expect(200);
+    expect(config.body.data.enabled).toBe(true);
+  });
+
   it('still recovers a proven moved folder without normal replacement', async () => {
     const original = path.join(root, 'original');
     await rename(candidate, original);
