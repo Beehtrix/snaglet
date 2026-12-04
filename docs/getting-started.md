@@ -78,7 +78,8 @@ notification says it is waiting for you, answer or approve there.
 **Overview** tab, then pick a provider and a model under **Model**. If no provider is connected,
 connect one in **Providers** first. Then send your message again.
 
-**Project files don't show up in search.** Check the project's folder path, that
+**Project files don't show up in search.** Choose **Enable background indexing** in the project’s
+**Properties**. Check the folder path, that
 `snaglet.config.json` in the folder has `"enabled": true`, and that background workers are on
 (**Workers** in the status bar). **Settings → Embeddings** shows indexing progress.
 
