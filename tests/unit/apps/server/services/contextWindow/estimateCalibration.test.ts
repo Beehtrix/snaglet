@@ -45,6 +45,11 @@ describe('recordPromptUsage', () => {
     expect(record(1_000, 1_000_000)).toBe(0.25);
   });
 
+  it('ignores an estimate that is not a positive number', () => {
+    expect(record(Number.NaN, 100_000)).toBeNull();
+    expect(record(0, 100_000)).toBeNull();
+  });
+
   it.each([undefined, 0, -5])('ignores a missing count: %s', (reported) => {
     expect(record(75_000, reported)).toBeNull();
     expect(recallEstimateRatio(THREAD, budget)).toBeNull();

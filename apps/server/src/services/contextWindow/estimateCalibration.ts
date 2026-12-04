@@ -43,7 +43,8 @@ export function recordPromptUsage(args: {
   reportedPromptTokens: number | undefined;
 }): number | null {
   const { estimatedPromptTokens, reportedPromptTokens } = args;
-  if (!reportedPromptTokens || reportedPromptTokens <= 0 || estimatedPromptTokens <= 0) return null;
+  if (!reportedPromptTokens || reportedPromptTokens <= 0 || !(estimatedPromptTokens > 0))
+    return null;
   const ratio = Math.min(
     1,
     Math.max(MIN_ESTIMATE_RATIO, estimatedPromptTokens / reportedPromptTokens)
