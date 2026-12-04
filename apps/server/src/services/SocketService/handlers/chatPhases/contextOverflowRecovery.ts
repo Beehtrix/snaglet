@@ -34,7 +34,7 @@ export interface OverflowFoldPlan {
 const finiteOr = (value: number | null | undefined, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
-/** Tighten `budget` so the next prompt build compacts enough to fit. */
+/** Tightens `budget` so the next prompt build compacts enough to fit. */
 export function planOverflowFold(args: {
   budget: ContextBudget;
   overflow: ContextOverflowInfo;
@@ -94,7 +94,7 @@ export function planOverflowFold(args: {
 }
 
 /**
- * Trim the latest tool results in place when they exceed their share of the new trigger, since
+ * Trims the latest tool results in place when they exceed their share of the new trigger, since
  * compacting history cannot shrink them. Returns the number of characters removed.
  */
 export function shrinkLatestToolResults(messages: ProviderMessage[], targetTokens: number): number {
@@ -194,22 +194,19 @@ function describeRecovery(d: {
 }
 
 /**
- * Rebuild the prompt against a tighter budget and return the messages to send again.
+ * Rebuilds the prompt against a tighter budget and return the messages to send again.
  * Throws ContextOverflowError when the turn already used its one recovery, or when the rebuild
  * did not shrink the prompt.
  */
 export async function recoverFromContextOverflow(args: {
   overflow: ContextOverflowInfo;
-  /** The provider's rejection. */
   cause: unknown;
-  /** Whether this turn already used its one recovery. */
   alreadyUsed: boolean;
   budget: ContextBudget;
   systemPrompt: string | undefined;
   rejectedMessages: ProviderMessage[];
   /** The run's message list. Its latest tool results may be trimmed in place. */
   agentMessages: ProviderMessage[];
-  /** Builds the prompt against the tightened budget. */
   rebuild: (budget: ContextBudget) => Promise<ProviderMessage[]>;
   abortSignal: AbortSignal;
   log: Record<string, unknown> & { agentName: string; runId: string | null };

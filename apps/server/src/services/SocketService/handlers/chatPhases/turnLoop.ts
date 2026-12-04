@@ -716,7 +716,6 @@ export async function runAgentTurnLoop(
                     },
                   });
                 } catch (streamErr) {
-                  // Prompt rejected as too long: compact against a tighter budget and retry once.
                   const overflow = abortController.signal.aborted
                     ? null
                     : classifyContextOverflow(streamErr);
