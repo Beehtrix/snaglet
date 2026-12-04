@@ -65,21 +65,15 @@ export function isTransientProviderError(raw: unknown): boolean {
   return TRANSIENT_MESSAGE_RE.test(combinedMessage);
 }
 
-/**
- * What a provider said when it refused a request because the prompt does not fit the model's
- * context window. The numbers are present only when the provider's message states them; they are
- * the provider's own token counts, so they say how far over the request really was.
- */
+/** Token counts from a provider's context overflow error, when its message states them. */
 export interface ContextOverflowInfo {
-  /** Tokens the provider counted in the prompt. */
   promptTokens?: number;
-  /** Output tokens the provider added to the prompt before comparing, when it says so. */
+  /** Output tokens the provider counted against the limit as well. */
   requestedOutputTokens?: number;
-  /** The limit the provider compared against. */
   limitTokens?: number;
 }
 
-/** Message shapes that state the counts, most specific first. Groups are named by meaning. */
+/** Error messages that state token counts, most specific first. */
 const CONTEXT_OVERFLOW_COUNT_PATTERNS: readonly RegExp[] = [
   // Anthropic: "prompt is too long: 1000123 tokens > 1000000 maximum"
   new RegExp(
@@ -116,7 +110,7 @@ const CONTEXT_OVERFLOW_COUNT_PATTERNS: readonly RegExp[] = [
   ),
 ];
 
-/** Wording that means "the prompt does not fit", for providers that state no usable counts. */
+/** Context overflow wording, for errors that state no counts. */
 const CONTEXT_OVERFLOW_MESSAGE_RE = new RegExp(
   [
     String.raw`context[_ ]length[_ ]exceeded`,
@@ -134,7 +128,7 @@ const CONTEXT_OVERFLOW_MESSAGE_RE = new RegExp(
   'i'
 );
 
-/** A per-minute token rate limit talks about tokens too, and no fold lifts it. */
+/** Rate limits also mention tokens, and are not overflows. */
 const TOKEN_RATE_LIMIT_RE = /rate[_ -]?limit|per[_ -]min|\bTPM\b|quota/i;
 
 function parseTokenCount(value: string | undefined): number | undefined {
@@ -144,10 +138,8 @@ function parseTokenCount(value: string | undefined): number | undefined {
 }
 
 /**
- * Classify a provider failure as "the prompt does not fit the context window", or null for any
- * other failure. The one place that knows how each provider words it: callers branch on the
- * result and never match provider text themselves. Walks the `cause` chain like the transient
- * classifier. A user abort is never an overflow.
+ * Returns overflow details when a provider error means the prompt exceeded the context window,
+ * or null for any other error, including aborts and rate limits.
  */
 export function classifyContextOverflow(raw: unknown): ContextOverflowInfo | null {
   const chain = collectErrorChain(raw);

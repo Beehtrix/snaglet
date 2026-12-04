@@ -1,17 +1,8 @@
 /**
- * contextOverflowRecovery — what the turn loop needs when a provider refuses a request because
- * the prompt does not fit the model's context window.
- *
- * Compaction triggers on an ESTIMATE of the prompt (TokenEstimator). When the estimate runs low,
- * the real prompt reaches the model's limit before the estimate reaches the trigger, nothing
- * folds, and the provider rejects every request. The turn loop then forces the fold once and
- * retries once. This module does not fold anything itself: it returns a tighter copy of the run's
- * budget, and the prompt builder's existing layers (history fold, in-run compaction) do the work
- * against it.
- *
- * Sizing. When the provider states its own counts, the ratio between the estimate and the real
- * count of the rejected request converts the real room into estimate units, so the fold lands
- * under the real limit. Without counts the fold aims at a fixed share of the rejected estimate.
+ * Recovery for a provider rejecting a request because the prompt exceeds the model's context
+ * window. Compaction triggers on an estimate, so a low estimate lets the real prompt overflow.
+ * The turn loop then forces one fold and retries once. Nothing is folded here: this returns a
+ * tighter budget and the prompt builder's existing compaction layers do the work.
  */
 
 import { getErrorMessage } from '@snaglet/shared/utils';
@@ -25,31 +16,27 @@ import type { ContextOverflowInfo } from '@server/services/ProviderChatService/e
 import type { ProviderMessage } from '@server/services/ProviderChatService/types';
 import { condenseVerbatimText } from '@server/services/ToolService/toolResultFormat';
 
-/** Share of the real room (limit minus the reply's reserve) the retried prompt may use. */
+/** Share of the window, after the reply's reserve, that the retried prompt may use. */
 export const OVERFLOW_TARGET_WINDOW_FRACTION = 0.85;
-/** With no counts from the provider, the retried prompt aims at this share of the rejected one. */
+/** Share of the rejected estimate to aim for when the provider gave no token counts. */
 export const OVERFLOW_BLIND_SHRINK_FRACTION = 0.5;
-/** The newest tool results may keep at most this share of the corrected trigger. */
+/** Largest share of the new trigger the latest tool results may keep. */
 export const OVERFLOW_LATEST_RESULT_SHARE = 0.5;
 
 export interface OverflowFoldPlan {
-  /** The run's budget with the trigger and the usable room pulled down to what really fits. */
+  /** The run's budget, tightened to what fits. */
   budget: ContextBudget;
-  /** The trigger the fold runs against, in estimated tokens. */
+  /** The new compaction trigger, in estimated tokens. */
   targetTokens: number;
-  /** Where the target came from: the provider's own counts, or the rejected estimate alone. */
   basis: 'provider_counts' | 'estimate';
-  /** Estimated tokens per real token on the rejected request; null without provider counts. */
+  /** Estimated tokens per real token for the rejected request; null without provider counts. */
   estimateRatio: number | null;
 }
 
 const finiteOr = (value: number | null | undefined, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
-/**
- * Tighten `budget` so the next prompt build folds enough to fit. `estimatedPromptTokens` is the
- * rejected payload as compression measures it (the persona plus the messages).
- */
+/** Tighten `budget` so the next prompt build compacts enough to fit. */
 export function planOverflowFold(args: {
   budget: ContextBudget;
   overflow: ContextOverflowInfo;
@@ -65,7 +52,7 @@ export function planOverflowFold(args: {
   let estimateRatio: number | null = null;
   const { promptTokens, limitTokens } = overflow;
   if (promptTokens && limitTokens) {
-    // The reply needs room inside the same window; never reserve more than half of it.
+    // The reply shares the window with the prompt. Reserve at most half for it.
     const outputReserve = Math.min(
       Math.floor(limitTokens / 2),
       Math.max(
@@ -76,7 +63,8 @@ export function planOverflowFold(args: {
       )
     );
     const realRoom = Math.floor((limitTokens - outputReserve) * OVERFLOW_TARGET_WINDOW_FRACTION);
-    // Estimate units per real token. Above 1 the estimate was not low; trust the real room as is.
+    // Convert real tokens to estimate units. Capped at 1: an estimate that ran high needs no
+    // correction.
     estimateRatio = Math.min(1, (estimatedPromptTokens + overheadTokens) / promptTokens);
     target = Math.floor(realRoom * estimateRatio) - overheadTokens;
     basis = 'provider_counts';
@@ -85,8 +73,7 @@ export function planOverflowFold(args: {
     basis = 'estimate';
   }
 
-  // Never looser than the normal trigger, and always below the payload that was just rejected,
-  // so the fold layers fire on the rebuild.
+  // Stay at or below the normal trigger and below the rejected prompt, so the rebuild compacts.
   const targetTokens = Math.max(1, Math.min(target, currentThreshold, estimatedPromptTokens - 1));
   const scale = currentThreshold > 0 ? Math.min(1, targetTokens / currentThreshold) : 1;
   const usableBudget = Math.max(
@@ -99,7 +86,7 @@ export function planOverflowFold(args: {
       ...budget,
       tokenThreshold: targetTokens,
       usableBudget,
-      // A thread of a few very large messages still has to fold: one old message is enough.
+      // Let a thread of a few very large messages compact too.
       minMessagesBeforeCompression: 2,
     },
     targetTokens,
@@ -109,10 +96,8 @@ export function planOverflowFold(args: {
 }
 
 /**
- * Head-and-tail the newest tool results when they alone hold more than their share of the
- * corrected trigger. Folding history cannot shrink the results the model is about to read, so
- * this is the one thing the recovery cuts inside the current run. In place; returns the
- * characters removed (0 when the list does not end in tool results, or they already fit).
+ * Trim the latest tool results in place when they exceed their share of the new trigger, since
+ * compacting history cannot shrink them. Returns the number of characters removed.
  */
 export function shrinkLatestToolResults(messages: ProviderMessage[], targetTokens: number): number {
   const last = messages[messages.length - 1];
@@ -153,14 +138,13 @@ function describeCounts(overflow: ContextOverflowInfo): string {
 }
 
 /**
- * The turn's failure when the forced fold could not make the prompt fit. Its message is what the
- * person reads in the thread, so it says what happened and what they can do; the provider's own
- * error stays on `cause` for the logs.
+ * Thrown when recovery cannot make the prompt fit. The message is shown in the thread; the
+ * provider's error is kept as `cause`.
  */
 export class ContextOverflowError extends Error {
   override readonly name = 'ContextOverflowError';
   readonly overflow: ContextOverflowInfo;
-  /** `refolded`: the retry after the fold was rejected too. `unfoldable`: nothing could fold. */
+  /** `refolded`: the retry was rejected too. `unfoldable`: nothing could be compacted. */
   readonly outcome: 'refolded' | 'unfoldable';
 
   constructor(args: {
@@ -185,29 +169,49 @@ export class ContextOverflowError extends Error {
   }
 }
 
+function describeRecovery(d: {
+  overflow: ContextOverflowInfo;
+  budget: ContextBudget;
+  agentName: string;
+  runId: string | null;
+  plan: OverflowFoldPlan;
+  estimatedBefore: number;
+  estimatedAfter: number;
+  resultCharsCut: number;
+}): string {
+  const { overflow, budget, plan } = d;
+  const counts =
+    overflow.promptTokens && overflow.limitTokens
+      ? ` (${overflow.promptTokens} real tokens > ${overflow.limitTokens})`
+      : '';
+  const basis = plan.basis === 'provider_counts' ? 'the provider counts' : 'the estimate';
+  const cut =
+    d.resultCharsCut > 0 ? `, ${d.resultCharsCut} chars cut from the latest tool results` : '';
+  return (
+    `[context] overflow recovery: agent=${d.agentName} run=${d.runId} ` +
+    `${budget.provider}/${budget.modelId} rejected the prompt as too long${counts}; ` +
+    `est. tokens ${d.estimatedBefore} → ${d.estimatedAfter} ` +
+    `(forced trigger ${plan.targetTokens}, sized from ${basis}${cut})`
+  );
+}
+
 /**
- * The one forced fold of a turn. Tightens the budget, rebuilds the prompt through `rebuild` (the
- * turn's own prompt builder, so the history fold and in-run compaction it already runs do the
- * work), and returns the payload to re-send.
- *
- * Throws ContextOverflowError when this turn already used its recovery, or when the rebuild
- * folded nothing (the same request would be rejected the same way). A stop pressed during the
- * fold surfaces as the AbortError the compactors throw.
+ * Rebuild the prompt against a tighter budget and return the messages to send again.
+ * Throws ContextOverflowError when the turn already used its one recovery, or when the rebuild
+ * did not shrink the prompt.
  */
 export async function recoverFromContextOverflow(args: {
   overflow: ContextOverflowInfo;
-  /** The provider's rejection, kept as the cause of a ContextOverflowError. */
+  /** The provider's rejection. */
   cause: unknown;
-  /** True when this turn already forced a fold: the rejection then fails the turn. */
+  /** Whether this turn already used its one recovery. */
   alreadyUsed: boolean;
   budget: ContextBudget;
-  /** The persona text compression counts beside the messages. */
   systemPrompt: string | undefined;
-  /** The payload the provider just rejected. */
   rejectedMessages: ProviderMessage[];
-  /** The run's own message list, which the fold rewrites in place. */
+  /** The run's message list. Its latest tool results may be trimmed in place. */
   agentMessages: ProviderMessage[];
-  /** Rebuild the prompt against the tightened budget; the caller keeps that budget. */
+  /** Builds the prompt against the tightened budget. */
   rebuild: (budget: ContextBudget) => Promise<ProviderMessage[]>;
   abortSignal: AbortSignal;
   log: Record<string, unknown> & { agentName: string; runId: string | null };
@@ -240,15 +244,16 @@ export async function recoverFromContextOverflow(args: {
   const messages = await args.rebuild(plan.budget);
   const estimatedAfter = estimate(messages);
   logger.info(
-    `[context] overflow recovery: agent=${log.agentName} run=${log.runId} ` +
-      `${budget.provider}/${budget.modelId} rejected the prompt as too long` +
-      (overflow.promptTokens && overflow.limitTokens
-        ? ` (${overflow.promptTokens} real tokens > ${overflow.limitTokens})`
-        : '') +
-      `; est. tokens ${estimatedBefore} → ${estimatedAfter} (forced trigger ${plan.targetTokens}, ` +
-      `sized from ${plan.basis === 'provider_counts' ? 'the provider counts' : 'the estimate'}` +
-      (resultCharsCut > 0 ? `, ${resultCharsCut} chars cut from the latest tool results` : '') +
-      ')'
+    describeRecovery({
+      overflow,
+      budget,
+      agentName: log.agentName,
+      runId: log.runId,
+      plan,
+      estimatedBefore,
+      estimatedAfter,
+      resultCharsCut,
+    })
   );
   if (args.abortSignal.aborted) {
     throw new DOMException('run aborted during overflow recovery', 'AbortError');

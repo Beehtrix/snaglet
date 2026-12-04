@@ -275,8 +275,7 @@ export async function runAgentTurnLoop(
       const t0 = turnContext.startedAt;
       let runtimeAgent: SnagletAgent = runtimeAgentTemplate;
       let modelHandled = false;
-      // A provider that rejects the prompt as too long gets one forced fold and one retry per
-      // turn (see contextOverflowRecovery), across every model candidate and tool iteration.
+      // One context overflow recovery per turn, across model candidates and tool iterations.
       let overflowRecoveryUsed = false;
 
       for (let attemptIndex = 0; attemptIndex < modelCandidates.length; attemptIndex++) {
@@ -481,9 +480,7 @@ export async function runAgentTurnLoop(
           // A history fold removes messages from the front of agentMessages; both indexes below
           // follow it (see onHistoryFolded).
           let currentRunBoundary = attemptRunBoundary;
-          // The budget the prompt is built against. An overflow recovery replaces it with a
-          // tighter copy for the rest of this attempt, so later iterations compact against what
-          // really fits instead of growing back into the same rejection.
+          // An overflow recovery replaces this with a tighter budget for the rest of the attempt.
           let promptBudget = budget;
           const runCompactor = createRunCompactor({
             threadId: session.threadId,
@@ -719,8 +716,7 @@ export async function runAgentTurnLoop(
                     },
                   });
                 } catch (streamErr) {
-                  // The provider refused the prompt as too long: the estimate that triggers
-                  // compaction ran low. Fold once against what really fits and re-send once.
+                  // Prompt rejected as too long: compact against a tighter budget and retry once.
                   const overflow = abortController.signal.aborted
                     ? null
                     : classifyContextOverflow(streamErr);
@@ -1064,7 +1060,6 @@ export async function runAgentTurnLoop(
               abortSignal: abortController.signal,
               wakeOrigin: deps.wakeOrigin,
               unattended: deps.unattended,
-              // After an overflow recovery, new tool results are capped against what really fits.
               contextBudget: promptBudget,
             });
             latestThinking = toolDispatchResult.latestThinking;
