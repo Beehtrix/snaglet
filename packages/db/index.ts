@@ -6,7 +6,6 @@
 export {
   getDb,
   getDbClient,
-  closeDbClient,
   initializeDatabase,
   closeDatabase,
   checkDatabaseConnection,

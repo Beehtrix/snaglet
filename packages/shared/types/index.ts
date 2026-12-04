@@ -7,12 +7,9 @@
 export type {
   SnagletAgent,
   HealthResponse,
-  ApiError,
   ApiSuccess,
   ApiFailure,
   ApiResponse,
-  GatewayStatus,
-  GatewayActionResponse,
   ServerStatusResponse,
   DbTableSize,
   DbStatsResponse,
@@ -41,9 +38,6 @@ export type {
   VisionPreviewClearPayload,
 } from './ws';
 export { WS_PATH } from './ws';
-
-// Auth types and constants
-export type { UserDTO } from './auth';
 
 // Clarification (the ask tool's Q/A wire schema)
 export type {
@@ -163,7 +157,6 @@ export type {
   SettingsOverrideRecord,
   SettingsRegistryRecord,
   SettingsValueRecord,
-  SettingsWriteBody,
   SettingsChangedEvent,
 } from './settings';
 export { SETTINGS_EVENT_CHANNEL, SETTINGS_CHANGED_EVENT } from './settings';
@@ -177,8 +170,8 @@ export type {
   TreeChild,
 } from './container-tree';
 
-// Thread HTTP requests (POST /api/threads, PATCH /api/threads/:id)
-export type { ThreadDispatchMode, CreateThreadRequest, UpdateThreadRequest } from './threads';
+// Threads
+export type { ThreadDispatchMode } from './threads';
 export { THREAD_TITLE_MAX_LENGTH } from './threads';
 
 // Real-time workspace events (wire schema)
@@ -228,10 +221,9 @@ export type {
   UiServerEvent,
   UiClientEvent,
   UiEvent,
-  UiEventType,
 } from './workspace-events';
 export { WORKSPACE_EVENT_CHANNEL, isWorkspaceEvent } from './workspace-events';
-export { UI_EVENT_CHANNEL, isUiEvent } from './workspace-events';
+export { UI_EVENT_CHANNEL } from './workspace-events';
 
 export type {
   ScheduleKind,
@@ -355,7 +347,6 @@ export type {
   ProjectBackfillStartResult,
   ProjectBackfillResult,
   ProjectHeldRemovals,
-  ProjectApplyHeldRemovalsRequest,
   ProjectApplyHeldRemovalsResult,
 } from './project-indexing';
 
@@ -397,13 +388,11 @@ export {
   type TableHistoryConflictDetails,
   type TableHistoryConflict,
   type TableLinkedField,
-  type DeleteTableRequest,
   type RestoreTableItemRequest,
   type TableLifecycleResponse,
   type ArchivedTablesResponse,
   type TableFieldLifecycleResponse,
   type ArchivedTableFieldsResponse,
-  type SetTableTitleFieldRequest,
   type ArchiveTableCounts,
 } from './table-history';
 
@@ -550,7 +539,6 @@ export {
   REMINDER_DUE_EVENT,
   REMINDERS_CHANGED_EVENT,
   type ReminderItemRef,
-  type ReminderItemKind,
   type ReminderUnit,
   type ReminderOffset,
   type ReminderSoundId,
