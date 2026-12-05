@@ -327,7 +327,7 @@ describe('saved MCP singleton panes', () => {
   });
 });
 
-describe('saved Board and prototypes panes', () => {
+describe('saved panes with unsupported kinds', () => {
   it('drops a saved discussion pane and its history, since there is no Board', () => {
     window.localStorage.setItem(
       LAYOUT_STORAGE_KEY,
@@ -358,7 +358,7 @@ describe('saved Board and prototypes panes', () => {
     });
   });
 
-  it('keeps the surviving history entries when the rest are Board or prototypes panes', () => {
+  it('keeps the surviving history entries when other panes are unsupported', () => {
     window.localStorage.setItem(
       LAYOUT_STORAGE_KEY,
       JSON.stringify({
@@ -371,7 +371,7 @@ describe('saved Board and prototypes panes', () => {
           history: {
             entries: [
               { kind: 'board', board_id: null },
-              { kind: 'prototypes' },
+              { kind: 'unknown-pane' },
               { kind: 'calendar' },
             ],
             index: 2,
@@ -389,7 +389,7 @@ describe('saved Board and prototypes panes', () => {
     });
   });
 
-  it('drops a saved repeat-prototypes pane now that quotas are gone', () => {
+  it('drops an unknown pane from the selection and history', () => {
     window.localStorage.setItem(
       LAYOUT_STORAGE_KEY,
       JSON.stringify({
@@ -398,8 +398,8 @@ describe('saved Board and prototypes panes', () => {
         layout: {
           kind: 'leaf',
           id: 'leaf-1',
-          selection: { kind: 'prototypes' },
-          history: { entries: [{ kind: 'prototypes' }], index: 0 },
+          selection: { kind: 'unknown-pane' },
+          history: { entries: [{ kind: 'unknown-pane' }], index: 0 },
         },
       })
     );

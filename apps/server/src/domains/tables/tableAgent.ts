@@ -729,12 +729,6 @@ function repeatText(field: TableField, repeat: TableRepeat): string {
 }
 
 const REPEAT_ITEM_KEYS = new Set(['id', 'field', 'set', 'done', 'skip']);
-/**
- * What a repeat `set` may carry. Anything else is refused rather than
- * dropped, so a caller still sending a removed param (`within`, the
- * time-to-do-it window; `quota`, a repeat done a number of times) learns
- * it did nothing instead of believing it took.
- */
 const REPEAT_SET_KEYS = new Set(['rrule', 'date']);
 
 /** The repeat route call one agent repeat item makes. Exported for its unit test. */
