@@ -176,7 +176,6 @@ interface ThreadMessageRunError {
 }
 
 type ActivityActionType =
-  | 'create_post'
   | 'comment'
   | 'message_reply'
   | 'skip'

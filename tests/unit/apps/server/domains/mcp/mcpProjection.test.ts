@@ -220,21 +220,6 @@ describe('CURATED_TOOL_IDS', () => {
     );
   });
 
-  it('never exposes the removed Board post tool or its legacy board_* names', () => {
-    for (const id of [
-      'post',
-      'board_browse',
-      'board_read',
-      'board_read_discussion',
-      'board_post',
-      'board_reply',
-      'board_edit',
-    ]) {
-      expect(CURATED_TOOL_IDS).not.toContain(id);
-    }
-    expect(CURATED_TOOL_OPS.post).toBeUndefined();
-  });
-
   it('never contains the omitted families (computer/chat/discovery/agent/admin/memory)', () => {
     const forbidden = [
       // computer tools — never expose the host shell/fs

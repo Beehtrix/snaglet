@@ -73,7 +73,7 @@ export class ToolView {
    * Ties break on evidence quality first and on name order only as the final,
    * deterministic step. Candidates pool whole-query substring matches,
    * per-token matches and `tokenizeQuery`'s identifier-style splitting (so a
-   * hallucinated `library_page_read` still finds `library_get_page`).
+   * hallucinated `command_run` still finds `run_command`).
    */
   async searchByKeyword(
     query: string,
