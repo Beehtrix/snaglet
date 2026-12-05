@@ -59,13 +59,12 @@ export interface ChatSendPayload {
    */
   voiceOriginated?: boolean;
   /**
-   * Voice barge-in: the "heard up to" marker, delivered via the same
-   * persisted-injection channel as a project-lineage opener
-   * (`metadata.persistedInjection`, folded into model context by
-   * `effectiveContent`) instead of concatenated into `message`. Keeps the user's
-   * chat bubble clean (just their words) while the model still receives the
-   * marker adjacent to the message on both the replay path and, for a mid-tool
-   * barge-in, the live mid-run injection. Never a display/pill string.
+   * Voice barge-in: the "heard up to" marker, saved in
+   * `metadata.persistedInjection` like a project-lineage opener instead of
+   * concatenated into `message`. Keeps the user's chat bubble clean (just
+   * their words). A mid-tool barge-in gives it to the model in the live
+   * mid-run injection; replay does not read the saved value. Never a
+   * display/pill string.
    */
   persistedInjection?: string;
   /**
