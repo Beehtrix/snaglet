@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CHIP_URL_RE, CHIP_PREFIXED_ID_RE } from './helpers';
+import { CHIP_URL_RE, CHIP_PREFIXED_ID_RE, parseChipUrl } from './helpers';
 
 describe('Image chip parsing helpers', () => {
   describe('CHIP_URL_RE', () => {
@@ -66,5 +66,20 @@ describe('Image chip parsing helpers', () => {
       const match = CHIP_PREFIXED_ID_RE.exec('https://example.com');
       expect(match).toBeNull();
     });
+  });
+});
+
+// Tool output is narrower than the chip vocabulary in released markdown.
+describe('stored reference aliases', () => {
+  it.each([
+    ['page:doc-1111111111111-hoznartwp', 'page', 'doc-1111111111111-hoznartwp'],
+    ['project:container-1111111111111-hoznartwp', 'project', 'container-1111111111111-hoznartwp'],
+    [
+      'library_node:container-1111111111111-hoznartwp',
+      'library_node',
+      'container-1111111111111-hoznartwp',
+    ],
+  ])('keeps %s readable', (url, kind, id) => {
+    expect(parseChipUrl(url)).toEqual({ kind, id });
   });
 });
