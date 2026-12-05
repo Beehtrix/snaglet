@@ -5,7 +5,7 @@
  * file; everything below is protocol-level and pure.
  */
 
-import { safeJsonParse } from '@snaglet/shared/utils';
+import { elapsedMs, safeJsonParse } from '@snaglet/shared/utils';
 import { logger } from '@server/config/logger';
 import {
   getToolParametersSchema,
@@ -600,6 +600,8 @@ export async function collectResponsesSSE(
           if (usage) {
             inputTokens = Number(usage.input_tokens ?? 0) || undefined;
             outputTokens = Number(usage.output_tokens ?? 0) || undefined;
+            const inputDetails = usage.input_tokens_details as Record<string, unknown> | undefined;
+            cacheReadTokens = Number(inputDetails?.cached_tokens ?? 0) || undefined;
             onUsage?.({ inputTokens, outputTokens, cacheReadTokens });
           }
         }
@@ -770,6 +772,7 @@ export async function callResponsesEndpoint({
 
   logProviderPayload(providerLabel, agent, body, headers);
 
+  const requestStartedAt = Date.now();
   const res = await fetch(url, {
     method: 'POST',
     headers,
@@ -814,6 +817,21 @@ export async function callResponsesEndpoint({
     options?.onUsage,
     options?.onStreamActivity
   );
+
+  // Same line shape as the other providers. `input_tokens` includes cached
+  // reads, so `input=` is the fresh part. Logged on every call that reports
+  // usage, zero hits included: a miss on this path is the thing to see.
+  if (result.inputTokens !== undefined) {
+    const read = result.cacheReadTokens ?? 0;
+    const hitRatio = read / result.inputTokens;
+    logger.info(
+      `[cache_metrics] pid=${process.pid} thread_id=${options?.threadId || 'unknown'} ` +
+        `agent_id=${agent.id} agent_name=${(agent.name ?? '').replace(/\s+/g, '_')} ` +
+        `model=${resolvedModel} input=${Math.max(0, result.inputTokens - read)} cache_read=${read} ` +
+        `cache_creation=0 output=${result.outputTokens ?? 0} ` +
+        `hit_ratio=${hitRatio.toFixed(3)} latency_ms=${elapsedMs(requestStartedAt)}`
+    );
+  }
 
   return {
     reply: result.text,
