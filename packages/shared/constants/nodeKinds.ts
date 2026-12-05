@@ -82,7 +82,6 @@ export const AGENT_ID_PREFIX = 'agent';
  * never minted or offered as kinds.
  */
 export const LEGACY_ID_PREFIX = {
-  PAGE: 'page',
   PROJECT: 'project',
 } as const;
 

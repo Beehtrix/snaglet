@@ -24,11 +24,10 @@ const OUTPUT_ID_PREFIXES = [
   NODE_KIND.DOC,
 ] as const;
 
-type LinkFormType = (typeof OUTPUT_ID_PREFIXES)[number] | 'page';
+type LinkFormType = (typeof OUTPUT_ID_PREFIXES)[number];
 
 const FALLBACK_TITLE: Partial<Record<LinkFormType, string>> = {
   doc: 'Untitled Doc',
-  page: 'Untitled Doc', // `page:` scheme alias for doc
   thread: 'Thread',
   thread_summary: 'Thread Summary',
   image: 'Untitled image',

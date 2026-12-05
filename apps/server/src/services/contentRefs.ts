@@ -1,7 +1,7 @@
 /**
  * Shared helpers for extracting and syncing node content references: markdown
  * links to another node inside a text body (doc markdown, etc.). Two grammars:
- *   1. Scheme form `[Title](page:<uuid>)`, still present in older content; the
+ *   1. Scheme form `[Title](doc:<uuid>)`; the
  *      scheme carries the node type and the id is a bare UUID.
  *   2. Prefixed-id form `[Title](<nodeType>-<id>)`, e.g. `[Foo](doc-…)`; the id
  *      carries its type and matches `public.nodes.id`.
@@ -13,11 +13,8 @@ import { LINK_LABEL_SOURCE, splitDocRef, TOOL_ID_SOURCE } from '@snaglet/shared/
 import { Links } from '@snaglet/db/tables/links';
 import { logger } from '@server/config/logger';
 
-/**
- * Scheme names accepted in older content. The matched id is a bare UUID;
- * `page` is an alias for `doc`.
- */
-const LEGACY_NODE_LINK_TYPES = ['page', 'thread'] as const;
+/** These scheme links target bare UUIDs. */
+const UUID_SCHEME_LINK_TYPES = ['doc', 'thread'] as const;
 
 /**
  * Node id prefixes. Longer prefixes (`thread_summary`) must come before
@@ -43,8 +40,8 @@ const UUID_RE_SOURCE =
  * Scheme form `[Title](<scheme>:<uuid>)`. Capture groups:
  *   [1] = display title, [2] = scheme, [3] = uuid
  */
-const LEGACY_NODE_LINK_RE = new RegExp(
-  `\\[([^\\]]+)\\]\\((${LEGACY_NODE_LINK_TYPES.join('|')}):(${UUID_RE_SOURCE})\\)`,
+const UUID_SCHEME_LINK_RE = new RegExp(
+  `\\[([^\\]]+)\\]\\((${UUID_SCHEME_LINK_TYPES.join('|')}):(${UUID_RE_SOURCE})\\)`,
   'g'
 );
 
@@ -54,7 +51,7 @@ const LEGACY_NODE_LINK_RE = new RegExp(
  * Capture groups: [1] = display title, [2] = full prefixed id.
  */
 const PREFIXED_NODE_LINK_RE = new RegExp(
-  `\\[([^\\]]+)\\]\\(((?:${NODE_TYPE_PREFIXES.join('|')})-[^)\\s]+)\\)`,
+  `\\[([^\\]]+)\\]\\((?:(?:${[...NODE_TYPE_PREFIXES, 'project'].join('|')}):)?((?:${NODE_TYPE_PREFIXES.join('|')})-[^)\\s]+)\\)`,
   'g'
 );
 
@@ -76,13 +73,13 @@ const NAMED_SCHEME_NODE_LINK_RE = new RegExp(
  * `![](<doc-target>)`: a transclusion. The config resolver splices the doc's
  * full content into a prompt at runtime. Canonical form has no title (it would go
  * stale on rename); a title in the brackets is captured but ignored.
- * Accepts `page:<uuid>` (older content) and `doc-<id>`. Capture groups:
+ * Accepts `doc:<uuid>` and `doc-<id>`. Capture groups:
  *   [1] = optional title (ignored)
- *   [2] = `page:` uuid (mutually exclusive with [3])
+ *   [2] = `doc:` uuid (mutually exclusive with [3])
  *   [3] = prefixed `doc-…` id (mutually exclusive with [2])
  */
 export const TRANSCLUSION_RE = new RegExp(
-  `!\\[(${LINK_LABEL_SOURCE})\\]\\((?:page:(${UUID_RE_SOURCE})|(doc-[^)\\s]+))\\)`,
+  `!\\[(${LINK_LABEL_SOURCE})\\]\\((?:doc:(${UUID_RE_SOURCE})|(doc-[^)\\s]+))\\)`,
   'g'
 );
 
@@ -96,7 +93,7 @@ export const TRANSCLUSION_RE = new RegExp(
  * Capture groups: [1] = optional `!`, [2] = full prefixed id.
  */
 export const BARE_NODE_REF_RE = new RegExp(
-  `(?<![A-Za-z0-9_\\-])(!?)((?:${NODE_TYPE_PREFIXES.join('|')})-[A-Za-z0-9_][A-Za-z0-9_\\-]*)`,
+  `(?<![A-Za-z0-9_:\\-])(!?)((?:${NODE_TYPE_PREFIXES.join('|')})-[A-Za-z0-9_][A-Za-z0-9_\\-]*)`,
   'g'
 );
 
@@ -132,7 +129,7 @@ export function syncContentRefLinks(sourceId: string, content: string | null): v
         targetIds.push(targetId);
       }
     };
-    harvest(LEGACY_NODE_LINK_RE, 3);
+    harvest(UUID_SCHEME_LINK_RE, 3);
     harvest(PREFIXED_NODE_LINK_RE, 2);
     // Named-scheme tool refs — `[Title](tool:bareName)`; the two regexes
     // above miss them.

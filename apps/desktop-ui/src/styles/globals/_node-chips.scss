@@ -113,7 +113,6 @@
 // color), in 5% steps, so it reads at 4.5:1 on every default-theme surface,
 // the status bar included (nodeChips.styles.test.ts measures it). The kinds
 // that keep the 50% default use the primary accent.
-.md-chip-page,
 .md-chip-doc,
 .md-chip-block {
   --md-chip-color: var(--color-node-doc);

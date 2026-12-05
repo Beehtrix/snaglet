@@ -46,8 +46,7 @@ interface ChipProps {
   title: ReactNode;
   /** Partial-doc link: the lines or heading section this chip points at. */
   anchor?: DocAnchor;
-  /** True when the source used the `![]()` form. Only meaningful for
-   *  doc/page kinds; ignored otherwise. */
+  /** True when the source used the `![]()` form. Only meaningful for docs. */
   include?: boolean;
   /** Render the link/include toggle, for a host that owns the markdown.
    *  Default false: read-only surfaces (chat messages, previews) show none. */
@@ -73,11 +72,8 @@ interface ChipProps {
  * kinds the modal can't render.
  */
 function toWikiKind(kind: string): WikiNodeKind | null {
-  // Workspace nodes use `doc`; markdown links and the preview modal use the
-  // `page` scheme.
-  if (kind === 'doc') return 'page';
   const allowed: WikiNodeKind[] = [
-    'page',
+    'doc',
     'container',
     'thread',
     'thread_summary',
@@ -174,7 +170,7 @@ export const Chip: FC<ChipProps> = ({
   const canDrag = draggable && !unavailable && !itemArchived;
 
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    // Chip hrefs (`doc-…`, `page:uuid`) aren't real URLs; never navigate.
+    // Chip hrefs (`doc-…`, `doc:uuid`) aren't real URLs; never navigate.
     e.preventDefault();
     // Remove button. Stop propagation so the host's toggle handler doesn't
     // also fire.

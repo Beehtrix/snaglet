@@ -30,11 +30,21 @@ describe('syncContentRefLinks — doc ids', () => {
     expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [DOC_ID]);
   });
 
-  it('extracts a `[Title](page:<uuid>)` scheme reference as an outgoing edge', () => {
-    syncContentRefLinks('doc-1', '[Old Page](page:9494d9d0-ae25-4509-a8f6-fb86ae2ba238)');
+  it('extracts a `[Title](doc:<uuid>)` scheme reference as an outgoing edge', () => {
+    syncContentRefLinks('doc-1', '[Doc](doc:9494d9d0-ae25-4509-a8f6-fb86ae2ba238)');
     expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [
       '9494d9d0-ae25-4509-a8f6-fb86ae2ba238',
     ]);
+  });
+
+  it('does not harvest a nested doc id from an unknown scheme', () => {
+    syncContentRefLinks('doc-1', `[Old](page:${DOC_ID}) [Other](unknown:${DOC_ID})`);
+    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', []);
+  });
+
+  it('indexes the doc when its scheme wraps a prefixed doc id', () => {
+    syncContentRefLinks('doc-1', `[Spec](doc:${DOC_ID})`);
+    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [DOC_ID]);
   });
 
   it('dedupes an id that appears both bracketed and bare in the same content', () => {

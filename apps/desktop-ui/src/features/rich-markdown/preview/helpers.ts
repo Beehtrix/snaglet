@@ -11,7 +11,7 @@ import type { WikiNodeKind } from './WikiLinkPreviewModal';
 // packages/db/tables/links/LinkModel.ts. One alternation feeds both chip
 // forms below so they cannot drift from each other.
 const CHIP_KIND_ALT = idPrefixAlternation([
-  LEGACY_ID_PREFIX.PAGE,
+  NODE_KIND.DOC,
   NODE_KIND.CONTAINER,
   NODE_KIND.THREAD,
   NODE_KIND.THREAD_SUMMARY,

@@ -150,7 +150,7 @@ $frame-height: min(window-vh(80), calc(#{window-dvh(100)} - 2 * var(--overlay-pa
 }
 
 // Kind tints — mirrored from LibraryTree / DetailPanel / chip vocabulary.
-.iconKind-page {
+.iconKind-doc {
   color: var(--color-node-doc);
 }
 .iconKind-thread,

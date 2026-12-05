@@ -5,10 +5,9 @@
 
 import type { ChipKind } from './payload';
 
-/** Drag payload kind → URL scheme used in chip hrefs. Doc maps to the
- *  `page:<uuid>` scheme; everything else is identity. */
+/** URL scheme for each drag payload kind. */
 export const KIND_TO_SCHEME: Record<ChipKind, string> = {
-  doc: 'page',
+  doc: 'doc',
   thread: 'thread',
   container: 'container',
   project: 'project',

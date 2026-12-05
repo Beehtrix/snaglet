@@ -20,7 +20,6 @@ import { isValidLinkTriple, InvalidLinkTripleError } from './linkTypeMatrix';
  */
 export const LINK_NODE_TYPES = [
   'doc',
-  'page', // bare-UUID scheme still found in older content refs
   'container',
   'thread',
   'thread_summary',

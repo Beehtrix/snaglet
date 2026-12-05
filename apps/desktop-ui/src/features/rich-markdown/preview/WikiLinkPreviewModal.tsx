@@ -55,7 +55,7 @@ import { getErrorMessage } from '@snaglet/shared/utils';
  * branch below.
  */
 export type WikiNodeKind =
-  | 'page'
+  | 'doc'
   | 'container'
   | 'thread'
   | 'thread_summary'
@@ -78,7 +78,7 @@ export interface WikiLinkPreviewModalProps {
   anchor?: DocAnchor;
 }
 
-type LoadedPage = { kind: 'page'; data: DocRecord };
+type LoadedDoc = { kind: 'doc'; data: DocRecord };
 /** ChatView streams the thread itself; the summary gives the header a title
  *  before it connects. */
 type LoadedThread = { kind: 'thread'; data: ThreadSummary };
@@ -93,7 +93,7 @@ type LoadedThreadSummary = { kind: 'thread_summary'; data: ThreadSummaryRecord }
 type LoadedImage = { kind: 'image'; data: StoredImage };
 
 type Loaded =
-  | LoadedPage
+  | LoadedDoc
   | LoadedThread
   | LoadedContainer
   | LoadedAgent
@@ -104,7 +104,7 @@ type Loaded =
   | LoadedImage;
 
 const KIND_LABEL: Record<WikiNodeKind, string> = {
-  page: 'Doc',
+  doc: 'Doc',
   container: 'Container',
   thread: 'Thread',
   thread_summary: 'Thread summary',
@@ -121,7 +121,7 @@ const KIND_LABEL: Record<WikiNodeKind, string> = {
  * and scroll, so the modal body drops its padding for them.
  */
 const KINDS_HOSTING_MAIN_VIEW: ReadonlySet<WikiNodeKind> = new Set<WikiNodeKind>([
-  'page',
+  'doc',
   'thread',
   'container',
   'project',
@@ -139,7 +139,7 @@ const KindIcon: FC<{ kind: WikiNodeKind }> = ({ kind }) => {
   if (kind === 'container') return <BoxIcon />;
   if (kind === 'thread' || kind === 'thread_summary' || kind === 'message')
     return <ChatBubbleIcon />;
-  if (kind === 'page') return <DocIcon />;
+  if (kind === 'doc') return <DocIcon />;
   if (kind === 'tool') return <ToolIcon />;
   if (kind === 'image') return <ImageIcon />;
   return null;
@@ -165,7 +165,7 @@ import {
  * tree's selection vocabulary.
  */
 function loadedToTreeChild(node: Loaded): LibraryTreeChild | null {
-  if (node.kind === 'page') {
+  if (node.kind === 'doc') {
     const d = node.data;
     return {
       kind: 'doc',
@@ -254,9 +254,9 @@ export const WikiLinkPreviewModal: FC<WikiLinkPreviewModalProps> = ({
     setState({ status: 'loading' });
     (async () => {
       try {
-        if (kind === 'page') {
+        if (kind === 'doc') {
           const data = await docsApi.get(id);
-          if (!canceled) setState({ status: 'loaded', node: { kind: 'page', data } });
+          if (!canceled) setState({ status: 'loaded', node: { kind: 'doc', data } });
         } else if (kind === 'thread') {
           const thread = await threadsApi.get(id);
           if (!canceled) setState({ status: 'loaded', node: { kind: 'thread', data: thread } });
@@ -307,7 +307,7 @@ export const WikiLinkPreviewModal: FC<WikiLinkPreviewModalProps> = ({
   const title = (() => {
     if (state.status !== 'loaded') return KIND_LABEL[kind];
     const e = state.node;
-    if (e.kind === 'page') return e.data.title || 'Untitled doc';
+    if (e.kind === 'doc') return e.data.title || 'Untitled doc';
     if (e.kind === 'thread') return e.data.title || 'Untitled thread';
     if (e.kind === 'container') return e.data.name || 'Untitled container';
     if (e.kind === 'agent') return e.data.name || 'Untitled agent';
@@ -526,7 +526,7 @@ const MemoryMetaLine: FC<{ memory: MemoryDetailRecord }> = ({ memory: m }) => {
 /** The preview kind for a tree child opened inside an embedded ContainerView,
  *  or null if the modal can't preview it. */
 function treeChildToChipKind(node: LibraryTreeChild): WikiNodeKind | null {
-  if (node.kind === 'doc') return 'page';
+  if (node.kind === 'doc') return 'doc';
   if (node.kind === 'thread') return 'thread';
   if (node.kind === 'container') return 'container';
   if (node.kind === 'image') return 'image';
@@ -542,7 +542,7 @@ const LoadedBody: FC<{
   anchor?: DocAnchor;
 }> = ({ node, anchor, onChipClick, onOpenInside, onClose }) => {
   const nav = useDashboardNavigation();
-  if (node.kind === 'page') {
+  if (node.kind === 'doc') {
     const r = node.data;
     const treeNode: DocTreeNode = {
       kind: 'doc',
