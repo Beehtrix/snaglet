@@ -61,7 +61,7 @@ export const GHOST_TOOL_ACCESS: Readonly<ToolAccessConfig> = Object.freeze({
 });
 
 /** The only ops ghost may run on a tool listed here. */
-export const GHOST_TOOL_OPS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+const GHOST_TOOL_OPS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   thread: ['send', 'read'],
 });
 
