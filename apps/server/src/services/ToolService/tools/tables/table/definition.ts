@@ -39,7 +39,7 @@ const field = {
     default: {},
     ref: {
       type: 'string',
-      description: 'table, or snaglet:doc|project|container|thread|image|post|agent',
+      description: 'table, or snaglet:doc|project|container|thread|image|agent|member',
     },
     multiple: { type: 'boolean', description: 'list (relation/select)' },
     range: { type: 'boolean', description: 'date/datetime with an end: start/end' },

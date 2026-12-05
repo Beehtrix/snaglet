@@ -10,7 +10,7 @@ import type { SidebarCommand, SidebarSnapshot, SidebarError } from './sidebar';
  *   2. Threads          (rename, status, archive)
  *
  * Out of scope (do not add event types for these without explicit approval):
- *   - Feed posts, agent runs, memory writes
+ *   - Agent runs, memory writes
  *   - Tool registry sync (has its own path)
  *   - Collaborative editing (CRDT/OT)
  *

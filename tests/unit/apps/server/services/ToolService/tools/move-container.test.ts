@@ -10,7 +10,6 @@ jest.mock('@snaglet/db', () => ({
   Docs: { findById: mockDocsFindById },
   Containers: { findById: mockContainersFindById, moveTo: mockContainersMoveTo },
   Threads: { findById: mockThreadsFindById },
-  Sketches: { findById: jest.fn() },
 }));
 
 jest.mock('@server/services/WorkspaceService/pathResolver', () => ({

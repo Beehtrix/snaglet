@@ -153,7 +153,7 @@ const handler: ToolHandler = async (rawInput) => {
     parent_id: r.parent_id,
     updated_at: r.updated_at,
     created_at: r.created_at,
-    link: linkForm(r.kind === 'doc' ? 'page' : 'container', r.id, r.title),
+    link: linkForm(r.kind, r.id, r.title),
   }));
 
   const result = {

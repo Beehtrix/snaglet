@@ -937,7 +937,6 @@ const NODE_CHIP_TYPES: Readonly<Record<string, readonly string[]>> = {
   memory: ['memory'],
   thread: ['thread'],
   image: ['image'],
-  post: ['post'],
   tool: ['tool'],
   doc: ['doc'],
 };

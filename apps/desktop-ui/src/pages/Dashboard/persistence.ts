@@ -14,8 +14,8 @@ import { selectionFromWorkspaceNode, type DetailSelection } from './selection/ty
 // avoid widening paneTree's public surface for a single migration helper.
 type NonNullableSelection = Exclude<DetailSelection, null>;
 
-// Persisted JSON can name a pane that the current router cannot open.
-const PANE_KINDS = {
+// Parsed layouts can contain kinds that have no pane in this build.
+const paneKinds = {
   agent: true,
   'agent-instructions': true,
   'automation-create': true,
@@ -38,7 +38,6 @@ const PANE_KINDS = {
   profile: true,
   provider: true,
   providers: true,
-  sketch: true,
   skill: true,
   storage: true,
   table: true,
@@ -51,7 +50,7 @@ const PANE_KINDS = {
 } satisfies Record<NonNullableSelection['kind'], true>;
 
 function isRemovedSelection(selection: DetailSelection): boolean {
-  return !!selection && !Object.prototype.hasOwnProperty.call(PANE_KINDS, selection.kind);
+  return !!selection && !Object.prototype.hasOwnProperty.call(paneKinds, selection.kind);
 }
 
 /**
