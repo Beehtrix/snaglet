@@ -38,7 +38,7 @@ export const INCLUDABLE_KINDS = new Set(['page', 'doc']);
 // not become a chip. Runs aren't `public.nodes` rows, so they form no
 // `links` edge.
 const LEGACY_KINDS_ALT =
-  'page|container|library_node|thread_summary|thread|message|memory|agent|project|tool|doc|image|sketch|post|run';
+  'page|container|thread_summary|thread|message|memory|agent|project|tool|doc|image|run';
 
 // Longest prefixes first so `thread_summary` isn't matched as `thread`.
 // Exported for the bare-id remark plugin.
@@ -51,10 +51,6 @@ export const PREFIXED_KINDS = Object.freeze([
   'thread',
   'agent',
   'image',
-  // Retired kinds: `sketch-…` / `post-…` ids in stored content render as an
-  // unavailable pill rather than raw text or a dead link.
-  'sketch',
-  'post',
   'tool',
   'doc',
 ] as const);

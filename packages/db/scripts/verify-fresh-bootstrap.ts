@@ -212,31 +212,6 @@ async function main(): Promise<void> {
     );
     assert(tasksTable[0]?.present === false, 'legacy tasks table must not exist');
 
-    // No sketch tables or builtin sketch catalog row exist. The 'sketch'
-    // node_type enum label cannot be dropped in place, so it stays (asserted
-    // in the enum block below) with zero rows.
-    const { rows: sketchesTable } = await db.query<{ present: boolean }>(
-      `SELECT to_regclass('public.sketches') IS NOT NULL AS present`
-    );
-    assert(sketchesTable[0]?.present === false, 'sketches table must not exist');
-    const { rows: sketchRevisionsTable } = await db.query<{ present: boolean }>(
-      `SELECT to_regclass('public.sketch_revisions') IS NOT NULL AS present`
-    );
-    assert(sketchRevisionsTable[0]?.present === false, 'sketch_revisions table must not exist');
-    const { rows: sketchCatalog } = await db.query<{ present: boolean }>(
-      `SELECT EXISTS (
-         SELECT 1 FROM public.table_catalog WHERE id = 'table-builtin-sketches'
-       ) AS present`
-    );
-    assert(
-      sketchCatalog[0]?.present === false,
-      'table-builtin-sketches catalog row must not exist'
-    );
-    const { rows: sketchNodes } = await db.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count FROM public.nodes WHERE type::text = 'sketch'`
-    );
-    assert(sketchNodes[0]?.count === '0', 'sketch-typed nodes must not exist');
-
     // 3d. Agents are actors, not nodes: agents carry their own updated_at, no
     // agent-typed node exists, and the node_type enum is exactly the shipped
     // content kinds in migration order (ordered compare). No facts ledger, no
@@ -266,8 +241,6 @@ async function main(): Promise<void> {
         ORDER BY e.enumsortorder`
     );
     const gotLabels = enumLabels.map((r) => r.label);
-    // Append-only: ALTER TYPE ... ADD VALUE lands each new kind at the end,
-    // so a new kind is a new trailing entry here, never a reorder.
     const wantLabels = [
       'container',
       'doc',
@@ -278,8 +251,6 @@ async function main(): Promise<void> {
       'file',
       'image',
       'tool',
-      'sketch',
-      'post',
       'calendar_event',
       'discussion',
     ];
@@ -288,9 +259,6 @@ async function main(): Promise<void> {
       `node_type enum labels != the ${wantLabels.length} (ordered): got [${gotLabels.join(', ')}]`
     );
 
-    // 3d'. No discussion-board tables exist after a fresh bootstrap. The
-    // node_type enum keeps its `post` and `discussion` labels (checked above):
-    // an enum label cannot be dropped safely.
     const { rows: boardTables } = await db.query<{ n: string }>(
       `SELECT COUNT(*)::text AS n FROM information_schema.tables
         WHERE table_schema='public'
@@ -761,7 +729,6 @@ async function main(): Promise<void> {
         placementEvents: true,
         projectScopes: true,
         nodeTypeEnumLabels: wantLabels.length,
-        sketchesRemoved: true,
         boardTablesAbsent: true,
         docAttribution: true,
         mcpApiKeys: true,

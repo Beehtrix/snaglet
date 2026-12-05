@@ -21,10 +21,8 @@ const LEGACY_NODE_LINK_TYPES = ['page', 'thread'] as const;
 
 /**
  * Node id prefixes. Longer prefixes (`thread_summary`) must come before
- * shorter ones (`thread`) so the alternation doesn't short-match. Two are
- * not `public.node_type` values but still appear in content: `agent-…` chips
- * (agents are actors in the agents table; the link/actor layer decides what
- * resolves) and `sketch-…` ids, which resolve to an unresolved item.
+ * shorter ones (`thread`) so the alternation doesn't short-match.
+ * Agent ids also appear in chips.
  */
 const NODE_TYPE_PREFIXES = [
   'thread_summary',
@@ -32,11 +30,9 @@ const NODE_TYPE_PREFIXES = [
   'message',
   'memory',
   'thread',
-  'sketch',
   'agent',
   'image',
   'tool',
-  'post',
   'doc',
 ] as const;
 

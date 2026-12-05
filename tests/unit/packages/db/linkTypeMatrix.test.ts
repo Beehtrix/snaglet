@@ -38,17 +38,6 @@ describe('linkTypeMatrix', () => {
       ['doc', 'similar', 'doc'],
       // Unknown source type
       ['run', 'references', 'doc'],
-      // `sketch` is not a link source or target.
-      ['doc', 'references', 'sketch'],
-      ['thread', 'references', 'sketch'],
-      ['memory', 'context', 'sketch'],
-      // `post` is not a link source or target.
-      ['doc', 'references', 'post'],
-      ['thread', 'references', 'post'],
-      ['post', 'references', 'doc'],
-      ['post', 'references', 'post'],
-      ['post', 'summarizes', 'thread'],
-      ['memory', 'context', 'post'],
       // Only doc bodies cite a message; a thread never `references` one.
       ['thread', 'references', 'message'],
       ['message', 'references', 'doc'],

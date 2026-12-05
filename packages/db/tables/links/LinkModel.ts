@@ -22,7 +22,6 @@ export const LINK_NODE_TYPES = [
   'doc',
   'page', // bare-UUID scheme still found in older content refs
   'container',
-  'library_node',
   'thread',
   'thread_summary',
   'message',

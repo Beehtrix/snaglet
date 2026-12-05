@@ -48,7 +48,7 @@ const EMPTY: SpeakableResult = { speak: '', kind: 'empty' };
  * noun), never a raw id like "doc-1111111111111-aaaaaaaaa".
  */
 const NODE_KIND_ALT =
-  'thread_summary|library_node|container|message|project|memory|sketch|thread|agent|image|tool|post|doc|page';
+  'thread_summary|container|message|project|memory|thread|agent|image|tool|doc|page';
 // A node id body is `<timestamp-millis>-<base36>` (generateId) or a UUID.
 const NODE_ID_BODY =
   '(?:\\d{10,}-[A-Za-z0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})';
@@ -74,8 +74,6 @@ const KNOWN_NOUN_KINDS = new Set([
   'project',
   'agent',
   'image',
-  'sketch',
-  'post',
 ]);
 
 /** Speak a node kind as a plain noun ("doc", "thread", …); "link" if unknown. */
@@ -83,7 +81,6 @@ function nodeKindNoun(kind: string): string {
   const k = kind.toLowerCase();
   if (k === 'page') return 'doc'; // older kind name → doc
   if (k === 'thread_summary') return 'thread summary';
-  if (k === 'library_node') return 'reference';
   return KNOWN_NOUN_KINDS.has(k) ? k : 'link';
 }
 

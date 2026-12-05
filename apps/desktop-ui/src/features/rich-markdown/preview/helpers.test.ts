@@ -74,11 +74,6 @@ describe('stored reference aliases', () => {
   it.each([
     ['page:doc-1111111111111-hoznartwp', 'page', 'doc-1111111111111-hoznartwp'],
     ['project:container-1111111111111-hoznartwp', 'project', 'container-1111111111111-hoznartwp'],
-    [
-      'library_node:container-1111111111111-hoznartwp',
-      'library_node',
-      'container-1111111111111-hoznartwp',
-    ],
   ])('keeps %s readable', (url, kind, id) => {
     expect(parseChipUrl(url)).toEqual({ kind, id });
   });

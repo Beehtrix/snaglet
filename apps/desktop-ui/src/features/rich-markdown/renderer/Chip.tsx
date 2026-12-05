@@ -14,7 +14,6 @@ import {
   setChipDragPayload,
   fallbackTitleForKind,
   isChipKind,
-  isRetiredKind,
   nodeToChipMarkdown,
   parseEntryChipId,
 } from '@desktop/utils/nodeChip';
@@ -80,7 +79,6 @@ function toWikiKind(kind: string): WikiNodeKind | null {
   const allowed: WikiNodeKind[] = [
     'page',
     'container',
-    'library_node',
     'thread',
     'thread_summary',
     'message',
@@ -132,15 +130,10 @@ export const Chip: FC<ChipProps> = ({
   // An archived table keeps its name and opens its (archived) pane.
   const liveTable = useLiveTableName(isTable ? nodeId : null);
   const tableUnavailable = isTable && liveTable.unavailable;
-  // A retired kind (`sketch-…`, `post-…`) has no row to open: it keeps its
-  // label and renders as unavailable.
-  const retired = isRetiredKind(kind);
-  const itemUnavailable = availability === 'unavailable' || retired;
+  const itemUnavailable = availability === 'unavailable';
   const itemArchived = availability === 'archived';
   const unavailable = tableUnavailable || liveEntry.unavailable || itemUnavailable;
   const entryName = liveEntry.name ?? (typeof title === 'string' ? title : '');
-  // A chip written with no label (`![](sketch-…)`, `[](doc-…)`) shows the
-  // kind's default title instead of an empty pill.
   const titleIsBlank = title == null || (typeof title === 'string' && title.trim() === '');
   // The link label as written, so a copied chip pastes back with it whole
   // (the shown title may drop a trailing range, see chipTitleWithoutRange).
@@ -170,7 +163,7 @@ export const Chip: FC<ChipProps> = ({
       ? `${baseClasses} md-chip-archived`
       : baseClasses;
   const stateTitle = itemUnavailable
-    ? `This ${retired ? kind : itemNoun} no longer exists`
+    ? `This ${itemNoun} no longer exists`
     : itemArchived
       ? `This ${itemNoun} is archived`
       : unavailable

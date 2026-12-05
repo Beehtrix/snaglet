@@ -29,7 +29,7 @@ describe('tokenizeQuery fallback splitter', () => {
 
   test('drops tokens shorter than 3 chars', () => {
     // 'to' gets dropped (len 2)
-    expect(tokenizeQuery('post_to_feed')).toEqual(['post', 'feed']);
+    expect(tokenizeQuery('move_to_project')).toEqual(['move', 'project']);
     expect(tokenizeQuery('a_b_create')).toEqual(['create']);
   });
 

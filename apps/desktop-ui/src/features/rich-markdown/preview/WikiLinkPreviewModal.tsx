@@ -57,7 +57,6 @@ import { getErrorMessage } from '@snaglet/shared/utils';
 export type WikiNodeKind =
   | 'page'
   | 'container'
-  | 'library_node'
   | 'thread'
   | 'thread_summary'
   | 'message'
@@ -107,7 +106,6 @@ type Loaded =
 const KIND_LABEL: Record<WikiNodeKind, string> = {
   page: 'Doc',
   container: 'Container',
-  library_node: 'Workspace node',
   thread: 'Thread',
   thread_summary: 'Thread summary',
   message: 'Message',
@@ -126,7 +124,6 @@ const KINDS_HOSTING_MAIN_VIEW: ReadonlySet<WikiNodeKind> = new Set<WikiNodeKind>
   'page',
   'thread',
   'container',
-  'library_node',
   'project',
   'agent',
   'tool',
@@ -139,7 +136,7 @@ const KindIcon: FC<{ kind: WikiNodeKind }> = ({ kind }) => {
   // A project is a container (category='project'); it draws the container
   // box with a star.
   if (kind === 'project') return <ProjectIcon />;
-  if (kind === 'container' || kind === 'library_node') return <BoxIcon />;
+  if (kind === 'container') return <BoxIcon />;
   if (kind === 'thread' || kind === 'thread_summary' || kind === 'message')
     return <ChatBubbleIcon />;
   if (kind === 'page') return <DocIcon />;
@@ -272,7 +269,7 @@ export const WikiLinkPreviewModal: FC<WikiLinkPreviewModalProps> = ({
         } else if (kind === 'memory') {
           const data = await memoriesApi.getById(id);
           if (!canceled) setState({ status: 'loaded', node: { kind: 'memory', data } });
-        } else if (kind === 'container' || kind === 'library_node' || kind === 'project') {
+        } else if (kind === 'container' || kind === 'project') {
           // Try the global tree first so the embedded ContainerView gets
           // real children; fall back to the bare record (children: []) if
           // the row lives in a project-scoped tree we don't have id for.

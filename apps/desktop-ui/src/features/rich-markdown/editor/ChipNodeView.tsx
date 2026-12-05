@@ -49,7 +49,6 @@ function toWikiKind(kind: string): WikiNodeKind | null {
   const allowed: WikiNodeKind[] = [
     'page',
     'container',
-    'library_node',
     'thread',
     'thread_summary',
     'message',

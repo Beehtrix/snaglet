@@ -9,7 +9,7 @@ export function isTableReferenceKind(value: unknown): value is TableReferenceKin
   return TABLE_REFERENCE_KINDS.some((kind) => kind === value);
 }
 
-/** `doc` / `docs`, `Board post` / `Board posts`, … */
+/** `doc` / `docs`, `image` / `images`, … */
 export function tableReferenceKindName(kind: TableReferenceKind, plural = false): string {
   const names = TABLE_REFERENCE_KIND_NAMES[kind];
   return plural ? names.plural : names.singular;

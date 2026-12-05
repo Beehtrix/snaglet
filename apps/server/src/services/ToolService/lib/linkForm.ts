@@ -14,7 +14,6 @@
 
 import { idPrefixAlternation, NODE_KIND } from '@snaglet/shared/constants/nodeKinds';
 
-/** Tools generate links to live items; readers also accept retired prefixes. */
 const OUTPUT_ID_PREFIXES = [
   NODE_KIND.THREAD_SUMMARY,
   NODE_KIND.CONTAINER,

@@ -337,7 +337,7 @@ describe('saved Board and prototypes panes', () => {
         layout: {
           kind: 'leaf',
           id: 'leaf-1',
-          selection: { kind: 'board', board_id: 'discussion-1', post_id: 'post-1' },
+          selection: { kind: 'board', board_id: 'discussion-1' },
           history: {
             entries: [
               { kind: 'board', board_id: null },

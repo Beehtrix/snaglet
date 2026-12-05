@@ -43,41 +43,6 @@ describe('syncContentRefLinks — doc ids', () => {
   });
 });
 
-describe('syncContentRefLinks — sketch- prefixed ids', () => {
-  const SKETCH_ID = 'sketch-1111111111111-aaaaaaaaa';
-
-  it('extracts a `[Title](sketch-…)` chip as an outgoing reference edge', () => {
-    syncContentRefLinks('doc-1', `[Login wireframe](${SKETCH_ID})`);
-    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [SKETCH_ID]);
-  });
-
-  it('extracts a bare `sketch-…` mention as an outgoing reference edge', () => {
-    syncContentRefLinks('doc-1', `see ${SKETCH_ID} for the layout`);
-    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [SKETCH_ID]);
-  });
-});
-
-describe('syncContentRefLinks — post- prefixed ids', () => {
-  const POST_ID = 'post-1111111111111-aaaaaaaaa';
-
-  it('extracts a `[Title](post-…)` chip as an outgoing reference edge', () => {
-    syncContentRefLinks('doc-1', `[Release plan](${POST_ID})`);
-    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [POST_ID]);
-  });
-
-  it('extracts a bare `post-…` mention as an outgoing reference edge', () => {
-    syncContentRefLinks('doc-1', `see ${POST_ID} on the board`);
-    expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', [POST_ID]);
-  });
-
-  it('records edges authored FROM a post body (posts are link sources too)', () => {
-    syncContentRefLinks(POST_ID, `context in [The plan](doc-1111111111111-bbbbbbbbb)`);
-    expect(mockReplaceOutgoing).toHaveBeenCalledWith(POST_ID, 'references', [
-      'doc-1111111111111-bbbbbbbbb',
-    ]);
-  });
-});
-
 describe('syncContentRefLinks — table: chips', () => {
   // Database tables are catalog rows, not nodes: a table chip is never a
   // `links` edge target, in either link form.
