@@ -14,11 +14,7 @@ import { Projects } from '@snaglet/db';
 import { Agents } from '@snaglet/db/tables/agents';
 import { Automations } from '@snaglet/db/tables/automations';
 import type { ToolRow } from '@snaglet/db';
-import {
-  isRecord,
-  readToolOp,
-  safeJsonParse,
-} from '@snaglet/shared/utils';
+import { isRecord, readToolOp, safeJsonParse } from '@snaglet/shared/utils';
 import { runWithActor } from '@server/realtime/actorContext';
 import { toolRegistry } from '@server/services/ToolService/ToolRegistry';
 import { toolExecutor } from '@server/services/ToolService/ToolExecutor';
@@ -224,9 +220,7 @@ class McpGatewayService {
       const external = toolOps.filter((candidate) =>
         isExternalOpAllowed(executionToolId, candidate)
       );
-      return denial(
-        `\`${op}\` is not an op of ${mcpName}; external ops: ${external.join(', ')}.`
-      );
+      return denial(`\`${op}\` is not an op of ${mcpName}; external ops: ${external.join(', ')}.`);
     }
     if (!isExternalOpAllowed(executionToolId, op)) {
       return denial(

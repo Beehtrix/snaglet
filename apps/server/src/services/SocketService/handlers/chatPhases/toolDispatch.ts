@@ -37,10 +37,7 @@ import { settingsService } from '@server/services/settings';
 import { toolSettings } from '@server/services/settings/categories/tool';
 import { LogsService } from '@server/services/LogsService';
 import { logsContent } from '@server/services/logContent';
-import {
-  getErrorMessage,
-  toSnakeCase,
-} from '@snaglet/shared/utils';
+import { getErrorMessage, toSnakeCase } from '@snaglet/shared/utils';
 import { extractActionParams } from '@server/services/ToolService/lib/extractActionParams';
 import { drainInjectablePeerMessages } from './peerInjection';
 import type { RunAgentTurnDeps } from './types';

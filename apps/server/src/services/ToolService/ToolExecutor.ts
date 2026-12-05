@@ -13,11 +13,7 @@ import type { ResolvedAgentTool } from '@server/services/AgentToolResolver';
 import type { ToolHandlerContext } from './types';
 import { toolRegistry } from './ToolRegistry';
 import { isRecord, asNonEmptyString, asStringArray } from '@snaglet/shared/utils/type-guards';
-import {
-  elapsedMs,
-  getErrorMessage,
-  toSnakeCase,
-} from '@snaglet/shared/utils';
+import { elapsedMs, getErrorMessage, toSnakeCase } from '@snaglet/shared/utils';
 import { serverConfig } from '@server/config';
 import { logger } from '@server/config/logger';
 import { formatMcpSuccess } from './lib/mcpResult';

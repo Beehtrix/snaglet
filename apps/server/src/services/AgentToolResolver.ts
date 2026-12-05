@@ -39,11 +39,7 @@ import {
   toolOpEnum,
 } from '@server/services/ToolService/lib/toolVisibility';
 import { resolveAgentToolPolicy } from '@server/services/ToolService/lib/agentToolPolicy';
-import {
-  getErrorMessage,
-  GUARDED_TOOL_KINDS,
-  TOOL_OP_PARAM,
-} from '@snaglet/shared/utils';
+import { getErrorMessage, GUARDED_TOOL_KINDS, TOOL_OP_PARAM } from '@snaglet/shared/utils';
 
 const NO_ACTIVE_BUILTINS: ReadonlySet<string> = new Set();
 

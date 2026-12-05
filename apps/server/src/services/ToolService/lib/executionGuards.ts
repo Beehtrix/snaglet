@@ -55,7 +55,6 @@ const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   ask: 11 * 60_000,
 };
 
-
 /**
  * Executor guard for the shell family: the 4 h shell ceiling
  * (SHELL_TIMEOUT_CEILING_MS in shellGuardrails, which imports this module, so
