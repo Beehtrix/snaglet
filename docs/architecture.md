@@ -414,7 +414,7 @@ Agents are not tree nodes, so they have their own event: `agent.updated`
 changed, `skills` for the agent's general skills, or `created` / `deleted`) and `updatedAt`, the
 agent row's revision after the write. It carries no field values: receivers refetch the agent.
 Every write that changes an agent sends it, whichever path made it: the agent pane, the
-`update_agent` tool, the tool assignment routes, an "Always allow" answer
+`agent` tool, the tool assignment routes, an "Always allow" answer
 (`services/agentToolAllowList.ts`), credential and MCP server changes, and skill assignments. A
 new agent write path must send it too. Use `emitAgentRowChanges` with the row read back after the
 write, so the revision is the new one; leave the revision out when the write does not bump

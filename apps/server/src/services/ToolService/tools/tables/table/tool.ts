@@ -54,8 +54,7 @@ const OPS: Record<string, ToolHandler> = {
 
 /**
  * table(op): one core noun tool over the custom-table handlers: read, write,
- * schema, delete, fields and query (the old ids table_read, table_write,
- * table_schema and table_delete map to their ops).
+ * schema, delete, fields and query.
  */
 const tool: ToolHandler = async (input, settings, context) => {
   const op = typeof input.op === 'string' ? input.op : undefined;

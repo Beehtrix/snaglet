@@ -23,14 +23,13 @@
  */
 
 import type { ToolOverride } from '@snaglet/shared/types';
-import { GUARDED_TOOL_KINDS, isRetiredToolId } from '@snaglet/shared/utils';
+import { GUARDED_TOOL_KINDS } from '@snaglet/shared/utils';
 import { toolRegistry } from '../ToolRegistry';
 import { logger } from '@server/config/logger';
 
 /**
  * Resolve the guarded tool ids: call-time-guarded kinds ∪ destructive
- * definitions, without old ids that have no definition of their own (see the
- * module header). Sorted for stable persistence/test output.
+ * definitions. Sorted for stable persistence/test output.
  *
  * Best-effort on the registry half: agent creation must not fail because tool
  * discovery hiccupped, so a registry error degrades to the (static, shared)
@@ -38,17 +37,15 @@ import { logger } from '@server/config/logger';
  */
 export async function getGuardedToolIds(): Promise<string[]> {
   const ids = new Set<string>(Object.keys(GUARDED_TOOL_KINDS));
-  const live = new Set<string>();
   try {
     await toolRegistry.load();
     for (const [toolId, def] of Object.entries(toolRegistry.getAllDefinitions())) {
-      live.add(toolId);
       if (def.destructive || (def.destructiveOps?.length ?? 0) > 0) ids.add(toolId);
     }
   } catch (err) {
     logger.warn('[guardedTools] registry load failed — guarded set degrades to static kinds', err);
   }
-  return [...ids].filter((id) => !isRetiredToolId(id, live)).sort();
+  return [...ids].sort();
 }
 
 /**
