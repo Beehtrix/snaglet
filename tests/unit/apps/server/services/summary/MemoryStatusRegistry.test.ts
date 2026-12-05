@@ -33,7 +33,7 @@ describe('thread statuses', () => {
     expect(info).toHaveBeenCalledTimes(1);
 
     setThreadMemoryStatus('t1', 'a1', { state: 'active' });
-    setThreadMemoryStatus('t1', 'a1', { state: 'inactive', reason: 'daily-cap-reached' });
+    setThreadMemoryStatus('t1', 'a1', { state: 'inactive', reason: 'quality-floor' });
     expect(info).toHaveBeenCalledTimes(2); // re-logged after recovery
   });
 
