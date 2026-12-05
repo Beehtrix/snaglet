@@ -181,23 +181,6 @@ class AgentActivityLogModelClass extends Model<
     return rows.reverse();
   }
 
-  /** The newest row of one tool that an agent logged in a thread, or null. */
-  async getLatestByTool(
-    threadId: string,
-    agentId: string,
-    tool: string
-  ): Promise<AgentActivityLogRow | null> {
-    const rows = await this.query<AgentActivityLogRow>(
-      `SELECT a.* FROM agent_activity_log a
-         JOIN runs r ON r.id = a.run_id
-        WHERE r.thread_id = $1 AND a.agent_id = $2 AND a.tool = $3
-        ORDER BY a.created_at DESC, a.id DESC
-        LIMIT 1`,
-      [threadId, agentId, tool]
-    );
-    return rows[0] ?? null;
-  }
-
   /**
    * Hard-delete every activity row attached to a thread's runs. Must run before
    * Runs.deleteByThread — the run_id FK is ON DELETE SET NULL, so deleting runs
