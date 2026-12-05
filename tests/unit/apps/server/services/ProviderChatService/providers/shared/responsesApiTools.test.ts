@@ -195,6 +195,58 @@ describe('Responses optional tool fields', () => {
   });
 });
 
+describe('system prompt placement', () => {
+  const send = async (placement?: 'instructions' | 'first-message', modelId = 'gpt-6.2-astra') => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(sseStream([JSON.stringify({ type: 'response.completed', response: {} })]), {
+        status: 200,
+      })
+    );
+    try {
+      await callResponsesEndpoint({
+        url: 'https://example.invalid/codex/responses',
+        headers: {},
+        agent: { id: 'test-agent', modelId, systemPrompt: 'Be brief.' } as SnagletAgent,
+        messages: [
+          { role: 'user', content: 'First' },
+          { role: 'assistant', content: 'Reply' },
+        ],
+        providerLabel: 'codex',
+        ...(placement ? { systemPromptPlacement: placement } : {}),
+      });
+      return JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as {
+        instructions?: string;
+        input: { role?: string; content?: { type: string; text: string }[] }[];
+      };
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  };
+
+  it('sends the system prompt as the first developer item and no instructions field', async () => {
+    const body = await send('first-message');
+    expect(body).not.toHaveProperty('instructions');
+    expect(body.input[0]).toEqual({
+      role: 'developer',
+      content: [{ type: 'input_text', text: 'Be brief.' }],
+    });
+    expect(body.input.slice(1).map((item) => item.role)).toEqual(['user', 'assistant']);
+  });
+
+  it('builds the same request for any model id, including one it has never seen', async () => {
+    const known = await send('first-message', 'gpt-5.4');
+    const unseen = await send('first-message', 'some-future-model');
+    expect(unseen.input).toEqual(known.input);
+    expect(unseen).not.toHaveProperty('instructions');
+  });
+
+  it('keeps the instructions field by default', async () => {
+    const body = await send();
+    expect(body.instructions).toBe('Be brief.');
+    expect(body.input.map((item) => item.role)).toEqual(['user', 'assistant']);
+  });
+});
+
 describe('toResponsesInputItems — replayed tool_use names', () => {
   it('sanitizes the poison arrow name but correlates by call_id', () => {
     const s = makeSanitizer(['database_query']);

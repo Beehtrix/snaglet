@@ -274,6 +274,9 @@ export async function chatCodex(
     onChunk,
     providerLabel: 'codex',
     instructions: agent.systemPrompt || CODEX_DEFAULT_INSTRUCTIONS,
+    // Every Codex model, with no model list: a model added later gets the
+    // same request shape.
+    systemPromptPlacement: 'first-message',
     errorTransform: (msg) => handleCodexChatError(agent, agent.modelId ?? '', msg),
     // The Codex CLI sends prompt_cache_key to this backend too.
     promptCacheKey: openAIPromptCacheKey(agent.id),

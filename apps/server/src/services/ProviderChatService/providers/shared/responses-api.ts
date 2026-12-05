@@ -264,7 +264,7 @@ type ResponsesContentPart =
   | { type: 'input_image'; image_url: string };
 
 type ResponsesMessageItem = {
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'developer';
   content: ResponsesContentPart[];
 };
 
@@ -693,8 +693,16 @@ export interface CallResponsesEndpointArgs {
   providerLabel: string;
   /** Optional override: model id sent in the body. Defaults to `agent.modelId`. */
   modelId?: string;
-  /** Optional override: instructions sent in the body. Defaults to `agent.systemPrompt`. */
+  /** Optional override: the system prompt. Defaults to `agent.systemPrompt`. */
   instructions?: string;
+  /**
+   * Where the system prompt goes. `first-message` sends it as the first
+   * `developer` item of `input` and omits `instructions`, so it sits in the
+   * cached prefix on every model: some models place a top-level
+   * `instructions` after `input`, where it is never cached. Defaults to
+   * `instructions`.
+   */
+  systemPromptPlacement?: 'instructions' | 'first-message';
   /**
    * Optional transform applied to the upstream error message before it's
    * wrapped in `new Error(...)`. Lets the provider quarantine bad models,
@@ -718,6 +726,7 @@ export async function callResponsesEndpoint({
   providerLabel,
   modelId,
   instructions,
+  systemPromptPlacement = 'instructions',
   errorTransform,
   promptCacheKey,
 }: CallResponsesEndpointArgs): Promise<ProviderChatResult> {
@@ -730,16 +739,24 @@ export async function callResponsesEndpoint({
   const toolList = options?.tools ?? [];
   for (const tool of toolList) sanitizer.sanitize(tool.id);
 
-  const inputItems = messages.flatMap((m) => toResponsesInputItems(m, sanitizer));
   const resolvedModel = modelId ?? agent.modelId ?? '';
   const resolvedInstructions = instructions ?? agent.systemPrompt ?? DEFAULT_RESPONSES_INSTRUCTIONS;
+  const systemFirst = systemPromptPlacement === 'first-message';
+  const systemItem: ResponsesInputItem = {
+    role: 'developer',
+    content: [{ type: 'input_text', text: resolvedInstructions }],
+  };
+  const inputItems = [
+    ...(systemFirst ? [systemItem] : []),
+    ...messages.flatMap((m) => toResponsesInputItems(m, sanitizer)),
+  ];
 
   const body: Record<string, unknown> = {
     model: resolvedModel,
     store: false,
     stream: true,
     input: inputItems,
-    instructions: resolvedInstructions,
+    ...(systemFirst ? {} : { instructions: resolvedInstructions }),
     text: { verbosity: 'medium' },
   };
   if (promptCacheKey) body.prompt_cache_key = promptCacheKey;

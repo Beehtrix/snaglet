@@ -129,6 +129,26 @@ describe('codex prompt cache key', () => {
   });
 });
 
+describe('codex system prompt placement', () => {
+  it.each(['gpt-5.4', 'gpt-6.2-astra', 'some-future-model'])(
+    'sends the system prompt as the first message for %s',
+    async (modelId) => {
+      getFullCredentialById.mockResolvedValue({
+        id: 'cred-1',
+        authType: 'oauth',
+        encryptedSecret: 'access-token',
+        metadataJson: { refresh_token: 'rt', account_id: 'acc', expires: Date.now() + 3_600_000 },
+      });
+
+      await chatCodex(makeAgent(modelId), []);
+
+      expect(responses).toHaveBeenLastCalledWith(
+        expect.objectContaining({ systemPromptPlacement: 'first-message' })
+      );
+    }
+  );
+});
+
 describe('codex refresh-token import from ~/.codex/auth.json', () => {
   it('adopts the CLI refresh token when the credential has none, then refreshes', async () => {
     getFullCredentialById.mockResolvedValue({
