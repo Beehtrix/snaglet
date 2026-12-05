@@ -458,8 +458,8 @@ below apply to all three.
   relevance floor that needs reranker scores does not apply
   (`services/reranking/reorderByRerank.ts`).
 - Callers pass kinds, scope, time range and ordering as parameters. A few fixed parsers read the
-  query text: time phrases ("next month") in table-row search, a trailing `in "Project"` scope in
-  the palette, and a thread-recall trigger in the agent's semantic lane.
+  query text: time phrases ("next month") in table-row search and a trailing `in "Project"` scope
+  in the palette.
 - Table rows are searched by keyword across custom tables
   (`packages/db/tables/table_entries/entrySearch.ts`) and, for tables with it on, by meaning
   (`table_semantic_search`, `table_entry_embeddings`). It is on by default up to 10,000 rows

@@ -216,8 +216,7 @@ export function appendFileFallback(
  * DEFAULT_SEARCH_KINDS), so a code-ish query (isCodeishQuery) with no explicit
  * `kinds` fires this ADDITIONAL, file-only search. Its hits merge as a separate
  * labeled section (renderFileLane) — the shared pool itself never contains files
- * (pool flooding is the disease). Mirrors thread_recall's "own channel for a kind
- * that would otherwise drown" precedent, but keeps files out of the fused pool.
+ * (pool flooding is the disease).
  *
  * The lane matches the caller's channel: semantic/hybrid callers get the semantic
  * file channel (chunk-offset "grep with semantics"); default (keyword) callers get
