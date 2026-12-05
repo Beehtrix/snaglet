@@ -113,7 +113,7 @@ describe('codex deactivation', () => {
 });
 
 describe('codex prompt cache key', () => {
-  it('sends the per-agent prompt_cache_key to the Codex backend', async () => {
+  it('sends the per-agent prompt_cache_key when the call has no thread', async () => {
     getFullCredentialById.mockResolvedValue({
       id: 'cred-1',
       authType: 'oauth',
@@ -126,6 +126,46 @@ describe('codex prompt cache key', () => {
     expect(responses).toHaveBeenCalledWith(
       expect.objectContaining({ promptCacheKey: openAIPromptCacheKey('agent-codex') })
     );
+  });
+});
+
+describe('codex session id', () => {
+  const oauth = () =>
+    getFullCredentialById.mockResolvedValue({
+      id: 'cred-1',
+      authType: 'oauth',
+      encryptedSecret: 'access-token',
+      metadataJson: { refresh_token: 'rt', account_id: 'acc', expires: Date.now() + 3_600_000 },
+    });
+  const lastCall = () =>
+    responses.mock.calls[responses.mock.calls.length - 1]![0] as {
+      headers: Record<string, string>;
+      promptCacheKey: string;
+    };
+
+  it('sends one session id per agent per thread, also used as the cache key', async () => {
+    oauth();
+    await chatCodex(makeAgent('gpt-6.2-astra'), [], undefined, { threadId: 'thread-a' });
+    const first = lastCall();
+    await chatCodex(makeAgent('gpt-6.2-astra'), [], undefined, { threadId: 'thread-a' });
+    const again = lastCall();
+    await chatCodex(makeAgent('gpt-6.2-astra'), [], undefined, { threadId: 'thread-b' });
+    const other = lastCall();
+
+    expect(first.headers['session-id']).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+    );
+    expect(first.promptCacheKey).toBe(first.headers['session-id']);
+    expect(again.headers['session-id']).toBe(first.headers['session-id']);
+    expect(other.headers['session-id']).not.toBe(first.headers['session-id']);
+    expect(first.headers['session-id']).not.toContain('thread-a');
+  });
+
+  it('sends no session id and keeps the per-agent key when there is no thread', async () => {
+    oauth();
+    await chatCodex(makeAgent('gpt-6.2-astra'), []);
+    expect(lastCall().headers).not.toHaveProperty('session-id');
+    expect(lastCall().promptCacheKey).toBe(openAIPromptCacheKey('agent-codex'));
   });
 });
 
