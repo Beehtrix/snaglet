@@ -328,36 +328,6 @@ describe('saved MCP singleton panes', () => {
 });
 
 describe('saved panes with unsupported kinds', () => {
-  it('drops a saved discussion pane and its history, since there is no Board', () => {
-    window.localStorage.setItem(
-      LAYOUT_STORAGE_KEY,
-      JSON.stringify({
-        version: LAYOUT_STORAGE_VERSION,
-        activeLeafId: 'leaf-1',
-        layout: {
-          kind: 'leaf',
-          id: 'leaf-1',
-          selection: { kind: 'board', board_id: 'discussion-1', post_id: 'post-1' },
-          history: {
-            entries: [
-              { kind: 'board', board_id: null },
-              { kind: 'board', board_id: 'discussion-1' },
-            ],
-            index: 1,
-          },
-        },
-      })
-    );
-
-    expect(loadPersistedDashboard()).toMatchObject({
-      layout: {
-        kind: 'leaf',
-        selection: null,
-        history: { entries: [], index: -1 },
-      },
-    });
-  });
-
   it('keeps the surviving history entries when other panes are unsupported', () => {
     window.localStorage.setItem(
       LAYOUT_STORAGE_KEY,
@@ -369,12 +339,8 @@ describe('saved panes with unsupported kinds', () => {
           id: 'leaf-1',
           selection: { kind: 'calendar' },
           history: {
-            entries: [
-              { kind: 'board', board_id: null },
-              { kind: 'unknown-pane' },
-              { kind: 'calendar' },
-            ],
-            index: 2,
+            entries: [{ kind: 'unknown-pane' }, { kind: 'calendar' }],
+            index: 1,
           },
         },
       })
