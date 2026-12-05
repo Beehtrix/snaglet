@@ -20,10 +20,6 @@ export { API_ROUTES } from './api';
 // WebSocket types
 export type {
   WsMessage,
-  WsSubscribeMessage,
-  WsSubscribeAck,
-  WsConnectedMessage,
-  WsErrorMessage,
   WsMessageHandler,
   VisionSessionSource,
   VisionSessionPhase,
@@ -106,32 +102,13 @@ export type {
 // Socket relay message types
 export type {
   SocketSessionCreateMsg,
-  SocketChatSendMsg,
-  SocketChatAbortMsg,
-  SocketAgentsListMsg,
   SocketSessionCreatedMsg,
-  SocketChatMessageCreatedMsg,
   SocketChatMessageUpdatedMsg,
-  SocketAgentTypingMsg,
   SocketAgentStatusMsg,
-  SocketAgentContinuingMsg,
-  SocketAgentModelMsg,
-  SocketDeltaMsg,
   SocketDoneMsg,
-  SocketAgentsMsg,
-  SocketToolCallMsg,
-  SocketToolResultMsg,
-  SocketToolConfirmMsg,
-  SocketThinkingChunkMsg,
-  SocketRunUsageMsg,
   RunTokenUsagePayload,
   RunErrorKind,
   SocketErrorMsg,
-  SocketThreadCompactMsg,
-  SocketThreadCompactStartedMsg,
-  SocketThreadCompactProgressMsg,
-  SocketThreadCompactCompleteMsg,
-  SocketThreadCompactErrorMsg,
   SocketThreadMemoryExtractionMsg,
 } from './socket';
 
