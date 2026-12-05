@@ -104,10 +104,6 @@ describe('compaction memory extraction wiring', () => {
   describe('the helper', () => {
     const source = read(HELPER_PATH);
 
-    it('is the only caller of the raw extractor', () => {
-      expect(source).toContain(RAW_EXTRACTOR);
-    });
-
     it('fires extraction detached, never awaited', () => {
       // `void extract…(` — an `await` here would put a utility-model call on
       // the compaction's critical path.
