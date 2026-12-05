@@ -730,14 +730,9 @@ export const summaryService = {
         `model: ${resolved.providerId}/${resolved.modelId}, source: ${resolved.source})`
     );
 
-    // Guardrail bookkeeping + visible memory status.
+    // Guardrail bookkeeping; an active outcome re-arms the inactive log.
     recordSummaryGeneration(input.threadId, input.agentId);
-    setThreadMemoryStatus(input.threadId, input.agentId ?? null, {
-      state: 'active',
-      providerId: resolved.providerId,
-      modelId: resolved.modelId,
-      source: resolved.source,
-    });
+    setThreadMemoryStatus(input.threadId, input.agentId ?? null, { state: 'active' });
 
     return {
       status: 'generated',
