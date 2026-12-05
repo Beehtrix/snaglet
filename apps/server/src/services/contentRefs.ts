@@ -9,29 +9,25 @@
  * routes and the workspace agent tools.
  */
 
+import { AGENT_ID_PREFIX, LEGACY_ID_PREFIX, NODE_KIND } from '@snaglet/shared/constants/nodeKinds';
 import { LINK_LABEL_SOURCE, splitDocRef, TOOL_ID_SOURCE } from '@snaglet/shared/utils';
 import { Links } from '@snaglet/db/tables/links';
 import { logger } from '@server/config/logger';
 
 /** These scheme links target bare UUIDs. */
-const UUID_SCHEME_LINK_TYPES = ['doc', 'thread'] as const;
+const UUID_SCHEME_LINK_TYPES = [NODE_KIND.DOC, NODE_KIND.THREAD] as const;
 
-/**
- * Node id prefixes. Longer prefixes (`thread_summary`) must come before
- * shorter ones (`thread`) so the alternation doesn't short-match.
- * Agent ids also appear in chips.
- */
 const NODE_TYPE_PREFIXES = [
-  'thread_summary',
-  'container',
-  'message',
-  'memory',
-  'thread',
-  'agent',
-  'image',
-  'tool',
-  'doc',
-] as const;
+  NODE_KIND.THREAD_SUMMARY,
+  NODE_KIND.CONTAINER,
+  NODE_KIND.MESSAGE,
+  NODE_KIND.MEMORY,
+  NODE_KIND.THREAD,
+  AGENT_ID_PREFIX,
+  NODE_KIND.IMAGE,
+  NODE_KIND.TOOL,
+  NODE_KIND.DOC,
+];
 
 const UUID_RE_SOURCE =
   '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
@@ -51,7 +47,7 @@ const UUID_SCHEME_LINK_RE = new RegExp(
  * Capture groups: [1] = display title, [2] = full prefixed id.
  */
 const PREFIXED_NODE_LINK_RE = new RegExp(
-  `\\[([^\\]]+)\\]\\((?:(?:${[...NODE_TYPE_PREFIXES, 'project'].join('|')}):)?((?:${NODE_TYPE_PREFIXES.join('|')})-[^)\\s]+)\\)`,
+  `\\[([^\\]]+)\\]\\((?:(?:${[...NODE_TYPE_PREFIXES, LEGACY_ID_PREFIX.PROJECT].join('|')}):)?((?:${NODE_TYPE_PREFIXES.join('|')})-[^)\\s]+)\\)`,
   'g'
 );
 

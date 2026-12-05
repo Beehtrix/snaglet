@@ -29,7 +29,6 @@ export type NodeType =
   | 'memory'
   | 'thread_summary'
   | 'image'
-  | 'discussion'
   | 'calendar_event'
   | 'tool'
   | 'file';

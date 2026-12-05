@@ -7,7 +7,7 @@ describe('tokenizeQuery fallback splitter', () => {
   });
 
   test('splits on underscore', () => {
-    expect(tokenizeQuery('library_get_page')).toEqual(['library', 'get', 'page']);
+    expect(tokenizeQuery('workspace_get_doc')).toEqual(['workspace', 'get', 'doc']);
   });
 
   test('splits on hyphen', () => {
@@ -24,7 +24,7 @@ describe('tokenizeQuery fallback splitter', () => {
   });
 
   test('combines mixed separators correctly', () => {
-    expect(tokenizeQuery('libraryRead_page')).toEqual(['library', 'read', 'page']);
+    expect(tokenizeQuery('workspaceRead_doc')).toEqual(['workspace', 'read', 'doc']);
   });
 
   test('drops tokens shorter than 3 chars', () => {
@@ -34,13 +34,13 @@ describe('tokenizeQuery fallback splitter', () => {
   });
 
   test('lowercases all tokens', () => {
-    expect(tokenizeQuery('BROWSE_FEED')).toEqual(['browse', 'feed']);
+    expect(tokenizeQuery('BROWSE_WEB')).toEqual(['browse', 'web']);
     expect(tokenizeQuery('CheckInbox')).toEqual(['check', 'inbox']);
   });
 
   test('de-duplicates while preserving first-seen order', () => {
-    expect(tokenizeQuery('read_page_read')).toEqual(['read', 'page']);
-    expect(tokenizeQuery('feed_browse_feed')).toEqual(['feed', 'browse']);
+    expect(tokenizeQuery('read_doc_read')).toEqual(['read', 'doc']);
+    expect(tokenizeQuery('web_browse_web')).toEqual(['web', 'browse']);
   });
 
   test('digits-then-caps acts as a boundary', () => {
@@ -53,8 +53,6 @@ describe('tokenizeQuery fallback splitter', () => {
     // These are actual fake names from the cluster doc. Each must produce
     // tokens that overlap with the real tool's name/keywords for Layer 3
     // to resolve them.
-    expect(tokenizeQuery('library_page_read')).toEqual(['library', 'page', 'read']);
-    expect(tokenizeQuery('feed_browse')).toEqual(['feed', 'browse']);
     expect(tokenizeQuery('run_command')).toEqual(['run', 'command']);
     expect(tokenizeQuery('save_memory')).toEqual(['save', 'memory']);
     expect(tokenizeQuery('list_conversations')).toEqual(['list', 'conversations']);

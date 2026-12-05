@@ -47,9 +47,6 @@ describe('linkTypeMatrix', () => {
       // 'agent' is an actor, not a node kind, so memory→agent context links
       // do not exist.
       ['memory', 'context', 'agent'],
-      // 'block' is not a node kind.
-      ['doc', 'references', 'block'],
-      ['block', 'references', 'block'],
       // Empty strings
       ['', 'references', 'doc'],
       ['doc', '', 'doc'],

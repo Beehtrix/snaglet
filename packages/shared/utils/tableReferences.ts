@@ -22,7 +22,7 @@ export function tableReferenceKindArticle(kind: TableReferenceKind): string {
 }
 
 /** Chip href schemes that may wrap a Snaglet item id (`project:container-…`, `doc:<uuid>`). */
-const ITEM_SCHEMES = /^(?:doc|project|container|thread|image|post|agent):(.+)$/;
+const ITEM_SCHEMES = /^(?:doc|project|container|thread|image|agent):(.+)$/;
 
 /** A chip: `[label](href)`, the label's brackets and backslashes escaped. */
 const CHIP = /\[((?:\\.|[^\]\\])*)\]\(([^()\s]+)\)/y;

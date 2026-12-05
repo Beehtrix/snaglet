@@ -14,8 +14,7 @@ CREATE TYPE public.node_type AS ENUM (
     'file',
     'image',
     'tool',
-    'calendar_event',
-    'discussion'
+    'calendar_event'
 );
 
 -- The cast fails transactionally rather than deleting or remapping unexpected rows.

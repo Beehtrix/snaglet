@@ -25,8 +25,6 @@ export const LINK_NODE_TYPES = [
   'thread_summary',
   'message',
   'memory',
-  // 'agent', 'block' and 'project' are not link node types: agents
-  // are actors, not nodes, so a link can never resolve to one.
 ] as const;
 export type LinkNodeType = (typeof LINK_NODE_TYPES)[number];
 

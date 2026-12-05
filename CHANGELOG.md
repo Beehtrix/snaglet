@@ -9,7 +9,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Workspace links and saved panes recognize only supported kinds; documents use `doc:` for scheme links; project links are unchanged.
+- Workspace links and saved panes recognize only supported kinds; documents use `doc:` for scheme links; project links are unchanged. Upgrades refuse incompatible node or activity rows without changing stored data.
 
 - The Google model provider is now named **Gemini** in Providers, the model picker and first-run
   setup, so it is not mistaken for the Google Workspace integration. Agents and saved keys on it

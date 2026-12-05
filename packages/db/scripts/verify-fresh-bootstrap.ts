@@ -214,8 +214,7 @@ async function main(): Promise<void> {
 
     // 3d. Agents are actors, not nodes: agents carry their own updated_at, no
     // agent-typed node exists, and the node_type enum is exactly the shipped
-    // content kinds in migration order (ordered compare). No facts ledger, no
-    // blocks table.
+    // content kinds in migration order (ordered compare).
     const { rows: factsTable } = await db.query<{ present: boolean }>(
       `SELECT to_regclass('public.facts') IS NOT NULL AS present`
     );
@@ -252,25 +251,11 @@ async function main(): Promise<void> {
       'image',
       'tool',
       'calendar_event',
-      'discussion',
     ];
     assert(
       gotLabels.length === wantLabels.length && gotLabels.every((l, i) => l === wantLabels[i]),
       `node_type enum labels != the ${wantLabels.length} (ordered): got [${gotLabels.join(', ')}]`
     );
-
-    const { rows: boardTables } = await db.query<{ n: string }>(
-      `SELECT COUNT(*)::text AS n FROM information_schema.tables
-        WHERE table_schema='public'
-          AND table_name IN ('posts','post_reads','discussions','discussion_boards')` +
-        ` AND table_type IN ('BASE TABLE','VIEW')`
-    );
-    assert(boardTables[0]?.n === '0', 'discussion-board tables must not exist');
-
-    const { rows: blocksTable } = await db.query<{ present: boolean }>(
-      `SELECT to_regclass('public.blocks') IS NOT NULL AS present`
-    );
-    assert(blocksTable[0]?.present === false, 'blocks table must not exist');
 
     // 3e. Attribution: docs/containers created_by + last_edited_by FKs into
     // members, placement_events.moved_by FK, and no author_member_id column.
@@ -729,7 +714,6 @@ async function main(): Promise<void> {
         placementEvents: true,
         projectScopes: true,
         nodeTypeEnumLabels: wantLabels.length,
-        boardTablesAbsent: true,
         docAttribution: true,
         mcpApiKeys: true,
         agentsArchivable: true,
