@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { buildCommandEnv } from '@server/services/ToolService/lib/buildSafeEnv';
 
 const sysctl = promisify(execFile);
 const MIN_AVAILABLE_BYTES = 512 * 1024 * 1024;
@@ -16,6 +17,7 @@ export async function isMemoryLow(signal: AbortSignal): Promise<boolean> {
         {
           signal,
           timeout: 1_000,
+          env: buildCommandEnv(),
         }
       );
       const pressure = Number(stdout.trim());
