@@ -410,7 +410,7 @@ export async function processChatSend(
         // Compute before insert: the emptiness gate (count === 0) must see
         // the thread before this first message lands.
         const computedInjection = await computePersistedInjection(session.threadId);
-        // Fold optional metadata: retrieval opener pack (computedInjection, the
+        // Fold optional metadata: the first-message injection (computedInjection, the
         // empty-thread project lineage) + a caller-supplied injection (voice
         // barge-in "heard up to" marker) + the voice-origin stamp. The two
         // injection sources never coexist in practice — the lineage opener only
