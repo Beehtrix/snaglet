@@ -623,9 +623,9 @@ const LoadedBody: FC<{
   if (node.kind === 'memory') {
     const m = node.data;
     return (
-      <div className={styles.postBody}>
+      <div className={styles.metadataBody}>
         <MemoryMetaLine memory={m} />
-        <div className={styles.postContent}>
+        <div className={styles.markdownContent}>
           <MarkdownToggleView content={m.content} />
         </div>
       </div>
@@ -639,8 +639,8 @@ const LoadedBody: FC<{
   // skipped.
   const s = node.data;
   return (
-    <div className={styles.postBody}>
-      <div className={styles.taskMetaGrid}>
+    <div className={styles.metadataBody}>
+      <div className={styles.summaryMetaGrid}>
         <div className={styles.metaRow}>
           <span className={styles.metaLabel}>Version</span>
           <span className={styles.metaValue}>
@@ -683,7 +683,7 @@ const LoadedBody: FC<{
           </div>
         ) : null}
       </div>
-      <div className={styles.postContent}>
+      <div className={styles.markdownContent}>
         <MarkdownToggleView content={s.summaryText} />
       </div>
     </div>

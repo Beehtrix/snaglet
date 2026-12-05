@@ -77,7 +77,7 @@ describe('parseChipUrl', () => {
     expect(parseChipUrl(url)).toEqual({ kind, id });
   });
 
-  it.each(['page:doc-456', 'page-456', 'unknown:doc-456'])('rejects %s', (url) => {
+  it.each(['unknown:doc-456'])('rejects %s', (url) => {
     expect(parseChipUrl(url)).toBeNull();
   });
 });

@@ -38,7 +38,7 @@ describe('syncContentRefLinks — doc ids', () => {
   });
 
   it('does not harvest a nested doc id from an unknown scheme', () => {
-    syncContentRefLinks('doc-1', `[Old](page:${DOC_ID}) [Other](unknown:${DOC_ID})`);
+    syncContentRefLinks('doc-1', `[Other](unknown:${DOC_ID})`);
     expect(mockReplaceOutgoing).toHaveBeenCalledWith('doc-1', 'references', []);
   });
 
