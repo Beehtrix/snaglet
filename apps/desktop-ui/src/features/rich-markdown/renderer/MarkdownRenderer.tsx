@@ -89,9 +89,6 @@ interface MarkdownRendererProps {
    *  Default false: read-only renderings (chat messages, previews, a
    *  transclusion's content) show no edit controls on their chips. */
   showIncludeToggle?: boolean;
-  /** Called from a chip's "×" button to strip it from the source. The button
-   *  shows only when this is set. */
-  onChipRemove?: (href: string) => void;
   /** Transclusion nesting depth, 0 at the top. At MAX_TRANSCLUSION_DEPTH, transclusions
    *  render as chips so self-including docs can't recurse forever. */
   depth?: number;
@@ -113,7 +110,6 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
   className,
   onConvertIncludeToLink,
   showIncludeToggle = false,
-  onChipRemove,
   depth = 0,
   onCheckboxToggle,
 }) => {
@@ -196,7 +192,6 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
             href={href!}
             title={children as ReactNode}
             showIncludeToggle={showIncludeToggle}
-            onRemove={onChipRemove}
           />
         );
       },
@@ -241,7 +236,6 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
                   ? (liveTitle) => onConvertIncludeToLink(src!, liveTitle)
                   : undefined
               }
-              onRemove={onChipRemove ? () => onChipRemove(src!) : undefined}
             />
           );
         }
@@ -254,7 +248,6 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
             title={alt ?? ''}
             include
             showIncludeToggle={showIncludeToggle}
-            onRemove={onChipRemove}
           />
         );
       },
@@ -344,7 +337,6 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
     [
       onConvertIncludeToLink,
       showIncludeToggle,
-      onChipRemove,
       depth,
       onCheckboxToggle,
       renderFileLink,
