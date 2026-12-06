@@ -250,11 +250,11 @@
   }
 }
 
-// Per-agent memories and summaries lists and the agent detail form, shown in
+// Per-agent memories list and the agent detail form, shown in
 // the agent's popover above the composer (ThreadAvatars).
 
-// Context list — full-width view that replaces the detail form when a
-// Memories / Summaries nav button is active. Fills the body; the inner
+// Memories list — full-width view that replaces the detail form when the
+// Memories nav button is active. Fills the body; the inner
 // list caps its own width for readability on wide panes.
 .agentsMemoriesPanel {
   flex: 1;
@@ -303,7 +303,7 @@
 }
 
 // Brief highlight pulse when the row was scrolled into view by a
-// deep-link from the WorkspaceTree (memory / summary leaf click). The
+// deep-link from the WorkspaceTree (memory leaf click). The
 // class is added by the panel's scroll-to-focus effect and removed
 // ~1.6s later; the animation fades out the brand border so the user's
 // eye lands on the right row without a sticky highlight after.
