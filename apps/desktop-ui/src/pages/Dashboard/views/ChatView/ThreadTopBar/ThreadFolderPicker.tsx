@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FC } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useId, useRef, useState, type FC } from 'react';
 import { Button, TextInput } from '@desktop/components';
 import { FolderIcon } from '@desktop/components/Icons';
-import { useAnchoredPosition, usePopover } from '@desktop/components/Popover';
 import { socketClient } from '@desktop/socket';
 import { threadsApi, type ThreadWorkingDirectory } from '@desktop/utils/api';
 import { onLibraryEvent } from '@desktop/utils/workspaceEvents';
 import { getErrorMessage } from '@snaglet/shared/utils';
+import { AnchoredDialog } from '../AnchoredDialog';
 import styles from './ThreadTopBar.module.scss';
 
 const SOURCE_LABEL: Record<ThreadWorkingDirectory['source'], string> = {
@@ -14,8 +13,6 @@ const SOURCE_LABEL: Record<ThreadWorkingDirectory['source'], string> = {
   project: 'The project folder (default)',
   home: 'Snaglet home (default)',
 };
-
-const SURFACE_WIDTH = 340;
 
 function folderName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
@@ -26,24 +23,22 @@ interface ThreadFolderPickerProps {
 }
 
 /**
- * The folder this thread's agents start in when they wake (the working
- * directory of their shell and file tools), in the thread top bar. The default
- * is the project's linked folder, or Snaglet home when the thread isn't in a
- * project with a folder; a person can instead point the thread at one folder
- * inside the project, such as a worktree. The server decides what is allowed
- * and what is actually used, so this shows its answer rather than guessing.
+ * The folder this thread's agents start in (the working directory of their
+ * shell and file tools). The server decides what is allowed and used, so this
+ * shows its answer rather than guessing.
  */
 export const ThreadFolderPicker: FC<ThreadFolderPickerProps> = ({ threadId }) => {
   const [info, setInfo] = useState<ThreadWorkingDirectory | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
-  const popover = usePopover();
-  const { close } = popover;
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const surfaceId = useId();
 
   useEffect(() => {
     setInfo(null);
-    close();
-  }, [threadId, close]);
+    setOpen(false);
+  }, [threadId]);
 
   useEffect(() => {
     let canceled = false;
@@ -72,10 +67,10 @@ export const ThreadFolderPicker: FC<ThreadFolderPickerProps> = ({ threadId }) =>
     []
   );
 
-  const handleSaved = useCallback(() => {
+  const handleSaved = () => {
     setReloads((n) => n + 1);
-    close();
-  }, [close]);
+    setOpen(false);
+  };
 
   const name = info ? folderName(info.effective) : loadError ? 'Unavailable' : 'Loading…';
   const problem = info?.overrideProblem ?? null;
@@ -84,28 +79,32 @@ export const ThreadFolderPicker: FC<ThreadFolderPickerProps> = ({ threadId }) =>
     : loadError
       ? `Thread folder unavailable: ${loadError}`
       : 'Thread folder: loading';
-  const trigger = popover.triggerRef.current;
 
   return (
     <>
       <button
-        {...popover.triggerProps}
+        ref={triggerRef}
+        type="button"
         className={styles.folder}
         aria-label={label}
         aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? surfaceId : undefined}
         title={info?.effective ?? loadError ?? undefined}
         disabled={info === null}
         data-problem={problem ? '' : undefined}
+        onClick={() => setOpen((current) => !current)}
       >
         <FolderIcon />
         <span className={styles.folderName}>{name}</span>
       </button>
-      {popover.open && info && trigger && (
+      {open && info && triggerRef.current && (
         <FolderSurface
+          id={surfaceId}
           threadId={threadId}
           info={info}
-          anchor={trigger}
-          surfaceProps={popover.surfaceProps}
+          anchor={triggerRef.current}
+          onClose={() => setOpen(false)}
           onSaved={handleSaved}
         />
       )}
@@ -114,39 +113,25 @@ export const ThreadFolderPicker: FC<ThreadFolderPickerProps> = ({ threadId }) =>
 };
 
 interface FolderSurfaceProps {
+  id: string;
   threadId: string;
   info: ThreadWorkingDirectory;
   anchor: HTMLElement;
-  surfaceProps: ReturnType<typeof usePopover>['surfaceProps'];
+  onClose: () => void;
   onSaved: () => void;
 }
 
 const FolderSurface: FC<FolderSurfaceProps> = ({
+  id,
   threadId,
   info,
   anchor,
-  surfaceProps,
+  onClose,
   onSaved,
 }) => {
   const [draft, setDraft] = useState(info.workingDirectory ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { position } = useAnchoredPosition({
-    anchor,
-    surfaceRef: surfaceProps.ref,
-    width: SURFACE_WIDTH,
-    align: 'end',
-  });
-
-  // A hidden surface can't take focus, so focus moves in once it is placed.
-  const placed = position !== null;
-  const fieldRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!placed) return;
-    const field = fieldRef.current;
-    if (field && !field.disabled) field.focus({ preventScroll: true });
-    else surfaceProps.ref.current?.focus({ preventScroll: true });
-  }, [placed, surfaceProps.ref]);
 
   const save = async (value: string | null) => {
     if (saving) return;
@@ -177,16 +162,15 @@ const FolderSurface: FC<FolderSurfaceProps> = ({
   const dirty = trimmed !== saved;
   const canSet = info.projectFolder != null;
 
-  return createPortal(
-    <div
-      {...surfaceProps}
-      role="dialog"
-      aria-modal={false}
-      aria-label="Thread folder"
-      tabIndex={-1}
+  return (
+    <AnchoredDialog
+      id={id}
+      anchor={anchor}
+      label="Thread folder"
+      width={340}
+      align="end"
       className={styles.folderSurface}
-      style={position ?? { position: 'fixed', visibility: 'hidden', width: SURFACE_WIDTH }}
-      data-floating-layer=""
+      onDismiss={onClose}
     >
       <p className={styles.folderHeading}>Folder this thread works in</p>
       <code className={styles.folderPath} data-testid="effective-folder">
@@ -205,7 +189,7 @@ const FolderSurface: FC<FolderSurfaceProps> = ({
         </p>
       )}
       <TextInput
-        ref={fieldRef}
+        data-autofocus={canSet ? '' : undefined}
         size="sm"
         aria-label="Thread working folder"
         placeholder={
@@ -260,7 +244,6 @@ const FolderSurface: FC<FolderSurfaceProps> = ({
           {error}
         </div>
       )}
-    </div>,
-    document.body
+    </AnchoredDialog>
   );
 };

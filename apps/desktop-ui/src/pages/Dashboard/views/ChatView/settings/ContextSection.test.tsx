@@ -1,7 +1,6 @@
 /**
  * ContextSection (the General tab): the closed-by-default "Thread system
- * prompt" disclosure, the Notifications row and the text size. The thread's
- * project is not here; it lives in the thread top bar.
+ * prompt" disclosure, the Notifications row and the text size.
  */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -57,7 +56,6 @@ beforeEach(() => {
   api.threads.get.mockReset().mockImplementation(async (id: string) => ({
     id,
     threadSystemPrompt: '',
-    projectId: null,
   }));
   api.threads.listParticipants.mockReset().mockResolvedValue([]);
   api.threads.getContextUsage.mockReset();
@@ -104,7 +102,6 @@ describe('ContextSection thread system prompt', () => {
     api.threads.get.mockImplementation(async (id: string) => ({
       id,
       threadSystemPrompt: 'Be brief.',
-      projectId: null,
     }));
     render(<ContextSection threadId={THREAD_ID} />);
     expect(await promptToggle('Custom instructions')).toBeInTheDocument();

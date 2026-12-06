@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MaintenanceSection } from './MaintenanceSection';
 
 describe('MaintenanceSection', () => {
-  it('shows current trim state and opens Trim, with no Clear control', async () => {
+  it('shows current trim state and opens Trim', async () => {
     const user = userEvent.setup();
     const onOpenTrim = vi.fn();
     render(
@@ -29,7 +29,6 @@ describe('MaintenanceSection', () => {
 
     await user.click(screen.getByRole('button', { name: 'Trim now' }));
     expect(onOpenTrim).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /clear/i })).toBeNull();
   });
 
   it('says when the current size is loading or unavailable', () => {

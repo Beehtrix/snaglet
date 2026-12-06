@@ -6,10 +6,7 @@ import styles from './ThreadTopBar.module.scss';
 
 interface ThreadTopBarControlsProps {
   threadId: string;
-  /**
-   * Offer the project and the folder. Off for a subagent helper's hidden
-   * thread, which takes both from the thread that started it.
-   */
+  /** Off for a subagent's thread, which takes its project and folder from its parent. */
   showLocation?: boolean;
   onClear: () => void;
 }

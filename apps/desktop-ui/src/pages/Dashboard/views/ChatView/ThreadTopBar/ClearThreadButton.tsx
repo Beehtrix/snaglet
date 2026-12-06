@@ -3,7 +3,6 @@ import { Button } from '@desktop/components';
 import styles from './ThreadTopBar.module.scss';
 
 interface ClearThreadButtonProps {
-  /** Opens the confirmation (ClearThreadModal); nothing is deleted before it. */
   onClear: () => void;
 }
 

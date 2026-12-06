@@ -16,7 +16,6 @@ interface StatusStripProps {
    * multi-wave dispatches so the strip stays quiet in normal chat.
    */
   waveLabel?: string | null;
-  /** Thread controls (project, folder, Clear) shown before the view toggle. */
   controls?: ReactNode;
 }
 
@@ -33,7 +32,7 @@ export const StatusStrip: FC<StatusStripProps> = ({
   settingsOpen,
   onToggleSettings,
   waveLabel = null,
-  controls = null,
+  controls,
 }) => {
   return (
     <div className={styles.strip}>
