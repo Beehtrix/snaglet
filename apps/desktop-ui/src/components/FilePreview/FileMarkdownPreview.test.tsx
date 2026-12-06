@@ -100,8 +100,8 @@ describe('local Markdown images', () => {
       const fetchMock = vi.fn();
       vi.stubGlobal('fetch', fetchMock);
       const content = [
-        '@Moe [row](tasks:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee)',
-        '![Workspace](doc-1796430609301-abc) ![Stored](image-1796430609301-abc)',
+        '@TestAgent [row](tasks:11111111-1111-4111-8111-111111111111)',
+        '![Workspace](doc-1111111111111-aaaaaaaaa) ![Stored](image-1111111111111-aaaaaaaaa)',
         '![Remote](https://example.com/pic.png) ![Absolute](/private/pic.png)',
         '<iframe src="https://example.com"></iframe>',
         '```mermaid\ngraph TD; A-->B\n```',

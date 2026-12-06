@@ -9,7 +9,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Preview linked project files and one-off desktop files directly from chat chips: raster and SVG images and videos support zoom and pan, audio and video include playback controls, PDFs open in the built-in viewer, and Markdown renders headings and lists without loading external links or resources. Unlinked desktop message paths open without a prompt and without granting agents access, and composer-selected files stay scoped to that single file.
+- Preview project files and other files on this computer directly from chat links. Zoom and pan images and videos, use audio and video playback controls, read PDFs, and preview Markdown without loading external links or resources. Local files open in the desktop app without an extra folder prompt. Previewing a file does not add it to search or let agents read it, and choosing a file in the message composer does not include neighboring files.
 - Project embedding activity shows the project name and folder path, with a link that opens
   the project and its settings sidebar.
 - Cancel buttons in the Embeddings maintenance view and the status bar popovers stop a running

@@ -1,15 +1,5 @@
-// Composer: a chip-aware chat input (`ChipEditableInput`) with send/stop
-// actions and image attachments. Image `<image id="…"/>` markers are
-// appended to the outgoing text at submit time.
-//
-// File drops use plain HTML5 DnD in the browser and in Tauri on macOS and
-// Linux (main.rs disables Tauri's native drag-drop handler there). Chip
-// drags carry a custom mime type, so the editor handles chips and the wrap
-// handles files. A dropped non-image file is inserted as its absolute path,
-// which the File API never exposes: its bytes are hashed and the Tauri shell
-// finds the matching file on disk (`@desktop/utils/dropPathRecovery`). A
-// dropped path is only text: previewing it still asks for consent. "Link
-// file" grants one file through the native picker.
+// The browser File API omits absolute paths, so the desktop shell matches
+// dropped files by name, size and sampled content before inserting a file chip.
 
 import { ChipEditableInput } from '@desktop/features/rich-markdown/editor';
 import type { EditorPopoverAnchor } from '@desktop/features/rich-markdown/editor/EditorPopover';

@@ -45,7 +45,7 @@ function replaceRun(nodes: RootContent[]): RootContent[] {
     start = 0,
     cursor = 0;
   // Preserve original links outside matches; never synthesize an anchor in
-  // another anchor. Keep a source-derived position for per-chip consent.
+  // another anchor. Source positions keep file references bound to their chip.
   function advance(end: number, copy: boolean) {
     while (cursor < end) {
       const next = start + pieces[index].length;

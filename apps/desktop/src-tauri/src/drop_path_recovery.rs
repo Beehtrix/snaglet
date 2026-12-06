@@ -245,20 +245,20 @@ mod tests {
     #[test]
     fn directory_with_one_candidate_is_unique() {
         assert_eq!(
-            resolve_directory_from_candidates(vec!["/Users/me/Projects/overlay-lab".into()]),
+            resolve_directory_from_candidates(vec!["/projects/example/sample-folder".into()]),
             DropPathResolution::Unique {
-                path: "/Users/me/Projects/overlay-lab".into()
+                path: "/projects/example/sample-folder".into()
             }
         );
     }
 
     #[test]
     fn directory_with_several_candidates_is_ambiguous_and_capped() {
-        let many: Vec<String> = (0..15).map(|i| format!("/d{i}/overlay-lab")).collect();
+        let many: Vec<String> = (0..15).map(|i| format!("/d{i}/sample-folder")).collect();
         match resolve_directory_from_candidates(many) {
             DropPathResolution::Ambiguous { candidates } => {
                 assert_eq!(candidates.len(), MAX_CANDIDATES);
-                assert_eq!(candidates[0], "/d0/overlay-lab");
+                assert_eq!(candidates[0], "/d0/sample-folder");
             }
             other => panic!("expected Ambiguous, got {other:?}"),
         }

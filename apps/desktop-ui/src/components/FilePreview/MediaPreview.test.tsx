@@ -53,16 +53,16 @@ describe('MediaPreview', () => {
   it('shows the file name and a loading state before the bytes arrive', () => {
     mockFetch.mockReturnValue(new Promise(() => {}));
     render(
-      <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'file-1' }} fileName="show.mp3" />
+      <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'file-1' }} fileName="audio.mp3" />
     );
-    expect(screen.getByText('show.mp3')).toBeInTheDocument();
+    expect(screen.getByText('audio.mp3')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Loading audio');
   });
 
   it('plays the fetched bytes from a blob URL through the shared accessible controls', async () => {
     mockFetch.mockResolvedValue(okAudio());
     const { container } = render(
-      <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'file-1' }} fileName="show.mp3" />
+      <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'file-1' }} fileName="audio.mp3" />
     );
 
     const audio = await findAudio(container);
@@ -74,28 +74,29 @@ describe('MediaPreview', () => {
     fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0.5' } });
     expect(audio.currentTime).toBe(10);
     expect(audio.volume).toBe(0.5);
-    expect(audio).toHaveAccessibleName('Play show.mp3');
+    expect(audio).toHaveAccessibleName('Play audio.mp3');
     expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('plays a selected file from its stream address without reading it into memory', () => {
     const readRaw = vi.fn();
-    const streamUrl = 'snaglet-media://localhost/grant?type=audio%2Fmpeg';
+    const streamUrl =
+      'snaglet-media://localhost/11111111-1111-4111-8111-111111111111?type=audio%2Fmpeg';
     render(
       <MediaPreview
         source={{ kind: 'selected', readRaw, streamUrl }}
-        fileName="long-talk.mp3"
+        fileName="large-audio.mp3"
         kind="audio"
       />
     );
-    expect(screen.getByLabelText('Play long-talk.mp3')).toHaveAttribute('src', streamUrl);
+    expect(screen.getByLabelText('Play large-audio.mp3')).toHaveAttribute('src', streamUrl);
     expect(readRaw).not.toHaveBeenCalled();
   });
 
   it('revokes the blob URL on unmount', async () => {
     mockFetch.mockResolvedValue(okAudio());
     const { container, unmount } = render(
-      <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'file-1' }} fileName="show.mp3" />
+      <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'file-1' }} fileName="audio.mp3" />
     );
     await findAudio(container);
 
@@ -123,7 +124,7 @@ describe('MediaPreview', () => {
   it('shows an error when the raw fetch fails', async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 404, statusText: 'Not Found' });
     const { container } = render(
-      <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'missing' }} fileName="show.mp3" />
+      <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'missing' }} fileName="audio.mp3" />
     );
 
     await waitFor(() => {
@@ -135,7 +136,7 @@ describe('MediaPreview', () => {
   it('replaces the control with a message when the webview cannot decode the file', async () => {
     mockFetch.mockResolvedValue(okAudio());
     const { container } = render(
-      <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'file-1' }} fileName="show.ogg" />
+      <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'file-1' }} fileName="audio.ogg" />
     );
     fireEvent.error(await findAudio(container));
 
@@ -214,7 +215,7 @@ it('rejects an active image MIME before creating an object URL', async () => {
     blob: async () => new Blob(['bytes'], { type: 'image/svg+xml' }),
   });
   render(<MediaPreview kind="image" fileName="pic.png" source={{ kind: 'id', fileId: 'file' }} />);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Unexpected media type');
+  expect(await screen.findByRole('alert')).toHaveTextContent('This file format is not supported.');
   expect(created).toHaveLength(0);
 });
 

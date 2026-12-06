@@ -12,7 +12,7 @@ import { richMarkdownToDoc, docToRichMarkdown } from './richMarkdown';
 // A file chip carries an absolute path behind the `file:` scheme. markdown-it
 // refuses `file:` links by default; the doc editor must still read one back
 // as a chip, or a saved file reference reopens as literal markdown.
-const path = '/projects/example/episodes/2026-01-01/show.mp3';
+const path = '/projects/example/media/nested/audio.mp3';
 const plain = getSchema([StarterKit, ChipNode]);
 const rich = getSchema([
   StarterKit,
@@ -41,10 +41,10 @@ describe.each([
 ] as const)('%s file chip markdown', (_, schema, parse, serialize) => {
   it.each([
     ['a plain path', path],
-    ['a native selection', 'selected/7448e576-c184-46d8-8670-da8157052c21'],
-    ['a path with spaces', '/projects/example/episodes/Morning show.mp3'],
+    ['a native selection', 'selected/11111111-1111-4111-8111-111111111111'],
+    ['a path with spaces', '/projects/example/media/sample audio.mp3'],
   ])('round-trips a file chip to %s', (_label, filePath) => {
-    const markdown = nodeToChipMarkdown({ kind: 'file', id: filePath, title: 'show.mp3' });
+    const markdown = nodeToChipMarkdown({ kind: 'file', id: filePath, title: 'audio.mp3' });
     const doc = parse(markdown, schema);
     expect(chips(doc)).toEqual([
       expect.objectContaining({
@@ -56,9 +56,9 @@ describe.each([
   });
 
   it('reads a hand-written file reference inside prose as a chip', () => {
-    const doc = parse(`Today's episode: [show.mp3](file:${path}) is ready.`, schema);
+    const doc = parse(`The audio file: [audio.mp3](file:${path}) is ready.`, schema);
     expect(chips(doc)).toEqual([
-      expect.objectContaining({ kind: 'file', href: `file:${path}`, title: 'show.mp3' }),
+      expect.objectContaining({ kind: 'file', href: `file:${path}`, title: 'audio.mp3' }),
     ]);
   });
 });

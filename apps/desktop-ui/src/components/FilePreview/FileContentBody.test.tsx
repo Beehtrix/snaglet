@@ -21,7 +21,7 @@ function binary(relativePath: string, reason: FileContent['reason'] = 'binary'):
 }
 
 describe('FileContentBody audio branch', () => {
-  it.each(['show.mp3', 'show.wav', 'show.m4a', 'show.ogg', 'SHOW.MP3'])(
+  it.each(['audio.mp3', 'audio.wav', 'audio.m4a', 'audio.ogg', 'AUDIO.MP3'])(
     'plays %s instead of the not-text notice',
     (fileName) => {
       render(
@@ -41,34 +41,34 @@ describe('FileContentBody audio branch', () => {
   );
 
   it('routes a path source to the by-path raw endpoint, even when the text route said too_large', () => {
-    const path = '/projects/example/episodes/2026-01-01/show.mp3';
+    const path = '/projects/example/media/nested/audio.mp3';
     render(
       <FileContentBody
-        data={binary('show.mp3', 'too_large')}
-        fileName="show.mp3"
+        data={binary('audio.mp3', 'too_large')}
+        fileName="audio.mp3"
         rawSource={{ kind: 'path', path }}
       />
     );
     expect(screen.getByRole('status')).toHaveTextContent('Loading audio');
     const [calledUrl] = mockFetch.mock.calls[0] as [string];
     expect(calledUrl).toContain(
-      '/api/files/raw?path=%2Fprojects%2Fexample%2Fepisodes%2F2026-01-01%2Fshow.mp3'
+      '/api/files/raw?path=%2Fprojects%2Fexample%2Fmedia%2Fnested%2Faudio.mp3'
     );
   });
 
   it('labels the player with the base name of a nested relative path', () => {
     render(
       <FileContentBody
-        data={binary('episodes/2026-01-01/show.mp3')}
-        fileName="episodes/2026-01-01/show.mp3"
-        rawSource={{ kind: 'path', path: '/projects/example/episodes/2026-01-01/show.mp3' }}
+        data={binary('media/nested/audio.mp3')}
+        fileName="media/nested/audio.mp3"
+        rawSource={{ kind: 'path', path: '/projects/example/media/nested/audio.mp3' }}
       />
     );
-    expect(screen.getByText('show.mp3')).toBeInTheDocument();
+    expect(screen.getByText('audio.mp3')).toBeInTheDocument();
   });
 
   it('keeps the not-text notice for audio when no raw source is known', () => {
-    render(<FileContentBody data={binary('show.mp3')} fileName="show.mp3" />);
+    render(<FileContentBody data={binary('audio.mp3')} fileName="audio.mp3" />);
     expect(screen.getByText('This file is not text and cannot be previewed.')).toBeInTheDocument();
     expect(mockFetch).not.toHaveBeenCalled();
   });

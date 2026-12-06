@@ -147,11 +147,11 @@ Tables:
 
 ## Previewing a file from a message
 
-- `/samples/clip.mp4`, `[Watch](file:/samples/clip.mp4)`, quoted paths with spaces (`"/samples/first take.mp3"`), and `[First take](file:/samples/first%20take.mp3)` render as file preview chips in chat (drive-letter paths work too; bare paths stop at whitespace and need an extension). Remote file authorities are not supported, and recognizing a path grants no read access.
-- `file:///samples/clip.mp4` and `[Watch](file:///samples/clip.mp4)` stay ordinary hyperlinks; the macOS desktop app opens them explicitly in Safari (other desktop platforms offer a copy-address fallback; web browsers may block local `file:` navigation), with no Snaglet file grant.
-- Click a chip to preview it inside Snaglet: linked project files and other files on this computer open directly, without indexing them or granting agents access. A file that is missing, or that the operating system will not let Snaglet read, shows as unavailable.
-- Selecting a single file from the composer grants access only to that file, never neighboring files; canceling or picking an unrelated folder grants nothing.
-- Plain `.txt` shows literal text, `.md` renders headings and lists without opening links or loading external resources, and supported images, SVG, audio, video, and PDF open in the preview modal (messages are not rewritten; browsers cannot grant desktop file access).
+- File paths such as `/samples/video.mp4` and `[Watch](file:/samples/video.mp4)` become clickable file links in chat. Windows drive-letter paths work too. Put paths with spaces in quotes (`"/samples/sample audio.mp3"`) or a link (`[Listen](file:/samples/sample%20audio.mp3)`). Paths written without quotes stop at whitespace and need a file extension. Links to files on another computer are not supported.
+- Click a file link to preview it inside Snaglet. In the desktop app, project files and other files on this computer open without an extra folder prompt. Previewing a file does not add it to search or let agents read it. Files that are missing or that Snaglet cannot read show as unavailable.
+- To insert a file link, choose **Link file** in the message composer. This selects only that file, not the rest of its folder. Canceling the file picker adds nothing.
+- Text files show their contents, and Markdown files show headings and lists without opening links or loading other files. Supported images, SVGs, audio, video, and PDFs also open in the preview. The original message stays unchanged. Local files outside linked project folders require the desktop app.
+- Links beginning with `file:///`, such as `[Watch](file:///samples/video.mp4)`, open outside the preview. On macOS, Snaglet opens them in Safari. On other desktop platforms, copy the link address into your browser. Web browsers may block these links.
 
 ## Related
 

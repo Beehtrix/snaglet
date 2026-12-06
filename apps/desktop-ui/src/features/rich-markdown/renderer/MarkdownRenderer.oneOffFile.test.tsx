@@ -29,21 +29,18 @@ function stubMissingPreview(path: string, name: string) {
 async function openMessageChip(name: string, content: string | null) {
   const path = `/outside/projects/${name}`;
   const fetch = stubMissingPreview(path, name);
-  const id = '7448e576-c184-46d8-8670-da8157052c21';
+  const id = '11111111-1111-4111-8111-111111111111';
   const invoke = vi.fn();
   if (content === null) invoke.mockRejectedValueOnce('This file is unavailable.');
   else invoke.mockResolvedValueOnce({ id, name });
   invoke.mockResolvedValueOnce({ name, sizeBytes: content?.length, content, reason: null });
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
   render(
-    <MarkdownRenderer
-      messageKey="thread:message"
-      content={`Patty sent [one-off test file](file:${path})`}
-    />
+    <MarkdownRenderer messageKey="thread:message" content={`See [sample file](file:${path})`} />
   );
   expect(fetch).not.toHaveBeenCalled();
   expect(invoke).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('one-off test file'));
+  fireEvent.click(screen.getByText('sample file'));
   await waitFor(() => expect(invoke).toHaveBeenCalledTimes(content === null ? 1 : 2));
   const scope = { expectedPath: path, chipKey: expect.any(String) };
   expect(invoke.mock.calls.map(([cmd, args]) => [cmd, args])).toEqual([
@@ -61,13 +58,13 @@ it('shows a file the shell cannot open as unavailable, with no permission button
     within(dialog).getByRole('button', { name: 'Close preview' }),
   ]);
 });
-it('renders the approved text literally', async () => {
+it('renders local text literally', async () => {
   const content = '# Literal <img src="sibling.png">';
   const dialog = await openMessageChip('notes.txt', content);
   expect(await within(dialog).findByText(content)).toHaveProperty('tagName', 'PRE');
   expect(dialog.querySelector('img')).toBeNull();
 });
-it('renders a Patty-sent .md heading and list without opening sibling links or loading images', async () => {
+it('renders a local Markdown heading and list without opening sibling links or loading images', async () => {
   const dialog = await openMessageChip(
     'notes.md',
     '# Notes\n\n- [Neighbor](sibling.txt)\n- ![Picture](sibling.png)'

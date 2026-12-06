@@ -252,8 +252,7 @@ fn recall(root: &Path, chip: &str, expected: &Path) -> Result<Option<String>, St
     if authorized(root, &id).is_ok() {
         return Ok(Some(id));
     }
-    // The file was replaced or moved. Drop the capability and its binding so
-    // the chip goes through approval again for the file that is there now.
+    // A replacement invalidates the cached file identity and chip binding.
     if let Ok(path) = record(root, &id) {
         forget(&path)?;
     }
@@ -282,7 +281,7 @@ pub async fn approve_one_off_file(
 pub async fn pick_one_off_file() -> Result<Option<Selection>, String> {
     let root = registry()?;
     rfd::FileDialog::new()
-        .set_title("Choose one file to link and preview in Snaglet")
+        .set_title("Choose a file")
         .pick_file()
         .map(|path| {
             persist(
@@ -498,7 +497,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().canonicalize().unwrap();
         let root = home.join("registry");
-        let path = home.join("talk.mp3");
+        let path = home.join("audio.mp3");
         fs::write(&path, b"0123456789").unwrap();
         let id = approve(&root, "a", &path).unwrap().id;
         let uri = |id: &str, chip: &str, mime: &str| {

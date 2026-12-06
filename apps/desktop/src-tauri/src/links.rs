@@ -72,7 +72,7 @@ pub(crate) fn open_external(url: &Url) -> Result<(), String> {
 
 // Separate user-click command: do not widen navigation, popup, or open_external policy.
 fn browser_file_url(raw: &str) -> Result<Url, String> {
-    let invalid = || "Expected a local file:/// URL".to_string();
+    let invalid = || "This link does not point to a local file.".to_string();
     let lower = raw.to_ascii_lowercase();
     if !raw.starts_with("file:///")
         || raw[7..]
@@ -106,12 +106,12 @@ pub(crate) async fn open_browser_file_url(url: String) -> Result<(), String> {
         if status.success() {
             return Ok(());
         }
-        Err("Safari could not open this file URL".into())
+        Err("Safari could not open this file link.".into())
     }
     #[cfg(not(target_os = "macos"))]
     {
         let _ = url;
-        Err("No browser-only file URL opener on this platform".into())
+        Err("Opening local file links is not supported on this platform.".into())
     }
 }
 

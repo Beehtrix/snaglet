@@ -54,7 +54,7 @@ export const MediaPreview: FC<{
         const isSvg = /\.svg$/i.test(fileName);
         if (kind === 'image' && isSvg) {
           if (!/^image\/svg\+xml\b/i.test(blob.type)) {
-            throw new Error('Unexpected media type');
+            throw new Error('This file format is not supported.');
           }
           const dataUrl = await svgBlobToDataUrl(blob);
           if (canceled) return;
@@ -67,7 +67,7 @@ export const MediaPreview: FC<{
             ? !/^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(blob.type)
             : !blob.type.startsWith(`${kind}/`)
         ) {
-          throw new Error('Unexpected media type');
+          throw new Error('This file format is not supported.');
         }
         createdUrl = URL.createObjectURL(blob);
         setState({ status: 'ready', url: createdUrl });

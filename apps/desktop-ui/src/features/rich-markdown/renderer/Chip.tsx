@@ -121,7 +121,7 @@ export const Chip: FC<ChipProps> = ({
   const ancestors = useWorkspaceAncestors(kind === 'model' || isTable || entry ? null : nodeId);
   const path = ancestors && ancestors.length > 0 ? ancestors.join(' / ') : '';
   // Keep the clicked path, not live markdown props: a streamed edit while the
-  // modal is open must not start a new preview or native permission request.
+  // modal is open must not start a preview of a different file.
   const [clickedFile, setClickedFile] = useState<{ path: string; chipKey?: string } | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const { copied, copy } = useChipCopy();

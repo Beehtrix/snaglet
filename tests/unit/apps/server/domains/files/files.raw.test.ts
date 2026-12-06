@@ -78,11 +78,11 @@ describe('GET /api/files/:id/raw', () => {
   });
 
   test.each([
-    ['show.mp3', 'audio/mpeg'],
-    ['show.wav', 'audio/wav'],
-    ['show.m4a', 'audio/mp4'],
-    ['show.ogg', 'audio/ogg'],
-    ['SHOW.MP3', 'audio/mpeg'],
+    ['audio.mp3', 'audio/mpeg'],
+    ['audio.wav', 'audio/wav'],
+    ['audio.m4a', 'audio/mp4'],
+    ['audio.ogg', 'audio/ogg'],
+    ['AUDIO.MP3', 'audio/mpeg'],
     ['photo.JPG', 'image/jpeg'],
     ['clip.MP4', 'video/mp4'],
     ['clip.webm', 'video/webm'],
@@ -224,9 +224,9 @@ describe('GET /api/files/raw?path=', () => {
   test('streams a not-indexed audio file nested inside a linked project folder', async () => {
     // Media is never indexed, so no file row exists: the by-path route needs
     // only containment in a live project's folder, never the index.
-    const episode = path.join(tmpDir, 'episodes', '2026-01-01');
-    mkdirSync(episode, { recursive: true });
-    const abs = path.join(episode, 'show.mp3');
+    const mediaDir = path.join(tmpDir, 'media', 'nested');
+    mkdirSync(mediaDir, { recursive: true });
+    const abs = path.join(mediaDir, 'audio.mp3');
     writeFileSync(abs, AUDIO_BYTES);
     mockListAllProjects.mockResolvedValue([{ id: 'proj-1', folderPath: tmpDir }]);
 
@@ -257,7 +257,7 @@ describe('GET /api/files/raw?path=', () => {
   test('an audio file outside every linked project folder → 404 (never read)', async () => {
     const outside = mkdtempSync(path.join(tmpdir(), 'snaglet-outside-audio-'));
     try {
-      const abs = path.join(outside, 'show.mp3');
+      const abs = path.join(outside, 'audio.mp3');
       writeFileSync(abs, AUDIO_BYTES);
       mockListAllProjects.mockResolvedValue([{ id: 'proj-1', folderPath: tmpDir }]);
 

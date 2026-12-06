@@ -85,7 +85,7 @@ interface MarkdownRendererProps {
   /** Stable host identity, supplied only by persisted message rows (never by Markdown). */
   messageKey?: string;
   content: string;
-  /** File previews resolve only explicitly granted resources, never workspace nodes. */
+  /** File previews use these loaders instead of looking up workspace nodes. */
   renderFileLink?: (href: string, children: ReactNode) => ReactNode;
   renderFileImage?: (src: string, alt: string) => ReactNode;
   className?: string;

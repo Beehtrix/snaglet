@@ -11,9 +11,9 @@ afterEach(() => {
 it.each([
   ['/samples/clip.mp4', '/samples/clip.mp4', 'clip.mp4'],
   ['file:/samples/clip.mp4', '/samples/clip.mp4', 'clip.mp4'],
-  ['"/samples/first take.txt"', '/samples/first take.txt', 'first take.txt'],
-  ['[Read this](</samples/first take.md>)', '/samples/first take.md', 'Read this'],
-  ['[Listen](file:/samples/first%20%C2%B7%20take.mp3)', '/samples/first · take.mp3', 'Listen'],
+  ['"/samples/sample file.txt"', '/samples/sample file.txt', 'sample file.txt'],
+  ['[Read this](</samples/sample file.md>)', '/samples/sample file.md', 'Read this'],
+  ['[Listen](file:/samples/sample%20%C2%B7%20audio.mp3)', '/samples/sample · audio.mp3', 'Listen'],
   [String.raw`\[Plain text\](file:/samples/example.txt)`, '/samples/example.txt', 'Plain text'],
   [
     String.raw`\[Markdown [note.md](http://note.md)\](file:/samples/example.md)`,
@@ -44,8 +44,8 @@ it.each([
 it.each([
   ['file:///samples/clip.mp4', 'file:///samples/clip.mp4', 'file:///samples/clip.mp4'],
   [
-    '[Listen](file:///samples/first%20take.mp3#part)',
-    'file:///samples/first%20take.mp3#part',
+    '[Listen](file:///samples/sample%20audio.mp3#part)',
+    'file:///samples/sample%20audio.mp3#part',
     'Listen',
   ],
   ['[Watch](file:///D:/samples/clip.mp4)', 'file:///D:/samples/clip.mp4', 'Watch'],
@@ -105,7 +105,7 @@ it('leaves code, web links, authorities and ordinary text alone', () => {
     '`/samples/track.mp3` [**/samples/note.md**](https://example.org/read)',
     '[note.md](http://note.md) https://example.org/samples/clip.mp4',
     'file://remote/samples/note.md [remote](file:///%2Fremote/sample.txt)',
-    '//remote/clip.mp4 folder/clip.mp4 /samples/first take.mp3',
+    '//remote/clip.mp4 folder/clip.mp4 /samples/sample audio.mp3',
   ].join('\n');
   const { container, rerender } = render(
     <MarkdownRenderer messageKey="sample:message" content={content} />

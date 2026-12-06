@@ -19,7 +19,7 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'clipboard');
 });
 const file = 'a #100% complete.txt';
-const selected = 'selected/7448e576-c184-46d8-8670-da8157052c21';
+const selected = 'selected/11111111-1111-4111-8111-111111111111';
 const path = `/project/${file}`;
 const markdown = (ref: string) => `[Entirely different label](${filePathToChipHref(ref)})`;
 function clipboard() {
@@ -82,7 +82,7 @@ it('copies the decoded path from an editable chip without changing its markdown'
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(path));
   expect(onChange).not.toHaveBeenCalled();
 });
-it('never substitutes the label or grant ID for a stale selection', async () => {
+it('never substitutes the label or internal ID for an unavailable file', async () => {
   const writeText = clipboard();
   const invoke = vi.fn().mockRejectedValue('Unknown file reference');
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
@@ -96,7 +96,7 @@ it('never substitutes the label or grant ID for a stale selection', async () => 
   expect(api.getContentByPath).not.toHaveBeenCalled();
 });
 
-it('copies the same message path before and after native preview consent, without copying the grant', async () => {
+it('copies the same message path before and after opening its preview, without copying an internal ID', async () => {
   const writeText = clipboard();
   const invoke = vi.fn(async (cmd) => {
     if (cmd === 'approve_one_off_file') return { id: selected.slice(9), name: file };
