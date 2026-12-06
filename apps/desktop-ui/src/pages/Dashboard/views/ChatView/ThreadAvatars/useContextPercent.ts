@@ -11,10 +11,8 @@ const THREAD_EVENTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * How full an agent's context window is in a thread, as a percentage, or null
- * while unknown. Read again when the agent finishes a run and when the thread
- * is compacted, cleared or trimmed. `modelKey` names the agent's effective
- * model: a different model has a different window.
+ * An agent's context-window use in a thread, in percent, or null while
+ * unknown. `modelKey` is its effective model: another model has another window.
  */
 export function useContextPercent(
   threadId: string,

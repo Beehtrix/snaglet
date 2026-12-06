@@ -386,81 +386,77 @@ export const DmView: FC<DmViewProps> = ({ threadId, title = null, onClosePane })
         </p>
       )}
 
-      <div className={styles.body}>
-        <div className={styles.main}>
-          <div className={styles.chat}>
-            <MessageList
-              messages={messages}
-              activities={activities}
-              agentNameById={agentNameById}
-              loading={loading}
-              failed={historyError !== null}
-              renderMode="md"
-              hasMoreOlder={hasMoreOlder}
-              hasMoreNewer={hasMoreNewer}
-              paginating={paginating}
-              pageError={pageError}
-              onLoadOlder={loadOlder}
-              onLoadNewer={loadNewer}
-              memoryExtractions={memoryExtractions}
-              authorFor={authorFor}
-            />
-            {!loading && historyError && (
-              <EmptyState
-                layout="inline"
-                role="alert"
-                title="Couldn’t load this conversation"
-                body={historyError}
-                action={
-                  <Button variant="neutral" size="sm" onClick={retryHistory}>
-                    Retry
-                  </Button>
-                }
-              />
-            )}
-            {pendingClarification && (
-              <ClarificationPrompt
-                key={pendingClarification.callId}
-                request={pendingClarification}
-                onRespond={respondToClarification}
-              />
-            )}
-            {pendingToolConfirmations.map((request) => (
-              <ToolConfirmationPrompt
-                key={request.callId}
-                request={request}
-                agentName={request.agentId ? agentNameById.get(request.agentId) : undefined}
-                onRespond={respondToToolConfirmation}
-              />
-            ))}
-            <CursorApprovalPrompts />
-            {userIsParty && (
-              <ThreadAvatars
-                threadId={threadId}
-                participantAgentIds={agentIds}
-                canAdd={false}
-                canRemove={false}
-              />
-            )}
-            {userIsParty && dmsOffFor ? (
-              <p className={styles.readOnly}>DMs are off for {dmsOffFor.name}.</p>
-            ) : userIsParty && agentsSettled ? (
-              <Composer
-                placeholder={placeholder}
-                threadId={threadId}
-                onSubmit={ready ? sendMessage : undefined}
-                working={working}
-                onStop={stopGeneration}
-                restoreText={lastSendError?.text ?? null}
-                onRestored={clearSendError}
-              />
-            ) : participants && !userIsParty ? (
-              <p className={styles.readOnly}>
-                Read only: a conversation between two agents. You can read or delete it.
-              </p>
-            ) : null}
-          </div>
-        </div>
+      <div className={styles.chat}>
+        <MessageList
+          messages={messages}
+          activities={activities}
+          agentNameById={agentNameById}
+          loading={loading}
+          failed={historyError !== null}
+          renderMode="md"
+          hasMoreOlder={hasMoreOlder}
+          hasMoreNewer={hasMoreNewer}
+          paginating={paginating}
+          pageError={pageError}
+          onLoadOlder={loadOlder}
+          onLoadNewer={loadNewer}
+          memoryExtractions={memoryExtractions}
+          authorFor={authorFor}
+        />
+        {!loading && historyError && (
+          <EmptyState
+            layout="inline"
+            role="alert"
+            title="Couldn’t load this conversation"
+            body={historyError}
+            action={
+              <Button variant="neutral" size="sm" onClick={retryHistory}>
+                Retry
+              </Button>
+            }
+          />
+        )}
+        {pendingClarification && (
+          <ClarificationPrompt
+            key={pendingClarification.callId}
+            request={pendingClarification}
+            onRespond={respondToClarification}
+          />
+        )}
+        {pendingToolConfirmations.map((request) => (
+          <ToolConfirmationPrompt
+            key={request.callId}
+            request={request}
+            agentName={request.agentId ? agentNameById.get(request.agentId) : undefined}
+            onRespond={respondToToolConfirmation}
+          />
+        ))}
+        <CursorApprovalPrompts />
+        {userIsParty && (
+          <ThreadAvatars
+            threadId={threadId}
+            participantAgentIds={agentIds}
+            canAdd={false}
+            canRemove={false}
+          />
+        )}
+        {userIsParty && dmsOffFor ? (
+          <p className={styles.readOnly}>DMs are off for {dmsOffFor.name}.</p>
+        ) : userIsParty && agentsSettled ? (
+          <Composer
+            placeholder={placeholder}
+            threadId={threadId}
+            onSubmit={ready ? sendMessage : undefined}
+            working={working}
+            onStop={stopGeneration}
+            restoreText={lastSendError?.text ?? null}
+            onRestored={clearSendError}
+          />
+        ) : participants && !userIsParty ? (
+          <p className={styles.readOnly}>
+            Read only: a conversation between two agents. You can read or delete it.
+          </p>
+        ) : null}
       </div>
 
       {showFork && (

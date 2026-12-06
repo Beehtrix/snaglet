@@ -15,7 +15,22 @@ interface AddAgentMenuProps {
   onClose: () => void;
 }
 
-/** A searchable list of the workspace's agents not yet in the thread; a pick adds it. */
+function nextOptionIndex(key: string, current: number, count: number): number | null {
+  switch (key) {
+    case 'Home':
+      return 0;
+    case 'End':
+      return count - 1;
+    case 'ArrowDown':
+      return (current + 1) % count;
+    case 'ArrowUp':
+      return (current - 1 + count) % count;
+    default:
+      return null;
+  }
+}
+
+/** The workspace's agents not yet in the thread; a pick adds it. */
 export const AddAgentMenu: FC<AddAgentMenuProps> = ({
   anchor,
   threadId,
@@ -72,24 +87,14 @@ export const AddAgentMenu: FC<AddAgentMenuProps> = ({
     }
   };
 
-  const options = () =>
-    Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? []);
-
   const onListKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const all = options();
-    if (!all.length) return;
+    const options = Array.from(listRef.current?.querySelectorAll('button') ?? []);
+    if (!options.length) return;
+    const current = options.indexOf(document.activeElement as HTMLButtonElement);
+    const next = nextOptionIndex(event.key, current, options.length);
+    if (next === null) return;
     event.preventDefault();
-    const current = all.indexOf(document.activeElement as HTMLButtonElement);
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? all.length - 1
-          : event.key === 'ArrowDown'
-            ? (current + 1) % all.length
-            : (current - 1 + all.length) % all.length;
-    all[next]?.focus();
+    options[next]?.focus();
   };
 
   return (

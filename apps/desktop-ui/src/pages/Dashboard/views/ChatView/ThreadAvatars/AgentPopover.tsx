@@ -13,6 +13,10 @@ import styles from './ThreadAvatars.module.scss';
 /** Which list fills the body, or null for the agent's settings form. */
 export type AgentPopoverView = 'memories' | 'summaries' | null;
 
+export function agentEntryName({ agent, participant }: AgentEntry): string {
+  return agent ? agent.name || 'Untitled agent' : participant.agentId.slice(0, 8);
+}
+
 interface AgentPopoverProps {
   anchor: HTMLElement;
   threadId: string;
@@ -46,7 +50,7 @@ export const AgentPopover: FC<AgentPopoverProps> = ({
   onClose,
 }) => {
   const { participant, agent } = entry;
-  const name = agent ? agent.name || 'Untitled agent' : participant.agentId.slice(0, 8);
+  const name = agentEntryName(entry);
   const role = agentEntryRole(entry);
 
   // Proposals recorded in this thread belong to the person, not to one agent:

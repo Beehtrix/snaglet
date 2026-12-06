@@ -13,10 +13,6 @@ import styles from './ChatSettings.module.scss';
  */
 const COMPACT_WIDTH = 560;
 
-// Each section is its own module: ContextSection is the "General" tab
-// (text size, system prompt, notifications, conversation limits),
-// RoutingSection holds dispatch_mode.
-
 interface ChatSettingsProps {
   threadId: string;
   /** Current thread size for Maintenance, e.g. "1,820 messages · 12.6 MB". */
@@ -24,7 +20,7 @@ interface ChatSettingsProps {
   trimDetail?: string | null;
   trimError?: string | null;
   trimResult?: string | null;
-  onOpenTrim?: () => void;
+  onOpenTrim: () => void;
   /**
    * Whether the Trim view is open. ChatView owns trim state (the message list
    * dims against the same plan), so this surface only hosts `trimPanel` inside
@@ -33,27 +29,18 @@ interface ChatSettingsProps {
   trimOpen?: boolean;
   trimPanel?: ReactNode;
   onCloseTrim?: () => void;
-  /**
-   * The thread is a subagent helper's hidden thread: it has one agent and
-   * nothing to route, so only Maintenance shows.
-   */
+  /** A subagent helper's hidden thread: it has one agent and nothing to route. */
   helperThread?: boolean;
-  /**
-   * Show the pane's "Open in sidebar" above the sections. Only ChatView sets
-   * it (it claims the button off the topbar).
-   */
-  showOpenInSidebar?: boolean;
 }
 
 // `context` is the General tab: the id predates the label.
 type SettingsSection = 'context' | 'routing' | 'maintenance';
-const ALL_SECTION_IDS = ['context', 'routing', 'maintenance'] as const;
 
-// General (and its run-ended Notifications row) is left out on purpose: a
-// helper's thread is hidden and NotificationService drops its run:end, so the
-// setting could never fire.
+// A helper's thread leaves out General (and its run-ended Notifications row):
+// it is hidden and NotificationService drops its run:end, so the setting could
+// never fire. Snaglet sets its limits itself (see resolveThreadRuntimeConfig).
 const HELPER_SECTIONS: ReadonlySet<SettingsSection> = new Set(['maintenance']);
-const ALL_SECTIONS: ReadonlySet<SettingsSection> = new Set(ALL_SECTION_IDS);
+const ALL_SECTIONS: ReadonlySet<SettingsSection> = new Set(['context', 'routing', 'maintenance']);
 
 const SECTIONS: Array<{ id: SettingsSection; label: string }> = [
   { id: 'context', label: 'General' },
@@ -61,12 +48,7 @@ const SECTIONS: Array<{ id: SettingsSection; label: string }> = [
   { id: 'maintenance', label: 'Maintenance' },
 ];
 
-/**
- * Thread-settings surface: section tabs on the left, the active section on
- * the right. Tabs are General, Routing and Maintenance (thread size and the
- * Trim view). A subagent's thread shows only Maintenance. Each agent's settings
- * are on its avatar above the composer (ThreadAvatars).
- */
+/** Thread-settings surface: section tabs on the left, the active section on the right. */
 export const ChatSettings: FC<ChatSettingsProps> = ({
   threadId,
   trimSummary = null,
@@ -78,25 +60,21 @@ export const ChatSettings: FC<ChatSettingsProps> = ({
   trimPanel = null,
   onCloseTrim,
   helperThread = false,
-  showOpenInSidebar = false,
 }) => {
-  // A subagent's thread shows only Maintenance: Snaglet sets its limits itself
-  // (no wave cap, the largest output budget; see resolveThreadRuntimeConfig).
   const allowed = helperThread ? HELPER_SECTIONS : ALL_SECTIONS;
   const sections = SECTIONS.filter((section) => allowed.has(section.id));
   // A remount while Trim is open (the pane crossing the sidebar/drawer width)
   // must land back on Maintenance, where the Trim view lives.
-  const [active, setActive] = useState<SettingsSection>(() => {
-    if (trimOpen && allowed.has('maintenance')) return 'maintenance';
-    return allowed.has('context') ? 'context' : 'maintenance';
-  });
+  const [active, setActive] = useState<SettingsSection>(
+    trimOpen || helperThread ? 'maintenance' : 'context'
+  );
 
   // Trim is a sub-view of Maintenance. Every entry point (Maintenance's
   // "Trim now", General's near-threshold notice) selects that tab first, so
   // Cancel returns to Maintenance rather than wherever Trim was opened from.
   const openTrim = useCallback(() => {
     setActive('maintenance');
-    onOpenTrim?.();
+    onOpenTrim();
   }, [onOpenTrim]);
 
   // Trim must never stay open behind another tab: the thread would keep
@@ -121,8 +99,7 @@ export const ChatSettings: FC<ChatSettingsProps> = ({
   const width = useElementWidth(rootRef);
   const compact = width !== null && width < COMPACT_WIDTH;
 
-  // One section (a subagent's thread) needs no chooser: render the section
-  // alone, no tab strip and no `tab` roles.
+  // One section (a subagent's thread) needs no chooser and no `tab` roles.
   const showTabs = sections.length > 1;
 
   return (
@@ -147,10 +124,9 @@ export const ChatSettings: FC<ChatSettingsProps> = ({
         </Tabs>
       )}
       <div className={styles.main}>
-        {/* The thread's "Open in sidebar" sits in its own row above the
-            scrolling body (ChatView claims it off the topbar). The Trim tool
-            keeps the panel to itself. */}
-        {showOpenInSidebar && !showTrim && (
+        {/* ChatView claims the thread's "Open in sidebar" off the topbar. The
+            Trim tool keeps the panel to itself. */}
+        {!showTrim && (
           <div className={styles.openInSidebarRow}>
             <OpenInSidebarButton />
           </div>
@@ -161,14 +137,12 @@ export const ChatSettings: FC<ChatSettingsProps> = ({
             .join(' ')}
         >
           {active === 'context' && allowed.has('context') && (
-            <ContextSection threadId={threadId} onOpenTrim={onOpenTrim ? openTrim : undefined} />
+            <ContextSection threadId={threadId} onOpenTrim={openTrim} />
           )}
           {active === 'routing' && allowed.has('routing') && <RoutingSection threadId={threadId} />}
           {showTrim
             ? trimPanel
-            : active === 'maintenance' &&
-              allowed.has('maintenance') &&
-              onOpenTrim && (
+            : active === 'maintenance' && (
                 <MaintenanceSection
                   trimSummary={trimSummary}
                   trimDetail={trimDetail}

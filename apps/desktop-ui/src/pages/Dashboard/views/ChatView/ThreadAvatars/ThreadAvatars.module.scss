@@ -1,7 +1,3 @@
-// Avatar row above the composer: one avatar per agent in the thread, each
-// inside a ring showing how full its context window is, then the add chip.
-// The row hangs over the composer's top edge.
-
 @use '../../../../../styles/abstracts' as *;
 
 $avatar-size: 34px;
@@ -104,22 +100,9 @@ $composer-overlap: 8px + 6px;
 
 // Below modals (1050 and up) and the pickers a form inside may open.
 .surface {
-  position: fixed;
   z-index: 1000;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-foreground);
-  color: var(--color-text);
   font-family: var(--font-mono);
-  box-shadow: var(--shadow-md);
-
-  &:focus {
-    outline: none;
-  }
 }
 
 .popoverHeader {
@@ -154,8 +137,6 @@ $composer-overlap: 8px + 6px;
   color: var(--color-text-muted);
 }
 
-// Settings / Memories / Summaries: switches the body between the detail form
-// and a full scrollable list.
 .viewNav {
   flex: none;
   display: flex;
@@ -172,7 +153,6 @@ $composer-overlap: 8px + 6px;
   border-color: var(--color-border);
 }
 
-// Proposals waiting on you, counted on the Memories button.
 .viewNavCount {
   margin-left: 5px;
   display: inline-flex;

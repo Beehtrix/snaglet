@@ -5,7 +5,7 @@ import { getErrorMessage } from '@snaglet/shared/utils';
 import type { AgentEntry } from '../settings/settings-types';
 import { agentEntries, loadThreadAgents } from '../settings/threadAgents';
 import { AddAgentMenu } from './AddAgentMenu';
-import { AgentPopover, type AgentPopoverView } from './AgentPopover';
+import { AgentPopover, agentEntryName, type AgentPopoverView } from './AgentPopover';
 import { useContextPercent } from './useContextPercent';
 import styles from './ThreadAvatars.module.scss';
 
@@ -35,10 +35,6 @@ interface ThreadAvatarsProps {
   onAgentRemoved?: () => void;
 }
 
-function entryName(entry: AgentEntry): string {
-  return entry.agent ? entry.agent.name || 'Untitled agent' : entry.participant.agentId.slice(0, 8);
-}
-
 interface AgentAvatarButtonProps {
   threadId: string;
   entry: AgentEntry;
@@ -58,10 +54,11 @@ const AgentAvatarButton: FC<AgentAvatarButtonProps> = ({
   const agentId = participant.agentId;
   const modelKey = `${participant.providerId ?? agent?.provider ?? ''}/${participant.modelId ?? agent?.modelId ?? ''}`;
   const percent = useContextPercent(threadId, agentId, modelKey);
-  const shown = percent === null ? null : Math.round(percent);
-  const name = entryName(entry);
+  const name = agentEntryName(entry);
   const label =
-    shown === null ? `${name}, context usage unknown` : `${name}, ${shown}% of context used`;
+    percent === null
+      ? `${name}, context usage unknown`
+      : `${name}, ${Math.round(percent)}% of context used`;
   const ringStyle = {
     '--ring-deg': `${Math.max(0, Math.min(100, percent ?? 0)) * 3.6}deg`,
   } as CSSProperties;
@@ -94,12 +91,7 @@ const AgentAvatarButton: FC<AgentAvatarButtonProps> = ({
   );
 };
 
-/**
- * The thread's agents as a row of avatars over the composer's top edge. Each
- * ring shows how full that agent's context window is; a click opens the
- * agent's settings, memories and summaries for this thread. The dashed chip
- * adds an agent.
- */
+/** The thread's agents above the composer, each ringed by its context-window use. */
 export const ThreadAvatars: FC<ThreadAvatarsProps> = ({
   threadId,
   participantAgentIds,

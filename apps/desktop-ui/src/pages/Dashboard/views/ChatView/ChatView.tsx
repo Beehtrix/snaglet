@@ -186,9 +186,7 @@ export const ChatView: FC<ChatViewProps> = ({
   const [showClear, setShowClear] = useState(false);
   const [lastTrimResult, setLastTrimResult] = useState<ThreadTrimApplyResult | null>(null);
 
-  // A click on a memory-extraction notice: open that agent's memories above
-  // its avatar (proposals waiting on you are listed first). `n` makes a repeat
-  // click on the same notice a new request.
+  // `n` makes a repeat click on the same memory notice a new request.
   const [noticeFocus, setNoticeFocus] = useState<{ agentId: string; n: number } | null>(null);
   const openMemoryNotice = useCallback((agentId: string) => {
     setNoticeFocus((prev) => ({ agentId, n: (prev?.n ?? 0) + 1 }));
@@ -275,7 +273,6 @@ export const ChatView: FC<ChatViewProps> = ({
   const settingsPanel = (
     <ChatSettings
       threadId={threadId}
-      showOpenInSidebar
       trimSummary={trimTotals.summary}
       trimDetail={trimTotals.detail}
       trimError={trimTotals.error}

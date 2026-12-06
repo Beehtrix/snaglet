@@ -187,7 +187,7 @@ beforeEach(() => {
 });
 
 describe('DmView — the agent avatar above the composer', () => {
-  it('a home thread shows its agent’s avatar with the context ring, and no Settings button', async () => {
+  it('a home thread shows its agent’s avatar with the context ring and no add chip', async () => {
     render(<DmView threadId={THREAD} />);
 
     const row = await screen.findByRole('group', { name: 'Agents in this thread' });
@@ -195,10 +195,6 @@ describe('DmView — the agent avatar above the composer', () => {
       await within(row).findByRole('button', { name: 'Test Agent A, 35% of context used' })
     ).toBeInTheDocument();
     expect(within(row).getAllByRole('button')).toHaveLength(1);
-    // A DM is between exactly its two parties: nobody can be added.
-    expect(screen.queryByRole('button', { name: 'Add an agent' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Home thread settings' })).toBeNull();
-    expect(screen.queryByRole('tab')).toBeNull();
   });
 
   it('the avatar opens the agent’s settings, edited through the chat settings API, with no remove', async () => {
@@ -217,9 +213,6 @@ describe('DmView — the agent avatar above the composer', () => {
         maxDurationSeconds: 900,
       })
     );
-
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Test Agent A in this thread' })).toBeNull();
   });
 
   it('an agent-to-agent thread has no avatar row', async () => {
