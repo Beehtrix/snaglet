@@ -77,10 +77,8 @@
 }
 
 .folderName {
+  @include layout-truncate;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 // Destructive at rest, not only on hover. Doubled to beat the Button module's
@@ -92,11 +90,9 @@
 }
 
 .error {
+  @include layout-truncate;
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--color-error);
   font-size: var(--text-xs);
   text-transform: none;
