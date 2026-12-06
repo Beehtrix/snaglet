@@ -20,7 +20,7 @@ which teammates can't read. Knowledge to share belongs in a doc.
 Long threads are folded: older turns become a summary so the model can keep going.
 
 - An agent's avatar above the composer: **Summaries** is a timeline of its summaries in the thread,
-  newest first, and **Open full summary** shows one whole. **Compact** folds right away. **Compress all contexts** on the **General** tab of thread settings does every agent.
+  newest first, and **Open full summary** shows one whole. **Compact** folds right away. **Compact all** under **History** in thread settings does every agent.
 - The **Summary model** (agent page **Overview**, or per thread on the agent's avatar) writes summaries. By
   default the agent's own model does.
 - An agent new to a thread sees only the newest history that fits 30% of its context window, never

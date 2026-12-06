@@ -57,9 +57,9 @@ export const StatusStrip: FC<StatusStripProps> = ({
       <button
         type="button"
         onClick={onToggleSettings}
-        title={settingsOpen ? 'Close settings' : 'Open chat and agent settings'}
+        title={settingsOpen ? 'Close settings' : 'Open thread settings'}
         className={styles.settingsButton}
-        aria-label={settingsOpen ? 'Close settings' : 'Open chat and agent settings'}
+        aria-label={settingsOpen ? 'Close settings' : 'Open thread settings'}
         aria-expanded={settingsOpen}
       >
         <LeafToggle open={settingsOpen} className={styles.settingsLeaf} />

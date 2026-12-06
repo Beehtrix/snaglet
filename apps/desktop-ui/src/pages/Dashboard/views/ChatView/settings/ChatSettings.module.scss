@@ -2,67 +2,18 @@
 
 @use '../../../styles/dashboard' as dash;
 
-// Settings surface — sidebar (sections) + body (active section's form).
+// Thread settings: one scrolling page of Sections.
 // Slots into the same vertical flex column the chat does inside .frame.
 
 .root {
   flex: 1 1 0;
   min-height: 0;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   background: var(--color-foreground);
   font-family: var(--font-mono);
   color: var(--color-text);
   overflow: hidden;
-}
-
-// Narrow pane (driven by useElementWidth in ChatSettings): stack the
-// tab strip on top of the body instead of beside it.
-.rootCompact {
-  flex-direction: column;
-}
-
-// Container chrome only — the navItem geometry + left-rail accent
-// ship from <Tabs orientation="vertical" size="sm">.
-.sidebar {
-  flex: 0 0 132px;
-  min-width: 0;
-  border-right: 1px solid var(--color-border);
-  background: var(--color-hover);
-  padding: 6px 0;
-  gap: 1px;
-}
-
-// Compact: the Tabs primitive is rendered horizontal, so it already lays
-// the tabs in a row with a bottom line and scrolls them sideways when they
-// don't fit. Here we just make the strip full width and drop the vertical
-// rail's right border and side padding.
-.sidebarHorizontal {
-  flex: 0 0 auto;
-  width: 100%;
-  border-right: none;
-  padding: 0 6px;
-  gap: 2px;
-}
-
-// Body — scrollable on its own so the sidebar stays pinned.
-.body {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding: var(--space-3);
-}
-
-// Column beside the tabs (below them when compact): the optional
-// "Open in sidebar" row, then the scrolling body.
-.main {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 // "Open in sidebar" row above the body; same side gutter as the body.
@@ -72,9 +23,13 @@
   padding: var(--space-2) var(--space-3) 0;
 }
 
-// Tighter gutters for the form sections once the pane is narrow.
-.bodyCompact {
-  padding: var(--space-2);
+.body {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: var(--space-3);
 }
 
 // The hosted Trim view brings its own panel gutters and fills the body.
@@ -84,28 +39,20 @@
   padding: 0;
 }
 
-// Narrow settings column — the Context / Routing panes are one Stack of
-// Sections (label + content, no boxes). This only caps the measure so prose
-// and inputs stay readable when the pane is dragged wide; the Stack owns the
-// vertical rhythm via its tokenized gap.
-.pane {
+// Caps the measure so prose and inputs stay readable when the pane is
+// dragged wide; the Stack owns the vertical rhythm.
+.page {
   width: 100%;
   max-width: 620px;
   min-width: 0;
   box-sizing: border-box;
 }
 
-// Intro prose sitting above the first Section in a pane.
 .sectionDescription {
   margin: 0;
   font-size: var(--text-sm);
   line-height: 1.35;
   color: var(--color-text-muted);
-
-  em {
-    font-style: italic;
-    color: var(--color-text-muted);
-  }
 }
 
 .labelWithHint {
@@ -114,37 +61,65 @@
   gap: 2px;
 }
 
-// General → Text size: the four sizes fill the row, and in a narrow settings
-// column (the sidebar goes down to 220px) the options wrap onto a second row
-// instead of being clipped by the group's `overflow: hidden`. The dividers
-// come from a 1px gap over a border-colored group, so they draw between
-// options and between rows alike. The doubled class beats the Segmented
-// module's `.option + .option` divider whatever the bundle order.
-.textSizeGroup.textSizeGroup {
-  flex-wrap: wrap;
-  gap: 1px;
-  background: var(--color-border);
-
-  > [role='radio'] {
-    flex: 1 1 auto;
-    border-left: none;
-  }
+// A field's own label inside a Section (Limits).
+.fieldLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--color-text);
 }
 
-.maintenanceSummary,
-.maintenanceResult {
+// Text size: one "A" per size, each drawn at its own size (set inline), so
+// the letters drop the Segmented label's mono caps. The doubled class beats
+// the Segmented module's size rules whatever the bundle order.
+.textSizeGroup.textSizeGroup > [role='radio'] {
+  height: 40px;
+  padding: 0;
+  font-family: var(--font-sans);
+  letter-spacing: normal;
+  line-height: 1;
+}
+
+.textSizePreview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-family: var(--font-sans);
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.textSizeName {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.historyRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.historyText,
+.historyResult {
   margin: 0;
+  min-width: 0;
   font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.maintenanceResult {
+.historyResult {
   color: var(--color-success);
 }
 
-.contextTrimNotice {
+.trimNotice {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -194,7 +169,7 @@
   box-sizing: border-box;
 }
 
-// Save/idle status line at the foot of a pane (e.g. Routing's "Up to date").
+// Save/idle status line at the foot of a section ("Up to date").
 .statusText {
   font-size: var(--text-xs);
   letter-spacing: var(--letter-spacing-wide);
@@ -206,24 +181,7 @@
   @include dash.theme-error-banner;
 }
 
-// Routing section
-// The radio cards come from <Radio> + <RadioGroup>; only the loading
-// placeholder and a layout hook live here.
-
-.routingOptions {
-  // Layout hook only — RadioGroup ships gap/border via the primitive.
-}
-
-.routingPlaceholder {
-  padding: 12px 10px;
-  text-align: center;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  letter-spacing: var(--letter-spacing-wide);
-  text-transform: uppercase;
-}
-
-// Dispatches section
+// Limits
 
 // Sizing only — chrome (border/background/focus/disabled) ships from the
 // canonical TextInput container. This just fixes the field width.
@@ -554,83 +512,4 @@
   color: var(--color-error, var(--color-error));
   background: color-mix(in srgb, var(--color-error, var(--color-error)) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-error, var(--color-error)) 30%, transparent);
-}
-
-// Notifications row (General tab)
-// One checkbox ("notify when a run ends", covering finished and failed)
-// with the sound picker beside it; the sound row dims while the box is off
-// (the controls are also really `disabled`, this is only the visual cue).
-
-.notifyRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-.notifyCheckbox {
-  flex: 1 1 220px;
-  min-width: 0;
-  // Body sans like the "No limit" checkbox below, not the panel's mono:
-  // the long sentence wrapped to three heavy lines in a narrow pane.
-  // The box pins to the first line instead of floating mid-paragraph.
-  align-items: flex-start;
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  line-height: 1.4;
-  color: var(--color-text);
-
-  > span:first-of-type {
-    margin-top: 0.2em;
-  }
-}
-
-.notifySoundRow {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-
-  &[data-enabled='false'] {
-    opacity: 0.5;
-  }
-}
-
-// ▶ preview beside the sound picker (mirrors ReminderSettingsControl's
-// .iconButton, which is scoped to that module).
-.notifySoundPreview {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  line-height: 1;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: var(--color-hover);
-    color: var(--color-text);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--shadow-focus-ring);
-  }
-
-  &:disabled {
-    cursor: default;
-    opacity: 0.4;
-  }
 }

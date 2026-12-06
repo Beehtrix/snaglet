@@ -19,7 +19,7 @@ describe('StatusStrip', () => {
 
     const view = screen.getByRole('button', { name: /md\s*\/\s*txt/ });
     expect(view).toHaveAttribute('aria-pressed', 'false');
-    const settings = screen.getByRole('button', { name: 'Open chat and agent settings' });
+    const settings = screen.getByRole('button', { name: 'Open thread settings' });
     expect(view.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );

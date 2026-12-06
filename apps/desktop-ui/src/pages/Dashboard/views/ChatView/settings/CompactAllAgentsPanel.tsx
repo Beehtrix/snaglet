@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'reac
 // dependency-light barrel, so they're safe to pull here.
 import { Button } from '@desktop/components/controls/Button/Button';
 import { Modal } from '@desktop/components/Modal/Modal';
-import { Cluster, Section, Stack } from '@desktop/components/layout';
+import { Cluster, Stack } from '@desktop/components/layout';
 import { threadsApi } from '@desktop/utils/api';
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { InfoHint } from './InfoHint';
@@ -71,7 +71,7 @@ interface CompactAllAgentsPanelProps {
 
 const STATUS_LABEL: Record<CompactAgentStatus, string> = {
   pending: 'Queued',
-  running: 'Compressing…',
+  running: 'Compacting…',
   done: 'Done',
   error: 'Failed',
 };
@@ -84,7 +84,7 @@ const STATUS_CLASS: Record<CompactAgentStatus, string> = {
 };
 
 /**
- * "Compress all" panel for the thread settings → Context tab.
+ * "Compact all" in thread settings, under History.
  *
  * Reuses the existing per-agent compaction op (`threadsApi.compactAgent`,
  * the same call the Compact button in an agent's popover fires) and
@@ -104,7 +104,7 @@ export const CompactAllAgentsPanel: FC<CompactAllAgentsPanelProps> = ({ threadId
   const [result, setResult] = useState<CompactAllResult | null>(null);
 
   // Guards state writes from an in-flight sweep after the panel unmounts
-  // (e.g. the user switches settings tabs mid-run).
+  // (e.g. the user opens Trim mid-run).
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -185,29 +185,23 @@ export const CompactAllAgentsPanel: FC<CompactAllAgentsPanelProps> = ({ threadId
     [statuses]
   );
 
-  if (agents === null && !loadError) {
-    return (
-      <div className={styles.panel}>
-        <div className={styles.hint}>Loading agents…</div>
-      </div>
-    );
-  }
-
   if (loadError) {
     return (
-      <div className={styles.panel}>
-        <div className={styles.loadError} role="alert">
-          {loadError}
-        </div>
+      <div className={styles.loadError} role="alert">
+        {loadError}
       </div>
     );
   }
 
-  const agentCount = agents?.length ?? 0;
-  const showProgress = running || result !== null;
+  if (agents === null) return <div className={styles.hint}>Loading agents…</div>;
+
+  const agentCount = agents.length;
+  if (agentCount === 0) {
+    return <div className={styles.hint}>No agents in this thread to compact.</div>;
+  }
 
   return (
-    <Section label="Compress all contexts" className={styles.panel}>
+    <Stack gap={2} className={styles.panel}>
       <p className={styles.description}>
         Summarize older messages for every agent to shrink their prompts.
         <InfoHint
@@ -217,61 +211,54 @@ export const CompactAllAgentsPanel: FC<CompactAllAgentsPanelProps> = ({ threadId
           }
         />
       </p>
+      <Cluster gap={3}>
+        <Button
+          variant="neutral"
+          size="sm"
+          disabled={running}
+          onClick={() => setConfirmOpen(true)}
+          title="Compact the context of every agent in this thread"
+        >
+          {running
+            ? `Compacting… (${completedCount}/${agentCount})`
+            : `Compact all (${agentCount})`}
+        </Button>
+        {result && (
+          <span
+            className={`${styles.summary} ${
+              result.failed.length > 0 ? styles.summaryHasFailures : ''
+            }`}
+          >
+            Compacted {result.succeeded.length} of {agentCount}
+            {result.failed.length > 0 ? ` · ${result.failed.length} failed` : ''}
+          </span>
+        )}
+      </Cluster>
 
-      {agentCount === 0 ? (
-        <div className={styles.hint}>No agents in this thread to compress.</div>
-      ) : (
-        <Stack gap={2}>
-          <Cluster gap={3}>
-            <Button
-              variant="neutral"
-              size="sm"
-              disabled={running}
-              onClick={() => setConfirmOpen(true)}
-              title="Compress the context of every agent in this thread"
-            >
-              {running
-                ? `Compressing… (${completedCount}/${agentCount})`
-                : `Compress all (${agentCount})`}
-            </Button>
-            {result && (
-              <span
-                className={`${styles.summary} ${
-                  result.failed.length > 0 ? styles.summaryHasFailures : ''
-                }`}
-              >
-                Compressed {result.succeeded.length} of {agentCount}
-                {result.failed.length > 0 ? ` · ${result.failed.length} failed` : ''}
-              </span>
-            )}
-          </Cluster>
-
-          {showProgress && (
-            <ul className={styles.progress} aria-live="polite">
-              {(agents ?? []).map((a) => {
-                const status = statuses[a.agentId] ?? 'pending';
-                return (
-                  <li key={a.agentId} className={styles.progressItem}>
-                    <span className={styles.agentName} title={a.name}>
-                      {a.name}
-                    </span>
-                    <span className={`${styles.status} ${STATUS_CLASS[status]}`}>
-                      {STATUS_LABEL[status]}
-                    </span>
-                    {status === 'error' && errors[a.agentId] && (
-                      <span className={styles.errorText}>{errors[a.agentId]}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Stack>
+      {(running || result !== null) && (
+        <ul className={styles.progress} aria-live="polite">
+          {agents.map((a) => {
+            const status = statuses[a.agentId] ?? 'pending';
+            return (
+              <li key={a.agentId} className={styles.progressItem}>
+                <span className={styles.agentName} title={a.name}>
+                  {a.name}
+                </span>
+                <span className={`${styles.status} ${STATUS_CLASS[status]}`}>
+                  {STATUS_LABEL[status]}
+                </span>
+                {status === 'error' && errors[a.agentId] && (
+                  <span className={styles.errorText}>{errors[a.agentId]}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       {confirmOpen && (
         <Modal onClose={() => setConfirmOpen(false)}>
-          <Modal.Header>Compress all agent contexts?</Modal.Header>
+          <Modal.Header>Compact all agent contexts?</Modal.Header>
           <Modal.Body>
             <p className={styles.confirmMessage}>
               This compacts{' '}
@@ -286,11 +273,11 @@ export const CompactAllAgentsPanel: FC<CompactAllAgentsPanelProps> = ({ threadId
               Cancel
             </Button>
             <Button variant="primary" size="sm" onClick={handleConfirm}>
-              Compress all
+              Compact all
             </Button>
           </Modal.Footer>
         </Modal>
       )}
-    </Section>
+    </Stack>
   );
 };

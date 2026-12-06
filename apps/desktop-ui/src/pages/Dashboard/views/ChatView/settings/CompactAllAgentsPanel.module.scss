@@ -1,17 +1,9 @@
 @use '../../../../../styles/abstracts' as *;
 
-// CompactAllAgentsPanel — "Compress all" affordance for the thread Context
-// tab. Composes the shared Section (label + content) + Stack/Cluster layout
-// primitives; this module only carries the leftover leaf styling. Colors come
-// only from palette-derived --color-* tokens (no raw literals) per the
-// theme-tokens convention.
-
-// Sits at the foot of the Context pane; a hairline top-seam separates it from
-// the editor above (same "separation without boxes" idiom as the AgentView
-// rail). Section supplies the label + inner vertical rhythm.
+// CompactAllAgentsPanel: "Compact all" inside the History section of thread
+// settings. A hairline separates it from the Trim row above.
 .panel {
-  margin-top: var(--space-5);
-  padding-top: var(--space-4);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--color-border-subtle);
 }
 
