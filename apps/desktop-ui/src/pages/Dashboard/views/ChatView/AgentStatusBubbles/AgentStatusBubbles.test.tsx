@@ -34,8 +34,8 @@ describe('AgentStatusBubbles', () => {
     expect(screen.getByRole('button', { name: 'Stop Mars run' })).toBeEnabled();
   });
 
-  it('does not offer Stop while an agent is compacting', () => {
-    render(
+  it('shows no pill for a compacting agent', () => {
+    const { container } = render(
       <AgentStatusBubbles
         statuses={new Map([['agent-a', 'compacting']])}
         agentNameById={new Map([['agent-a', 'Venus']])}
@@ -43,8 +43,7 @@ describe('AgentStatusBubbles', () => {
       />
     );
 
-    expect(screen.getByText('compacting…')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Stop Venus run' })).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('labels a queued run and offers no Stop before it starts', () => {

@@ -8,21 +8,20 @@ interface AgentStatusBubblesProps {
   onStopAgent?: (agentId: string) => void;
 }
 
-const LABEL: Record<AgentStatus, string> = {
+type PillStatus = Exclude<AgentStatus, 'compacting'>;
+
+const LABEL: Record<PillStatus, string> = {
   thinking: 'thinking…',
   typing: 'typing…',
   tool_running: 'running tool…',
-  compacting: 'compacting…',
   queued: 'queued…',
 };
-
-/** States with no run to stop: a compaction, or a queued run that has not started. */
-const NOT_STOPPABLE: ReadonlySet<AgentStatus> = new Set(['compacting', 'queued']);
 
 /**
  * Renders one pill per currently-active agent — `● [patty] typing…`.
  * Returns null when nothing is active so the row collapses out of the
- * layout entirely (no empty row eating composer space).
+ * layout entirely (no empty row eating composer space). A compacting agent
+ * gets no pill: its avatar shows that.
  */
 export const AgentStatusBubbles: FC<AgentStatusBubblesProps> = ({
   statuses,
@@ -41,11 +40,14 @@ export const AgentStatusBubbles: FC<AgentStatusBubblesProps> = ({
     });
   }, [statuses]);
 
-  if (statuses.size === 0) return null;
+  const pills = Array.from(statuses.entries()).filter(
+    (entry): entry is [string, PillStatus] => entry[1] !== 'compacting'
+  );
+  if (pills.length === 0) return null;
 
   return (
     <div className={styles.row}>
-      {Array.from(statuses.entries()).map(([agentId, status]) => {
+      {pills.map(([agentId, status]) => {
         const name = agentNameById.get(agentId) ?? agentId.slice(0, 8);
         const isStopping = stopping.has(agentId);
         return (
@@ -53,7 +55,7 @@ export const AgentStatusBubbles: FC<AgentStatusBubblesProps> = ({
             <span className={styles.dot} data-status={status} aria-hidden />
             <span className={styles.name}>[{name}]</span>
             <span className={styles.status}>{LABEL[status]}</span>
-            {onStopAgent && !NOT_STOPPABLE.has(status) && (
+            {onStopAgent && status !== 'queued' && (
               <button
                 type="button"
                 className={styles.stop}
