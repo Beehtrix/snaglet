@@ -49,6 +49,9 @@ vi.mock('./ChatView/hooks/useChatStream', () => ({ useChatStream: () => stream.c
 vi.mock('./ChatView/Composer/Composer', () => ({
   Composer: () => <div data-testid="dm-composer" />,
 }));
+vi.mock('@desktop/ws/useWs', () => ({
+  useWs: () => ({ addMessageListener: () => () => {} }),
+}));
 
 import { ThreadPane } from './ThreadPane';
 
