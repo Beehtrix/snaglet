@@ -5,9 +5,11 @@ import type { EmbeddingMaintenanceStatus } from './api/types';
 const apiMocks = vi.hoisted(() => ({
   getMaintenanceStatus: vi.fn(),
   cancelMaintenanceJob: vi.fn(),
+  cancelEmbeddingsBackfill: vi.fn(),
 }));
 
 vi.mock('./api', () => ({
+  projectsApi: { cancelEmbeddingsBackfill: apiMocks.cancelEmbeddingsBackfill },
   embeddingsApi: {
     getMaintenanceStatus: apiMocks.getMaintenanceStatus,
     cancelMaintenanceJob: apiMocks.cancelMaintenanceJob,

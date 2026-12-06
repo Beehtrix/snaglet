@@ -21,7 +21,12 @@ export const EmbeddingSlot: FC = () => {
       if (event.type === 'file-indexing-status-changed') {
         const { projectId, runtime } = event;
         if (runtime.activeExclusiveOp === 'backfill' || runtime.op === 'embedding') {
-          embeddingWorkState.startEmbed(projectId, 'project', 'project folder');
+          embeddingWorkState.startEmbed(
+            projectId,
+            'project',
+            'project folder',
+            runtime.activeExclusiveOp === 'backfill'
+          );
         } else {
           embeddingWorkState.finishEmbed(projectId, 'project');
         }

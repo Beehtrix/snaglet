@@ -10,7 +10,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Cancel buttons in the Embeddings maintenance view and the status bar popovers stop a running
-  workspace embedding backfill.
+  workspace or project-folder embedding backfill.
 
 ### Changed
 
@@ -31,6 +31,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Canceling a project-folder backfill stops the job promptly, skips remaining chunks and files,
+  and keeps completed file embeddings.
 - Project-folder embedding backfills activate the status bar indicator through scanning and embedding,
   and clear it when they finish, are canceled or fail.
 - Workspace embedding backfills appear across open tabs and can be canceled from the Workers

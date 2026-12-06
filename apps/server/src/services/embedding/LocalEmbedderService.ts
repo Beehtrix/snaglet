@@ -362,7 +362,12 @@ function makeBatchTensors(
 
 // Embedding
 
-async function embedBatch(kind: EmbedderTaskKind, texts: string[]): Promise<number[][]> {
+async function embedBatch(
+  kind: EmbedderTaskKind,
+  texts: string[],
+  signal?: AbortSignal
+): Promise<number[][]> {
+  signal?.throwIfAborted();
   if (texts.length === 0) return [];
   for (const [index, text] of texts.entries()) {
     if (!text.trim()) throw new Error(`Embedder input ${index} is empty`);
@@ -375,6 +380,7 @@ async function embedBatch(kind: EmbedderTaskKind, texts: string[]): Promise<numb
 
     const vectors: number[][] = [];
     for (let offset = 0; offset < texts.length; offset += DEFAULT_BATCH_SIZE) {
+      signal?.throwIfAborted();
       const slice = texts.slice(offset, offset + DEFAULT_BATCH_SIZE);
       const encodings = slice.map((text) =>
         tokenizer.encodeSingle(applyTaskPrefix(kind, text), LOCAL_EMBEDDER_MAX_SEQUENCE_TOKENS)
@@ -385,6 +391,7 @@ async function embedBatch(kind: EmbedderTaskKind, texts: string[]): Promise<numb
         session.inputNames
       );
       const outputs = await session.run(feeds);
+      signal?.throwIfAborted();
       const output = outputs.last_hidden_state ?? outputs[session.outputNames[0]!];
       if (!output) {
         throw new Error(
@@ -413,8 +420,8 @@ async function embedBatch(kind: EmbedderTaskKind, texts: string[]): Promise<numb
 }
 
 /** Embed content for ingest/indexing. Applies the `search_document: ` prefix. */
-export async function embedDocument(text: string): Promise<number[]> {
-  const [vector] = await embedBatch('document', [text]);
+export async function embedDocument(text: string, signal?: AbortSignal): Promise<number[]> {
+  const [vector] = await embedBatch('document', [text], signal);
   return vector!;
 }
 

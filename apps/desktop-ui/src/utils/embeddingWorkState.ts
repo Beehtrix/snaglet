@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getErrorMessage } from '@snaglet/shared/utils';
-import { embeddingsApi } from './api';
+import { embeddingsApi, projectsApi } from './api';
 import type { EmbeddingMaintenanceStatus } from './api/types';
 
 export interface EmbedWorkItem {
@@ -8,6 +8,10 @@ export interface EmbedWorkItem {
   nodeType: string;
   nodeTitle: string;
   startedAt: string;
+  canCancel?: boolean;
+  canceling?: boolean;
+  cancelRequested?: boolean;
+  cancelError?: string | null;
 }
 interface State {
   items: EmbedWorkItem[];
@@ -16,6 +20,7 @@ interface State {
 let state: State = { items: [], maintenance: null };
 let maintenanceRevision = 0;
 let refreshSequence = 0;
+const workTokens = new Map<string, symbol>();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
@@ -47,19 +52,61 @@ export const embeddingWorkState = {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
-  startEmbed(nodeId: string, nodeType: string, nodeTitle = nodeId) {
-    if (state.items.some((item) => item.nodeId === nodeId && item.nodeType === nodeType)) return;
-    state = {
-      ...state,
-      items: [...state.items, { nodeId, nodeType, nodeTitle, startedAt: new Date().toISOString() }],
-    };
+  startEmbed(nodeId: string, nodeType: string, nodeTitle = nodeId, canCancel = false) {
+    const existing = state.items.find(
+      (item) => item.nodeId === nodeId && item.nodeType === nodeType
+    );
+    if (existing) {
+      if (Boolean(existing.canCancel) === canCancel) return;
+      state = {
+        ...state,
+        items: state.items.map((item) => (item === existing ? { ...item, canCancel } : item)),
+      };
+    } else {
+      workTokens.set(`${nodeType}:${nodeId}`, Symbol());
+      state = {
+        ...state,
+        items: [
+          ...state.items,
+          { nodeId, nodeType, nodeTitle, startedAt: new Date().toISOString(), canCancel },
+        ],
+      };
+    }
     emit();
+  },
+  async cancelProjectEmbed(nodeId: string) {
+    const item = state.items.find(
+      (entry) => entry.nodeId === nodeId && entry.nodeType === 'project'
+    );
+    if (!item?.canCancel || item.canceling || item.cancelRequested) return;
+    const key = `project:${nodeId}`;
+    const token = workTokens.get(key);
+    const update = (patch: Partial<EmbedWorkItem>) => {
+      if (workTokens.get(key) !== token) return;
+      state = {
+        ...state,
+        items: state.items.map((entry) =>
+          entry.nodeId === nodeId && entry.nodeType === 'project' ? { ...entry, ...patch } : entry
+        ),
+      };
+      emit();
+    };
+    update({ canceling: true, cancelError: null });
+    try {
+      await projectsApi.cancelEmbeddingsBackfill(nodeId);
+      update({ cancelRequested: true });
+    } catch (err) {
+      update({ cancelError: getErrorMessage(err, 'Could not stop project embeddings') });
+    } finally {
+      update({ canceling: false });
+    }
   },
   finishEmbed(nodeId: string, nodeType: string) {
     const nextItems = state.items.filter(
       (item) => item.nodeId !== nodeId || item.nodeType !== nodeType
     );
     if (nextItems.length === state.items.length) return;
+    workTokens.delete(`${nodeType}:${nodeId}`);
     state = {
       ...state,
       items: nextItems,

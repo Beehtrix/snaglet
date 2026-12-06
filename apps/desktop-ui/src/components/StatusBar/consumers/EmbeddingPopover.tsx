@@ -79,10 +79,30 @@ export const EmbeddingPopover: FC<{
       )}
       {items.map((item) => (
         <div className={styles.row} key={`${item.nodeType}:${item.nodeId}`}>
-          <strong>Embedding {item.nodeTitle}</strong>
+          <div className={styles.rowHeader}>
+            <strong>Embedding {item.nodeTitle}</strong>
+            {item.nodeType === 'project' && item.canCancel && (
+              <Button
+                variant="neutral"
+                size="xs"
+                loading={item.canceling}
+                loadingText="Canceling…"
+                disabled={item.canceling || item.cancelRequested}
+                onClick={() => void embeddingWorkState.cancelProjectEmbed(item.nodeId)}
+              >
+                {item.cancelRequested ? 'Canceling…' : 'Cancel'}
+              </Button>
+            )}
+          </div>
           <span>
             {item.nodeType} · {elapsedLabel(item.startedAt, now)} elapsed
           </span>
+          {item.cancelRequested && <span>Stopping embedding work…</span>}
+          {item.cancelError && (
+            <span className={styles.alertError} role="alert">
+              {item.cancelError}
+            </span>
+          )}
         </div>
       ))}
     </div>

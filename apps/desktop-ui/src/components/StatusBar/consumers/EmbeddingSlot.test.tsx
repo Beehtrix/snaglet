@@ -10,9 +10,11 @@ import { EmbeddingSlot } from './EmbeddingSlot';
 const apiMocks = vi.hoisted(() => ({
   getMaintenanceStatus: vi.fn(),
   cancelMaintenanceJob: vi.fn(),
+  cancelEmbeddingsBackfill: vi.fn(),
 }));
 
 vi.mock('@desktop/utils/api', () => ({
+  projectsApi: { cancelEmbeddingsBackfill: apiMocks.cancelEmbeddingsBackfill },
   embeddingsApi: {
     getMaintenanceStatus: apiMocks.getMaintenanceStatus,
     cancelMaintenanceJob: apiMocks.cancelMaintenanceJob,
@@ -115,6 +117,7 @@ describe('EmbeddingSlot', () => {
     updateProject(projectRuntime());
     fireEvent.click(await screen.findByRole('button', { name: 'Embedding' }));
     expect(screen.getByText('Embedding project folder')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
     const startedAt = embeddingWorkState.getSnapshot().items[0].startedAt;
 
     updateProject(

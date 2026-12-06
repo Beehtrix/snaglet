@@ -1,15 +1,17 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { embeddingWorkState } from '@desktop/utils/embeddingWorkState';
+import { embeddingWorkState, useEmbeddingWork } from '@desktop/utils/embeddingWorkState';
 import type { EmbeddingMaintenanceStatus } from '@desktop/utils/api/types';
 import { EmbeddingPopover } from './EmbeddingPopover';
 
 const apiMocks = vi.hoisted(() => ({
   getMaintenanceStatus: vi.fn(),
   cancelMaintenanceJob: vi.fn(),
+  cancelEmbeddingsBackfill: vi.fn(),
 }));
 
 vi.mock('@desktop/utils/api', () => ({
+  projectsApi: { cancelEmbeddingsBackfill: apiMocks.cancelEmbeddingsBackfill },
   embeddingsApi: {
     getMaintenanceStatus: apiMocks.getMaintenanceStatus,
     cancelMaintenanceJob: apiMocks.cancelMaintenanceJob,
@@ -46,6 +48,9 @@ function makeStatus(over: Partial<EmbeddingMaintenanceStatus> = {}): EmbeddingMa
 describe('EmbeddingPopover', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    for (const item of embeddingWorkState.getSnapshot().items)
+      embeddingWorkState.finishEmbed(item.nodeId, item.nodeType);
+    embeddingWorkState.setMaintenance(null);
     apiMocks.getMaintenanceStatus.mockResolvedValue(makeStatus({ running: false }));
   });
 
@@ -87,6 +92,72 @@ describe('EmbeddingPopover', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Cancel request failed');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
+
+  const projectId = 'container-1111111111111-aaaaaaaaa';
+  const LivePopover = () => {
+    const work = useEmbeddingWork();
+    return <EmbeddingPopover maintenance={work.maintenance} items={work.items} />;
+  };
+
+  it('cancels a project backfill and keeps stopping state when the popover reopens', async () => {
+    let resolveCancel: (value: { cancelling: boolean }) => void = () => {};
+    apiMocks.cancelEmbeddingsBackfill.mockImplementationOnce(
+      () =>
+        new Promise<{ cancelling: boolean }>((resolve) => {
+          resolveCancel = resolve;
+        })
+    );
+    embeddingWorkState.startEmbed(projectId, 'project', 'Project folder', true);
+    const first = render(<LivePopover />);
+    const button = screen.getByRole('button', { name: 'Cancel' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(apiMocks.cancelEmbeddingsBackfill).toHaveBeenCalledExactlyOnceWith(projectId);
+    expect(screen.getByRole('button', { name: 'Canceling…' })).toBeDisabled();
+    first.unmount();
+    render(<LivePopover />);
+    expect(screen.getByRole('button', { name: 'Canceling…' })).toBeDisabled();
+    await act(async () => resolveCancel({ cancelling: true }));
+    expect(screen.getByText('Stopping embedding work…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Canceling…' })).toBeDisabled();
+    act(() => embeddingWorkState.finishEmbed(projectId, 'project'));
+    expect(screen.getByText('No embeddings in progress.')).toBeInTheDocument();
+    expect(apiMocks.cancelMaintenanceJob).not.toHaveBeenCalled();
+  });
+
+  it('shows a project cancel error and allows retrying', async () => {
+    apiMocks.cancelEmbeddingsBackfill
+      .mockRejectedValueOnce(new Error('Could not cancel project'))
+      .mockResolvedValueOnce({ cancelling: true });
+    embeddingWorkState.startEmbed(projectId, 'project', 'Project folder', true);
+    render(<LivePopover />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not cancel project');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText('Stopping embedding work…')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('ignores a late cancel failure after a same-project backfill finishes and starts again', async () => {
+    let rejectCancel: (reason: Error) => void = () => {};
+    apiMocks.cancelEmbeddingsBackfill.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectCancel = reject;
+        })
+    );
+    embeddingWorkState.startEmbed(projectId, 'project', 'Project folder', true);
+    render(<LivePopover />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    act(() => {
+      embeddingWorkState.finishEmbed(projectId, 'project');
+      embeddingWorkState.startEmbed(projectId, 'project', 'Project folder', true);
+    });
+    await act(async () => rejectCancel(new Error('Old cancel request failed')));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
