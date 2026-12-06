@@ -27,7 +27,6 @@ vi.mock('./ContextSection.js', () => ({
   ),
 }));
 vi.mock('./RoutingSection.js', () => ({ RoutingSection: () => <p>stub-routing</p> }));
-vi.mock('./AgentsSection.js', () => ({ AgentsSection: () => <p>stub-agents</p> }));
 
 import { ChatSettings } from './ChatSettings';
 
@@ -66,7 +65,7 @@ describe('ChatSettings — hosted Trim view', () => {
 
     expect(screen.getByTestId('trim-panel')).toBeInTheDocument();
     expect(trimState()).toBe('trim-open');
-    for (const name of ['General', 'Routing', 'Agents', 'Maintenance']) {
+    for (const name of ['General', 'Routing', 'Maintenance']) {
       expect(tab(name)).toBeVisible();
     }
     expect(tab('Maintenance')).toHaveAttribute('aria-selected', 'true');

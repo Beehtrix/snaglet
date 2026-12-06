@@ -34,7 +34,7 @@ interface AgentThreadMemoriesPanelProps {
   threadId: string;
   agentName: string | null;
   /**
-   * Which list to render. Controlled by the AgentsSection toolbar nav; the
+   * Which list to render. Controlled by AgentPopover's nav; the
    * panel has no tab strip of its own.
    */
   tab: AgentContextTab;
@@ -42,7 +42,7 @@ interface AgentThreadMemoriesPanelProps {
   focusSummaryId?: string | null;
   /**
    * Thread-wide proposals awaiting approval, listed in their own group above
-   * the saved memories; owned by AgentsSection (useProposedMemories).
+   * the saved memories; owned by AgentPopover (useProposedMemories).
    */
   proposed?: MemoryRecord[];
   proposedError?: string | null;

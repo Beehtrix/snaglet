@@ -3,16 +3,15 @@ import { AgentModelEditor } from '@desktop/components/AgentModelEditor';
 import { ContextWindowPanel } from '@desktop/components/AgentConfigCard';
 import { ToolAccessEditor } from '@desktop/components/ToolAccessEditor';
 import { BudgetControl, type BudgetValues } from '@desktop/components/BudgetControl/BudgetControl';
-import { Button, Cluster, Section, Stack } from '@desktop/components';
+import { Button, Section, Stack } from '@desktop/components';
 import { threadsApi } from '@desktop/utils/api';
 import { ThreadSkillsSection } from '@desktop/features/skills';
 import type { ThreadParticipant } from '@desktop/utils/api';
 import { useToolOptions, toolAccessOf } from '@desktop/hooks/useToolOptions';
 import { type BudgetConfig, type ToolAccessConfig } from '@snaglet/shared/types';
-import { getErrorMessage, getInitial } from '@snaglet/shared/utils';
+import { getErrorMessage } from '@snaglet/shared/utils';
 import { isToolAccessEqual } from '@desktop/utils/threadPaneUtils';
 import type { AgentEntry } from './settings-types';
-import { agentEntryRole } from './threadAgents';
 import { InfoHint } from './InfoHint';
 import { PromptEditorSection } from './PromptEditorSection';
 import { ThreadUtilityModelOverride } from './ThreadUtilityModelOverride';
@@ -100,7 +99,7 @@ export const AgentDetail: FC<AgentDetailProps> = ({
     setRemoveError(null);
     try {
       await threadsApi.removeParticipant(threadId, participant.agentId);
-      // Parent drops the entry and reselects, unmounting this detail — no
+      // The parent closes this agent's popover, unmounting this detail: no
       // need to reset local confirm state on the success path.
       onParticipantRemoved(participant.agentId);
     } catch (err) {
@@ -273,7 +272,6 @@ export const AgentDetail: FC<AgentDetailProps> = ({
   // A subagent helper lives in its own hidden thread and is removed with it
   // once its orchestrator is done; taking it out by hand would orphan it.
   const isSubagent = Boolean(agent?.parentAgentId);
-  const role = agentEntryRole(entry);
 
   if (!agent) {
     return (
@@ -292,24 +290,6 @@ export const AgentDetail: FC<AgentDetailProps> = ({
 
   return (
     <Stack gap={4}>
-      <Stack gap={2}>
-        <Cluster gap={2} nowrap>
-          <span className={styles.agentsDetailAvatar} aria-hidden>
-            {getInitial(agent.name)}
-          </span>
-          <div className={styles.agentsDetailHeading}>
-            <h3 className={styles.agentsDetailName}>{agent.name || 'Untitled agent'}</h3>
-            {role && <span className={styles.agentsDetailRole}>{role}</span>}
-          </div>
-        </Cluster>
-        {!isSubagent && canRemove && removeControl}
-        {removeError && (
-          <div className={styles.error} role="alert">
-            {removeError}
-          </div>
-        )}
-      </Stack>
-
       <PromptEditorSection
         label={isSubagent ? 'Instructions' : 'Thread instructions'}
         summary={
@@ -443,6 +423,13 @@ export const AgentDetail: FC<AgentDetailProps> = ({
           />
         }
       />
+
+      {!isSubagent && canRemove && removeControl}
+      {removeError && (
+        <div className={styles.error} role="alert">
+          {removeError}
+        </div>
+      )}
     </Stack>
   );
 };

@@ -20,8 +20,8 @@ interface ContextWindowPanelProps {
 
 /**
  * Self-contained panel that fetches and renders the current context-window
- * usage for a given (thread, agent) pair. Used inside the dashboard chat
- * settings' Agents tab and in AgentConfigCard's "Context Window" tab.
+ * usage for a given (thread, agent) pair. Used inside an agent's popover
+ * above the thread composer and in AgentConfigCard's "Context Window" tab.
  *
  * Compact-state is server-driven: the button reflects
  * `socket:thread:compact:*` events scoped to this (thread, agent) plus a

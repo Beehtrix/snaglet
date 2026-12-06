@@ -9,6 +9,9 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Each agent in a thread shows as an avatar above the composer, ringed by how much of its context
+  window is in use (a warning colour from 80%). Clicking one opens that agent's settings, memories
+  and summaries for the thread, and **Remove from thread**; a **+** chip beside them adds an agent.
 - Project embedding activity shows the project name and folder path, with a link that opens
   the project and its settings sidebar.
 - Cancel buttons in the Embeddings maintenance view and the status bar popovers stop a running
@@ -17,6 +20,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - A thread's project, its working folder and **Clear** are on the right of the thread's top bar. Thread settings no longer has a Folder tab, a project picker in General, or a Clear control in Maintenance.
+- Thread settings no longer has an **Agents** tab, and a home thread no longer has a **Settings**
+  button: per-agent settings are on the agent's avatar above the composer.
 - Simplified the seeded **Onboarding** folder to six flat guides (`Welcome to Snaglet`, `Features`, `Using AI & Privacy`, `Where Your Data Lives`, `Keyboard Shortcuts`, and `Contributing`), consolidating the 20 feature docs into a single `Features` doc and streamlining Patty's setup into a short conversational intro.
 - The server keeps the local embedding model and OpenAI tokenizers out of memory until needed and
   unloads them when idle, skips automatic embedding backfill at startup, and streams model

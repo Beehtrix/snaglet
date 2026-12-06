@@ -364,7 +364,7 @@ export function memoryExtractionLabel(
 const MemoryExtractionLine: FC<{
   notice: MemoryExtractionNotice;
   agentName?: string | null;
-  /** Opens that agent's memories in the thread settings (pending proposals are listed first). */
+  /** Opens that agent's memories above its avatar (pending proposals are listed first). */
   onOpen?: (agentId: string) => void;
 }> = ({ notice, agentName, onOpen }) => {
   const label = memoryExtractionLabel(notice, agentName);

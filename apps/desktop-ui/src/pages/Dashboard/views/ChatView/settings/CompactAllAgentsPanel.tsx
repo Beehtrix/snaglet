@@ -114,7 +114,7 @@ export const CompactAllAgentsPanel: FC<CompactAllAgentsPanelProps> = ({ threadId
   }, []);
 
   // Load the thread's agent participants (joined with agent records for
-  // display names), the same join AgentsSection uses. Human (kind: 'user')
+  // display names), the same join ThreadAvatars uses. Human (kind: 'user')
   // participants are excluded — this compacts agent contexts only.
   useEffect(() => {
     let canceled = false;

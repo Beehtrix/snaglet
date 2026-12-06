@@ -2,13 +2,12 @@
 
 // DmView layout:
 //   .shell
-//     .header           (avatars, title; home thread: Settings + Fork + Clear;
+//     .header           (avatars, title; home thread: Fork + Clear;
 //                        agent-to-agent DM: Clear + Delete)
-//     topDrawer         (home-thread settings, narrow pane; ChatView's class)
 //     .body
 //       .main
-//         .chat         (message list + prompts + composer or read-only note)
-//       settingsSidebar (home-thread settings, wide pane; ChatView's class)
+//         .chat         (message list + prompts + the agent's avatar over the
+//                        composer, or a read-only note)
 
 .shell {
   // Same container name as ChatView: the shared composer sizes itself by it.

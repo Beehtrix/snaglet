@@ -1,9 +1,9 @@
 /**
- * Which settings tabs a thread shows: a regular thread has five (its
+ * Which settings tabs a thread shows: a regular thread has four (its
  * project, prompt, notifications and conversation limits live under General,
- * section id `context`); a subagent's thread only Agents and Maintenance (Snaglet sets its limits itself, and nobody watches a helper thread
- * for a run-ended alert); a caller can narrow the set with `sections` (a DM's
- * home thread shows Agents and Maintenance).
+ * section id `context`); a subagent's thread only Maintenance (Snaglet sets
+ * its limits itself, and nobody watches a helper thread for a run-ended
+ * alert). Each agent's settings are on its avatar above the composer.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,22 +14,22 @@ vi.hoisted(() => {
 
 vi.mock('./ContextSection', () => ({ ContextSection: () => <div>context-body</div> }));
 vi.mock('./RoutingSection', () => ({ RoutingSection: () => <div>routing-body</div> }));
-vi.mock('./AgentsSection', () => ({ AgentsSection: () => <div>agents-body</div> }));
 vi.mock('./MaintenanceSection', () => ({ MaintenanceSection: () => <div>maintenance-body</div> }));
 
 import { ChatSettings } from './ChatSettings';
 
 describe('ChatSettings tabs', () => {
-  it('a regular thread shows General, Routing, Agents and Maintenance, and opens on General', () => {
+  it('a regular thread shows General, Routing and Maintenance, and opens on General', () => {
     render(<ChatSettings threadId="thread-1" />);
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs).toEqual(['General', 'Routing', 'Agents', 'Maintenance']);
+    expect(tabs).toEqual(['General', 'Routing', 'Maintenance']);
     expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('context-body')).toBeInTheDocument();
   });
 
-  it('has no Notifications or Context tab (both now live under General)', () => {
+  it('has no Notifications, Context or Agents tab', () => {
     render(<ChatSettings threadId="thread-1" />);
+    expect(screen.queryByRole('tab', { name: 'Agents' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Notifications' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Context' })).not.toBeInTheDocument();
   });
@@ -42,35 +42,10 @@ describe('ChatSettings tabs', () => {
     expect(screen.getByText('context-body')).toBeInTheDocument();
   });
 
-  it('a stored `notifications` section id falls back to General', () => {
-    render(
-      <ChatSettings threadId="thread-1" sections={['notifications', 'agents', 'maintenance']} />
-    );
-    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs).toEqual(['General', 'Agents', 'Maintenance']);
-    expect(screen.getByText('context-body')).toBeInTheDocument();
-  });
-
-  it("a subagent's thread shows only Agents and Maintenance, and opens on Agents", () => {
-    render(<ChatSettings threadId="thread-1" helperThread />);
-    expect(screen.queryByRole('tab', { name: 'Routing' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'General' })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Agents' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Maintenance' })).toBeInTheDocument();
-    expect(screen.getByText('agents-body')).toBeInTheDocument();
-    expect(screen.queryByText('context-body')).not.toBeInTheDocument();
-  });
-
-  it('`sections` narrows the tabs and opens on the first one shown', () => {
-    render(
-      <ChatSettings threadId="thread-1" sections={['agents', 'maintenance']} onOpenTrim={vi.fn()} />
-    );
-    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Agents', 'Maintenance']);
-    expect(screen.getByText('agents-body')).toBeInTheDocument();
-    expect(screen.queryByText('context-body')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Maintenance' }));
+  it("a subagent's thread shows Maintenance alone, with no tab strip", () => {
+    render(<ChatSettings threadId="thread-1" helperThread onOpenTrim={vi.fn()} />);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByText('maintenance-body')).toBeInTheDocument();
+    expect(screen.queryByText('context-body')).not.toBeInTheDocument();
   });
 });

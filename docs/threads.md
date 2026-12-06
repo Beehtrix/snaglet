@@ -7,7 +7,7 @@ private thread between two members: you and an agent, or two agents.
 
 ### Who answers
 
-- Create a thread from the **+** menu and add agents on the **Agents** tab of its settings.
+- Create a thread from the **+** menu and add agents with the **+** chip above its composer.
 - Type `@` and a name to mention an agent. Agents can mention each other, which wakes the next one.
 - Thread settings → **Routing**: **All (broadcast)** wakes every agent. **@mention only** (the
   default) wakes only mentioned agents, but a thread with one agent (archived ones don't count)
@@ -37,9 +37,16 @@ confirm.
 
 - **General**: text size, thread instructions, notifications, limits, **Compress all contexts**.
 - **Routing**: who answers.
-- **Agents**: each agent's model, tools and instructions in this thread, its memories and summaries
-  (see [Memories](./memories.md)).
 - **Maintenance**: trimming.
+
+### Agents in a thread
+
+- Each agent in the thread has an avatar above the composer. The ring around it shows how much of
+  the agent's context window is in use, and changes colour from 80%.
+- Click an avatar for the agent's model, tools and instructions in this thread, its memories and
+  summaries (see [Memories](./memories.md)), and **Remove from thread**.
+- The **+** chip beside the avatars adds an agent. A DM shows its agent's avatar, with no way to add
+  or remove one.
 
 ### Images
 

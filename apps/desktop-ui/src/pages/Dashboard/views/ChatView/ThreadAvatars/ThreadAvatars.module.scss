@@ -1,0 +1,301 @@
+// Avatar row above the composer: one avatar per agent in the thread, each
+// inside a ring showing how full its context window is, then the add chip.
+// The row hangs over the composer's top edge.
+
+@use '../../../../../styles/abstracts' as *;
+
+$avatar-size: 34px;
+$ring-width: 3px;
+$ring-gap: 2px;
+$button-size: $avatar-size + 2 * ($ring-width + $ring-gap);
+// The composer sits 8px below; the rest is how far the row reaches into it.
+$composer-overlap: 8px + 6px;
+
+.row {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: $button-size;
+  margin: 4px 24px (-$composer-overlap);
+  // Only the avatars take presses: the strip between them is the composer's.
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.avatarButton {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: $button-size;
+  height: $button-size;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: conic-gradient(
+    var(--ring-color) var(--ring-deg, 0deg),
+    var(--color-border) var(--ring-deg, 0deg)
+  );
+  --ring-color: var(--color-primary);
+
+  &[data-warning='true'] {
+    --ring-color: var(--color-warning);
+  }
+
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.avatarFace {
+  display: grid;
+  place-items: center;
+  width: $avatar-size + 2 * $ring-gap;
+  height: $avatar-size + 2 * $ring-gap;
+  border-radius: 50%;
+  background: var(--color-background);
+  overflow: hidden;
+}
+
+.addChip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0 0 4px 2px;
+  padding: 0;
+  border: 1px dashed var(--color-border);
+  border-radius: 50%;
+  background: var(--color-background);
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.rowError {
+  align-self: center;
+  font-size: var(--text-xs);
+  color: var(--color-error);
+}
+
+// Below modals (1050 and up) and the pickers a form inside may open.
+.surface {
+  z-index: 1000;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-foreground);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  box-shadow: var(--shadow-md);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.popoverHeader {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 10px 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.popoverHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.popoverName {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: var(--letter-spacing-tight, 0);
+  @include layout-truncate;
+}
+
+.popoverRole {
+  @include theme-mono-label(wide);
+  color: var(--color-text-muted);
+}
+
+// Settings / Memories / Summaries: switches the body between the detail form
+// and a full scrollable list.
+.viewNav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.viewNavBtn {
+  flex-shrink: 0;
+  @include theme-mono-label(wide);
+  border-color: var(--color-border);
+}
+
+// Proposals waiting on you, counted on the Memories button.
+.viewNavCount {
+  margin-left: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground, var(--color-background));
+  font-size: var(--text-2xs);
+  line-height: 1;
+}
+
+.exportRow {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.popoverBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3);
+  @include layout-scrollbar-thin;
+}
+
+.addSearch {
+  flex: none;
+  padding: 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.addList {
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  @include layout-scrollbar-thin;
+}
+
+.addOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  color: var(--color-text);
+
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--color-primary);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+.addOptionBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.addOptionName {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  @include layout-truncate;
+}
+
+.addOptionRole {
+  @include theme-mono-label;
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  @include layout-truncate;
+}
+
+.addOptionAction {
+  flex: none;
+  @include theme-mono-label(wide);
+  color: var(--color-primary);
+}
+
+.addStatus {
+  padding: 10px 8px;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.addError {
+  padding: 6px 8px;
+  font-size: var(--text-xs);
+  color: var(--color-error);
+}
