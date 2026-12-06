@@ -529,8 +529,7 @@ export async function prepareModelAttemptContext({
   //   - the prior-run hint
   // Pane layout is not pushed here — agents pull it on demand via the
   // get_user_pane_layout tool (live client read), so the wake tail stays lean.
-  // Never persisted, never replayed — it sits behind the message-tail cache
-  // breakpoint, so its per-turn variance costs only the tail, not the prefix.
+  // Native Responses replay retains its private copy; other replay paths omit it.
   const priorRunHint = await buildPriorRunHint({
     threadId: deps.session.threadId,
     replyAgentId: agent.id,

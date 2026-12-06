@@ -18,8 +18,10 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Re-reading a file in a later message preserves earlier runs during duplicate-read cleanup,
-  improving prompt cache reuse. OpenAI API requests use the supported output-token limit, and
-  GPT-6 Luna tool calls use the reasoning setting required by Chat Completions.
+  improving prompt cache reuse.
+- Codex sign-in and OpenAI API keys preserve native reasoning between tool calls and across
+  reloads. OpenAI API keys use Responses, supporting reasoning models with tools. Private run
+  snapshots preserve context and tool IDs for cache reuse; compaction drops incompatible state.
 - Agents on Google Gemini models failed on every run with "Invalid JSON payload received.
   Unknown name "additionalProperties"". Snaglet now sends Gemini tool definitions in the format
   Gemini accepts.

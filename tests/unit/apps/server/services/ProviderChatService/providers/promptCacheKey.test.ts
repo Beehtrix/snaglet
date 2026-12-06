@@ -15,6 +15,10 @@ jest.mock('@server/services/ProviderChatService/providers/shared/chat-completion
   })),
 }));
 // Secret resolution reaches the credential store (DB); payload logging is noise.
+jest.mock('@server/services/ProviderChatService/providers/shared/responses-api', () => ({
+  ...jest.requireActual('@server/services/ProviderChatService/providers/shared/responses-api'),
+  callResponsesEndpoint: jest.fn(async () => ({ reply: 'ok', stopReason: 'end_turn', usage: {} })),
+}));
 jest.mock('@server/services/ProviderChatService/shared', () => ({
   pickSecret: jest.fn(async () => 'sk-test'),
   assertSecret: jest.fn(),
@@ -45,6 +49,7 @@ import { chatTogether } from '@server/services/ProviderChatService/providers/tog
 import { chatLmStudio } from '@server/services/ProviderChatService/providers/lm-studio';
 
 const callHelper = callOpenAICompatibleChatCompletions as jest.Mock;
+const responseHelper = callResponsesEndpoint as jest.Mock;
 const tools = [{ id: 'file' }] as unknown as ToolRow[];
 
 function makeAgent(provider: string, id = 'venus'): SnagletAgent {
@@ -67,7 +72,10 @@ function lastRequest(): {
   return callHelper.mock.calls[0][0];
 }
 
-beforeEach(() => callHelper.mockClear());
+beforeEach(() => {
+  callHelper.mockClear();
+  responseHelper.mockReset().mockResolvedValue({ reply: 'ok', stopReason: 'end_turn', usage: {} });
+});
 
 describe('openAIPromptCacheKey', () => {
   it('is stable per agent, distinct across agents, fixed-length and name-free', () => {
@@ -95,20 +103,22 @@ describe('isOfficialOpenAIUrl', () => {
 });
 
 describe('chat completions', () => {
-  it('sends the per-agent key to OpenAI itself (provider openai)', async () => {
-    await chatOpenAI(makeAgent('openai'), []);
-    const req = lastRequest();
-    expect(req.url).toBe('https://api.openai.com/v1/chat/completions');
-    expect(req.bodyExtensions).toEqual({ prompt_cache_key: openAIPromptCacheKey('venus') });
-    expect(req.maxTokensField).toBe('max_completion_tokens');
-  });
-
-  it('sends it for codex with an API key (it calls api.openai.com)', async () => {
-    await chatOpenAI(makeAgent('codex'), []);
-    expect(lastRequest().bodyExtensions).toEqual({
-      prompt_cache_key: openAIPromptCacheKey('venus'),
-    });
-  });
+  it.each(['openai', 'codex'])(
+    'uses Responses with reasoning replay for the %s API-key path',
+    async (provider) => {
+      await chatOpenAI(makeAgent(provider), []);
+      expect(callHelper).not.toHaveBeenCalled();
+      expect(responseHelper).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: 'https://api.openai.com/v1/responses',
+          promptCacheKey: openAIPromptCacheKey('venus'),
+          preserveReasoning: true,
+          respectMaxOutputTokens: true,
+          systemPromptPlacement: 'first-message',
+        })
+      );
+    }
+  );
 
   it.each([
     ['mistral', chatMistral],
@@ -131,26 +141,10 @@ describe('chat completions', () => {
     expect(lastRequest().bodyExtensions).toBeUndefined();
   });
 
-  it('disables reasoning for Luna tool calls on the official endpoint', async () => {
+  it('keeps Luna on compatible servers on Chat Completions', async () => {
     const agent = { ...makeAgent('openai'), modelId: 'gpt-6-luna' };
-    await chatOpenAI(agent, [], undefined, { tools });
-    expect(lastRequest().bodyExtensions).toMatchObject({ reasoning_effort: 'none' });
-  });
-
-  it('does not change reasoning for text-only Luna requests or compatible servers', async () => {
-    const agent = { ...makeAgent('openai'), modelId: 'gpt-6-luna' };
-    await chatOpenAI(agent, []);
-    expect(lastRequest().bodyExtensions).not.toHaveProperty('reasoning_effort');
-    callHelper.mockClear();
-    await chatOpenAI(
-      agent,
-      [],
-      undefined,
-      { tools },
-      {
-        baseUrl: 'http://localhost:1234/v1',
-      }
-    );
+    await chatOpenAI(agent, [], undefined, { tools }, { baseUrl: 'http://localhost:1234/v1' });
+    expect(responseHelper).not.toHaveBeenCalled();
     expect(lastRequest().bodyExtensions).toBeUndefined();
     expect(lastRequest().maxTokensField).toBeUndefined();
   });
@@ -162,6 +156,10 @@ describe('responses endpoint', () => {
 
   beforeEach(() => {
     sent = undefined;
+    responseHelper.mockImplementation(
+      jest.requireActual('@server/services/ProviderChatService/providers/shared/responses-api')
+        .callResponsesEndpoint
+    );
     // A refused request is enough: the body is captured before the response is read.
     global.fetch = jest.fn(async (_url: unknown, init?: { body?: string }) => {
       sent = JSON.parse(init?.body ?? '{}');

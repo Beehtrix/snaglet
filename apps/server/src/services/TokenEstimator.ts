@@ -118,6 +118,10 @@ export function estimateMessageTokens(
   const strategy = strategyFor(provider, modelId);
   let textTokens = 0;
   let imageTokens = 0;
+  const reasoningTokens =
+    message.role === 'assistant' && message.responses && message.responses.model === modelId
+      ? message.responses.reasoningTokens
+      : 0;
 
   if (typeof message.content === 'string') {
     // TextMessage
@@ -148,7 +152,7 @@ export function estimateMessageTokens(
     }
   }
 
-  return textTokens + imageTokens + MESSAGE_OVERHEAD_TOKENS;
+  return textTokens + imageTokens + reasoningTokens + MESSAGE_OVERHEAD_TOKENS;
 }
 
 /** Estimate total tokens for an array of messages + system prompt. */

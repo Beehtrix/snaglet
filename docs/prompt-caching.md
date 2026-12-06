@@ -34,7 +34,8 @@ Paths below are relative to `apps/server/src/services/` unless they start with `
 - Replay (`SocketService/handlers/chatPhases/replayAssembly.ts`) places each message by when it was
   written, so nothing lands mid-history.
 - The turn-context message (`SystemPromptComposer/composeTurnContextTail.ts`) carries coordinates,
-  project scope, recalled memories and similar per-turn notes. It is never stored or replayed.
+  project scope, recalled memories and similar per-turn notes. OpenAI and Codex native run snapshots
+  retain their private copy for exact replay; other replay paths omit it.
 
 ## Where the cache breakpoints go
 
@@ -60,6 +61,12 @@ id, shared across its threads. The API provider uses implicit caching without ex
 breakpoints. Codex sign-in uses a hash of the agent and thread as both `prompt_cache_key` and
 the `session-id` header, keeping that conversation together.
 
+Both official OpenAI paths use Responses with `store: false` and request encrypted reasoning.
+They preserve complete output items, including reasoning, assistant phase, tool-call IDs and
+argument text. `run_provider_replays` stores each run's private context and exact tool results;
+completed runs replay that snapshot while it fits the replay budget. The table is unavailable
+to agent SQL and ordinary activity views. Encrypted content is redacted from provider payload logs.
+
 ## What breaks the cache
 
 Each of these rewrites the prompt from the changed part onward:
@@ -75,9 +82,12 @@ Each of these rewrites the prompt from the changed part onward:
   the same target turns an earlier result from the current run into a pointer. Earlier runs stay
   unchanged during duplicate-read cleanup; under memory pressure, their oldest results can still
   be trimmed.
-- Starting a new run: the previous run's ephemeral turn-context note is absent from replay, and
-  reconstructed tool calls and results can differ from their live form. Reuse stops at the first
-  changed part of that previous run.
+- Runs without a native snapshot use activity reconstruction: their ephemeral turn-context note
+  is absent, and reconstructed tool calls and results can differ from their live form. Reuse
+  stops at the first changed part of that run.
+- Native reasoning is dropped after context rewriting or compaction, or when its provider,
+  model or credential differs. An over-budget native snapshot falls back to bounded activity
+  reconstruction, so it cannot bypass compaction limits.
 - A model switch or fallback. The new model starts with no cache.
 - Switching an Anthropic agent between an API key and a Claude Code login.
 - A gap between turns longer than the TTL.

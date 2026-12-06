@@ -2,6 +2,7 @@ import type { SnagletAgent } from '@server/services/AgentService';
 import { assertSecret, pickSecret } from '../shared';
 import { Providers } from '@snaglet/db/tables/providers';
 import { callOpenAICompatibleChatCompletions } from './shared/chat-completions';
+import { callResponsesEndpoint } from './shared/responses-api';
 import { isOfficialOpenAIUrl, openAIPromptCacheKey } from './shared/promptCacheKey';
 import type {
   OnChunkCallback,
@@ -103,17 +104,21 @@ export async function chatOpenAI(
   if (secret) headers.Authorization = `Bearer ${secret}`;
 
   const baseUrl = overrides?.baseUrl ?? (await resolveOpenAIBaseUrl(agent.provider));
-  // OpenAI itself (the openai provider, and codex with an API key) gets a
-  // per-agent prompt_cache_key; compatible servers may refuse the field.
-  const bodyExtensions = isOfficialOpenAIUrl(baseUrl)
-    ? {
-        prompt_cache_key: openAIPromptCacheKey(agent.id),
-        // Luna supports Chat Completions tools only with reasoning disabled.
-        ...(/^gpt-6-luna(?:-|$)/.test(agent.modelId ?? '') && options?.tools?.length
-          ? { reasoning_effort: 'none' }
-          : {}),
-      }
-    : undefined;
+  if (isOfficialOpenAIUrl(baseUrl)) {
+    return callResponsesEndpoint({
+      url: `${baseUrl}/responses`,
+      providerLabel: 'openai',
+      agent,
+      messages,
+      headers,
+      options,
+      onChunk,
+      systemPromptPlacement: 'first-message',
+      promptCacheKey: openAIPromptCacheKey(agent.id),
+      preserveReasoning: true,
+      respectMaxOutputTokens: true,
+    });
+  }
   return callOpenAICompatibleChatCompletions({
     url: `${baseUrl}/chat/completions`,
     providerLabel: overrides?.providerLabel ?? 'openai',
@@ -124,8 +129,6 @@ export async function chatOpenAI(
     options,
     onChunk,
     strictToolSchemas: overrides?.strictToolSchemas,
-    maxTokensField: isOfficialOpenAIUrl(baseUrl) ? 'max_completion_tokens' : undefined,
-    bodyExtensions,
   });
 }
 
