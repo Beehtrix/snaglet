@@ -34,6 +34,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A stale desktop lock file whose PID belongs to an unrelated process no longer blocks launch.
 - Failed voice downloads keep their error message and Retry button visible.
 - File preview errors explain unavailable, inaccessible and oversized files, and failed clipboard copies show a message.
 - Completed runs on every provider retain their private context note and original tool exchanges
