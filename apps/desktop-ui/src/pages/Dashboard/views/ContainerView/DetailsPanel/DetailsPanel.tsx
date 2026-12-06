@@ -8,7 +8,7 @@ import { useDebouncedSave } from '@desktop/pages/Dashboard/hooks/useDebouncedSav
 import { useDisclosure } from '@desktop/pages/Dashboard/hooks/useDisclosure';
 import { useOverlayFillHeight } from '@desktop/pages/Dashboard/hooks/useOverlayFillHeight';
 import styles from './DetailsPanel.module.scss';
-import { useProject } from './useProject';
+import { useProject } from '@desktop/hooks/useProject';
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { PropertiesDisclosureHeader } from '../../shared/PropertiesDisclosureHeader';
 import { ContainerAttribution } from '../ContainerProperties';
@@ -42,7 +42,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
   alwaysExpanded = false,
   flat = false,
 }) => {
-  const project = useProject(projectId);
+  const { project } = useProject(projectId);
 
   const [expanded, toggleExpanded] = useDisclosure();
   // In Overview-tab mode the panel is never collapsible.

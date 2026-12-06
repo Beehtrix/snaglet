@@ -86,6 +86,9 @@ export type DetailSelection =
   | {
       kind: 'container';
       container_id: string;
+      /** One-shot navigation into the project's properties sidebar. */
+      focusTab?: 'properties';
+      focusRequestId?: number;
       /** Hydrated workspace node used by the container surface. */
       node?: Extract<LibraryTreeChild, { kind: 'container' }>;
     }
@@ -184,7 +187,6 @@ export type DetailSelection =
    * One automation (a scheduled agent wake) in the Automations pane: its
    * details, actions and Edit form. `name` is a render cache for the pane
    * title; the pane reads the live record from the shared automations store.
-   * (The bare `automation` kind is scrubbed from restored layouts.)
    */
   | { kind: 'automation-detail'; automation_id: string; name?: string }
   /** The Automations pane's New automation form. */
