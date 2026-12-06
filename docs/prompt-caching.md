@@ -34,8 +34,8 @@ Paths below are relative to `apps/server/src/services/` unless they start with `
 - Replay (`SocketService/handlers/chatPhases/replayAssembly.ts`) places each message by when it was
   written, so nothing lands mid-history.
 - The turn-context message (`SystemPromptComposer/composeTurnContextTail.ts`) carries coordinates,
-  project scope, recalled memories and similar per-turn notes. OpenAI and Codex native run snapshots
-  retain their private copy for exact replay; other replay paths omit it.
+  project scope, recalled memories and similar per-turn notes. Completed run snapshots retain
+  their private copy alongside the original tool exchanges for replay on every provider.
 
 ## Where the cache breakpoints go
 
@@ -66,6 +66,9 @@ They preserve complete output items, including reasoning, assistant phase, tool-
 argument text. `run_provider_replays` stores each run's private context and exact tool results;
 completed runs replay that snapshot while it fits the replay budget. The table is unavailable
 to agent SQL and ordinary activity views. Encrypted content is redacted from provider payload logs.
+Other providers save the same private run snapshots without opaque thinking or Gemini signatures.
+Structured message content is encoded as text inside the snapshot so JSONB key ordering cannot
+change tool argument strings after a reload. Existing snapshots remain readable.
 
 ## What breaks the cache
 
@@ -82,11 +85,11 @@ Each of these rewrites the prompt from the changed part onward:
   the same target turns an earlier result from the current run into a pointer. Earlier runs stay
   unchanged during duplicate-read cleanup; under memory pressure, their oldest results can still
   be trimmed.
-- Runs without a native snapshot use activity reconstruction: their ephemeral turn-context note
+- Older runs and runs without a saved snapshot use activity reconstruction: their turn-context note
   is absent, and reconstructed tool calls and results can differ from their live form. Reuse
   stops at the first changed part of that run.
 - Native reasoning is dropped after context rewriting or compaction, or when its provider,
-  model or credential differs. An over-budget native snapshot falls back to bounded activity
+  model or credential differs. An over-budget snapshot falls back to bounded activity
   reconstruction, so it cannot bypass compaction limits.
 - A model switch or fallback. The new model starts with no cache.
 - Switching an Anthropic agent between an API key and a Claude Code login.

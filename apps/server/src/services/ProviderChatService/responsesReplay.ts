@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { safeJsonParse } from '@snaglet/shared/utils';
 import type { ProviderMessage } from './types';
 
 export function responseContentHash(content: ProviderMessage['content']): string {
@@ -29,8 +30,15 @@ export function stripResponsesState(messages: ProviderMessage[]): void {
 
 export function readProviderReplay(value: unknown): ProviderMessage[] | undefined {
   if (!Array.isArray(value) || value.length === 0) return undefined;
+  const messages = value.map((message: unknown) => {
+    if (!message || typeof message !== 'object') return message;
+    const { serializedContent, ...rest } = message as Record<string, unknown>;
+    return typeof serializedContent === 'string'
+      ? { ...rest, content: safeJsonParse<unknown>(serializedContent, null) }
+      : rest;
+  });
   if (
-    !value.every((message: unknown) => {
+    !messages.every((message: unknown) => {
       if (!message || typeof message !== 'object') return false;
       const m = message as Record<string, unknown>;
       return (
@@ -47,5 +55,5 @@ export function readProviderReplay(value: unknown): ProviderMessage[] | undefine
     })
   )
     return undefined;
-  return value as ProviderMessage[];
+  return messages as ProviderMessage[];
 }

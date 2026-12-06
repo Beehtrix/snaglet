@@ -7,6 +7,8 @@ import {
 import { toResponsesInputItems } from '@server/services/ProviderChatService/providers/shared/responses-api';
 import { createToolNameSanitizer } from '@server/services/ProviderChatService/providers/shared/toolNameSanitizer';
 import { renderRunForAgent } from '@server/services/SocketService/handlers/chatPhases/replayAssembly';
+import { buildProviderReplaySnapshot } from '@server/services/SocketService/handlers/chatPhases/providerReplaySnapshot';
+import type { ProviderMessage } from '@server/services/ProviderChatService/types';
 
 const threadId = 'thread-provider-replay-test';
 const agentId = 'agent-provider-replay-test';
@@ -23,6 +25,33 @@ describe('Private native provider replay storage', () => {
     await Runs.create({ id: runId, threadId, agentId, providerId: 'openai', model: 'test-model' });
   });
   afterAll(cleanup);
+
+  it('keeps generic tool arguments byte-identical after a JSONB round trip', async () => {
+    const call: ProviderMessage = {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool_use',
+          id: 'original-call',
+          name: 'file',
+          input: {
+            path: '/test.txt',
+            op: 'read',
+            options: { z: 1, a: 2 },
+          },
+        },
+      ],
+    };
+    const context: ProviderMessage = { role: 'user', content: 'Original context', ephemeral: true };
+    const snapshot = buildProviderReplaySnapshot([context], [call]);
+    if (!snapshot) throw new Error('Expected a snapshot');
+    await Runs.saveProviderReplay(runId, snapshot);
+    const runs = await Runs.listByThreadId(threadId);
+    const decoded = readProviderReplay(runs[0].providerReplay);
+    expect(JSON.stringify(decoded?.[1].content)).toBe(JSON.stringify(call.content));
+    expect(decoded?.[0]).toEqual({ ...context, ephemeral: false });
+    expect(JSON.stringify(decoded)).not.toContain('serializedContent');
+  });
 
   it('upserts private replay, reloads it without reconstruction, and cascades its deletion', async () => {
     await Runs.saveProviderReplay(runId, [{ role: 'user', content: 'initial snapshot' }]);

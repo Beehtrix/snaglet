@@ -53,6 +53,7 @@ import { estimateSessionTokens } from '@server/services/TokenEstimator';
 import { drainToolLoopMidRunMessages } from './midRunMessages';
 import { isOutputLimitStop, OUTPUT_LIMIT_CONTINUE_PROMPT } from './outputLimit';
 import { requestMaxOutputTokens } from '@server/services/ContextWindowService';
+import { buildProviderReplaySnapshot } from './providerReplaySnapshot';
 import {
   buildAssistantContentBlocks,
   buildCutOffTurnBlocks,
@@ -896,27 +897,11 @@ export async function runAgentTurnLoop(
             };
             const saveProviderReplay = async (tail: ProviderMessage[]): Promise<void> => {
               if (!runId) return;
-              if (!result.responses) {
-                if (providerReplaySaved) await Runs.saveProviderReplay(runId, []);
-                providerReplaySaved = false;
-                return;
+              const replay = buildProviderReplaySnapshot(messagesForAgent, tail);
+              if (replay || providerReplaySaved) {
+                await Runs.saveProviderReplay(runId, replay ?? []);
+                providerReplaySaved = Boolean(replay);
               }
-              let start = -1;
-              for (let i = messagesForAgent.length - 1; i >= 0; i--) {
-                const message = messagesForAgent[i];
-                if ('ephemeral' in message && message.ephemeral) {
-                  start = i;
-                  break;
-                }
-              }
-              if (start < 0) return;
-              const replay = [...messagesForAgent.slice(start), ...tail].map((message) =>
-                'ephemeral' in message && message.ephemeral
-                  ? { ...message, ephemeral: false }
-                  : message
-              );
-              await Runs.saveProviderReplay(runId, replay);
-              providerReplaySaved = true;
             };
 
             // Persist this iteration's spoken text as a first-class assistant

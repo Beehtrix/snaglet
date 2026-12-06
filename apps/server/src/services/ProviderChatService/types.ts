@@ -21,9 +21,9 @@ export interface TextMessage {
   responses?: ResponsesTurnState;
   /**
    * Structural marker for the per-turn ephemeral tail (the turn-context
-   * block). Each wake appends a fresh note. Native Responses replay stores its
-   * private copy with this flag cleared; other replay paths omit it, so their
-   * durable cache breakpoint must land before it.
+   * block). Each wake appends a fresh note. Completed run snapshots store their
+   * private copy with this flag cleared, so only the current run's note moves
+   * the durable cache breakpoint before it.
    *
    * This flag is the authoritative signal for that placement
    * (applyMessageCacheBreakpoints); sniffing content for sentinel substrings
