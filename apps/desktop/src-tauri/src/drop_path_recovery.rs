@@ -5,8 +5,8 @@
 //! mutually exclusive. So `onDragDropEvent` never fires, and the browser File
 //! API never exposes a real path either.
 //!
-//! Instead the client hashes the dropped `File`'s bytes (sha256, Web Crypto)
-//! and asks us to find a matching file on disk. We ask Spotlight (`mdfind`) for
+//! Instead the client hashes a sample of the dropped `File`'s bytes (sha256,
+//! Web Crypto) and asks us to find a matching file on disk. We ask Spotlight (`mdfind`) for
 //! every file with that name, then disambiguate by exact size and, if still
 //! ambiguous, by content hash, never trusting the name alone.
 //!
@@ -30,12 +30,8 @@ pub enum DropPathResolution {
     NotFound,
 }
 
-/// One `mdfind` hit, with whatever we could determine about it from disk.
-/// `hash` is `None` when we didn't bother computing it (size already ruled
-/// the candidate out — see `candidate_info`) or couldn't read the file
-/// (permissions, or something deleted it between indexing and lookup).
-/// Either way that just means this candidate can't win a hash-disambiguation
-/// round — it never crashes the lookup.
+/// One `mdfind` hit. `hash` is `None` unless a size tie had to be broken, or
+/// when the file could not be read; such a candidate just can't win that tie.
 #[derive(Debug, Clone)]
 pub struct CandidateInfo {
     pub path: String,
@@ -154,32 +150,42 @@ fn mdfind_paths(_name: &str) -> Vec<String> {
     Vec::new()
 }
 
-fn hash_file_contents(path: &str) -> Option<String> {
-    let bytes = std::fs::read(path).ok()?;
+/// Upper bound on the sample size the client may ask for.
+const MAX_SAMPLE_BYTES: u64 = 8 * 1024 * 1024;
+
+/// sha256 of the whole file when it is at most two samples long, else of its
+/// first and last `sample` bytes, so a large video is never read in full.
+fn hash_file_sample(path: &str, size: u64, sample: u64) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path).ok()?;
     let mut hasher = Sha256::new();
-    hasher.update(&bytes);
+    if size <= sample * 2 {
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).ok()?;
+        hasher.update(&bytes);
+    } else {
+        let mut bytes = vec![0u8; sample as usize];
+        file.read_exact(&mut bytes).ok()?;
+        hasher.update(&bytes);
+        file.seek(SeekFrom::Start(size - sample)).ok()?;
+        file.read_exact(&mut bytes).ok()?;
+        hasher.update(&bytes);
+    }
     Some(format!("{:x}", hasher.finalize()))
 }
 
-/// Gather on-disk info for one `mdfind` hit. Returns `None` if the path no
-/// longer exists / isn't readable (a race between indexing and lookup, or a
-/// permissions issue) — such candidates are simply dropped rather than
-/// crashing the lookup.
-fn candidate_info(path: String, expected_size: u64) -> Option<CandidateInfo> {
+/// Gather on-disk info for one `mdfind` hit, unhashed. Returns `None` if the
+/// path no longer exists or isn't a readable file.
+fn candidate_info(path: String) -> Option<CandidateInfo> {
     let metadata = std::fs::metadata(&path).ok()?;
     if !metadata.is_file() {
         return None;
     }
-    let size = metadata.len();
-    // Only worth hashing full file contents once size already narrows this
-    // down to a real contender — hashing every same-named file on disk
-    // regardless of size would be wasted I/O for files that can't match.
-    let hash = if size == expected_size {
-        hash_file_contents(&path)
-    } else {
-        None
-    };
-    Some(CandidateInfo { path, size, hash })
+    Some(CandidateInfo {
+        path,
+        size: metadata.len(),
+        hash: None,
+    })
 }
 
 /// Entry point called by the `resolve_dropped_file_path` Tauri command in
@@ -189,6 +195,7 @@ pub fn resolve(
     name: &str,
     size: u64,
     content_hash: &str,
+    sample_bytes: u64,
     is_directory: bool,
 ) -> DropPathResolution {
     if is_directory {
@@ -198,10 +205,20 @@ pub fn resolve(
             .collect();
         return resolve_directory_from_candidates(dirs);
     }
-    let candidates: Vec<CandidateInfo> = mdfind_paths(name)
+    let mut candidates: Vec<CandidateInfo> = mdfind_paths(name)
         .into_iter()
-        .filter_map(|path| candidate_info(path, size))
+        .filter_map(candidate_info)
         .collect();
+    // A single same-size hit wins on size alone, so hash only to break a tie.
+    if candidates.iter().filter(|c| c.size == size).count() > 1 {
+        for candidate in candidates.iter_mut().filter(|c| c.size == size) {
+            candidate.hash = hash_file_sample(
+                &candidate.path,
+                size,
+                sample_bytes.clamp(1, MAX_SAMPLE_BYTES),
+            );
+        }
+    }
     resolve_from_candidates(candidates, size, content_hash)
 }
 
@@ -228,20 +245,20 @@ mod tests {
     #[test]
     fn directory_with_one_candidate_is_unique() {
         assert_eq!(
-            resolve_directory_from_candidates(vec!["/Users/me/Projects/overlay-lab".into()]),
+            resolve_directory_from_candidates(vec!["/projects/example/sample-folder".into()]),
             DropPathResolution::Unique {
-                path: "/Users/me/Projects/overlay-lab".into()
+                path: "/projects/example/sample-folder".into()
             }
         );
     }
 
     #[test]
     fn directory_with_several_candidates_is_ambiguous_and_capped() {
-        let many: Vec<String> = (0..15).map(|i| format!("/d{i}/overlay-lab")).collect();
+        let many: Vec<String> = (0..15).map(|i| format!("/d{i}/sample-folder")).collect();
         match resolve_directory_from_candidates(many) {
             DropPathResolution::Ambiguous { candidates } => {
                 assert_eq!(candidates.len(), MAX_CANDIDATES);
-                assert_eq!(candidates[0], "/d0/overlay-lab");
+                assert_eq!(candidates[0], "/d0/sample-folder");
             }
             other => panic!("expected Ambiguous, got {other:?}"),
         }
@@ -343,5 +360,34 @@ mod tests {
             "weird\\\"name.txt"
         );
         assert_eq!(escape_mdfind_literal(r"back\slash.txt"), r"back\\slash.txt");
+    }
+
+    #[test]
+    fn a_large_file_is_hashed_by_its_two_ends_only() {
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        const SAMPLE_BYTES: u64 = 64 * 1024;
+        let size = SAMPLE_BYTES * 3;
+        let write = |name: &str, middle: u8| {
+            let path = dir.path().join(name);
+            let mut file = std::fs::File::create(&path).unwrap();
+            file.write_all(&vec![1u8; SAMPLE_BYTES as usize]).unwrap();
+            file.write_all(&vec![middle; SAMPLE_BYTES as usize])
+                .unwrap();
+            file.write_all(&vec![3u8; SAMPLE_BYTES as usize]).unwrap();
+            path.to_string_lossy().into_owned()
+        };
+        let mut ends = Sha256::new();
+        ends.update(vec![1u8; SAMPLE_BYTES as usize]);
+        ends.update(vec![3u8; SAMPLE_BYTES as usize]);
+        let expected = format!("{:x}", ends.finalize());
+        assert_eq!(
+            hash_file_sample(&write("a", 2), size, SAMPLE_BYTES),
+            Some(expected.clone())
+        );
+        assert_eq!(
+            hash_file_sample(&write("b", 9), size, SAMPLE_BYTES),
+            Some(expected)
+        );
     }
 }

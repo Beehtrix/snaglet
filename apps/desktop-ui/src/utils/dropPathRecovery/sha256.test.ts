@@ -25,4 +25,12 @@ describe('computeSha256Hex', () => {
     const b = await computeSha256Hex(new File(['bbbb'], 'b.txt'));
     expect(a).not.toBe(b);
   });
+
+  it('hashes only the first and last megabyte of a large file', async () => {
+    const mb = 1024 * 1024;
+    const part = (byte: number) => new Uint8Array(mb).fill(byte);
+    const large = await computeSha256Hex(new File([part(1), part(2), part(3)], 'v.mp4'));
+    const ends = await computeSha256Hex(new File([part(1), part(3)], 'ends.bin'));
+    expect(large).toBe(ends);
+  });
 });

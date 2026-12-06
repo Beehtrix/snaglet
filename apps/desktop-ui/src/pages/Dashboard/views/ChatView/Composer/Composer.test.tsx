@@ -81,6 +81,7 @@ beforeEach(() => {
     revokeObjectURL: { configurable: true, value: vi.fn() },
   });
   uploadMock.mockReset();
+  vi.unstubAllGlobals();
   resolveMock.mockReset();
   localStorage.clear();
 });
@@ -432,8 +433,8 @@ describe('Composer — image drop', () => {
 });
 
 describe('Composer — non-image drop (Spotlight path-recovery)', () => {
-  it('unique resolution: inserts the absolute path into the composer', async () => {
-    resolveMock.mockResolvedValue({ status: 'unique', path: '/Users/user/notes.txt' });
+  it('unique resolution: inserts a file chip for the absolute path', async () => {
+    resolveMock.mockResolvedValue({ status: 'unique', path: '/samples/notes.txt' });
     render(<Composer onSubmit={vi.fn()} />);
 
     dropFiles([makeFile('notes.txt', 'text/plain')]);
@@ -443,7 +444,9 @@ describe('Composer — non-image drop (Spotlight path-recovery)', () => {
     expect(passedFile.name).toBe('notes.txt');
 
     await waitFor(() =>
-      expect(screen.getByTestId('mock-rich-value').textContent).toBe('/Users/user/notes.txt')
+      expect(screen.getByTestId('mock-rich-value').textContent).toBe(
+        '[notes.txt](file:/samples/notes.txt)'
+      )
     );
     expect(uploadMock).not.toHaveBeenCalled();
   });
@@ -463,7 +466,9 @@ describe('Composer — non-image drop (Spotlight path-recovery)', () => {
     fireEvent.mouseDown(optionA);
 
     await waitFor(() =>
-      expect(screen.getByTestId('mock-rich-value').textContent).toBe('/a/notes.txt')
+      expect(screen.getByTestId('mock-rich-value').textContent).toBe(
+        '[notes.txt](file:/a/notes.txt)'
+      )
     );
     expect(screen.queryByRole('option', { name: '/b/notes.txt' })).not.toBeInTheDocument();
   });
@@ -507,31 +512,31 @@ describe('Composer — non-image drop (Spotlight path-recovery)', () => {
     dropFiles([makeFile('it.txt', 'text/plain')]);
 
     await waitFor(() =>
-      expect(screen.getByTestId('mock-rich-value').textContent).toBe('/found/it.txt')
+      expect(screen.getByTestId('mock-rich-value').textContent).toBe('[it.txt](file:/found/it.txt)')
     );
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('a dropped folder is tagged isDirectory and its path is inserted', async () => {
-    resolveMock.mockResolvedValue({ status: 'unique', path: '/Users/user/Projects/overlay-lab' });
+  it('a dropped folder is tagged isDirectory and inserted as a folder chip', async () => {
+    resolveMock.mockResolvedValue({ status: 'unique', path: '/projects/example/sample-folder' });
     render(<Composer onSubmit={vi.fn()} />);
 
-    dropFiles([makeFile('overlay-lab', '')], ['overlay-lab']);
+    dropFiles([makeFile('sample-folder', '')], ['sample-folder']);
 
     await waitFor(() => expect(resolveMock).toHaveBeenCalledTimes(1));
     const [passedFile, options] = resolveMock.mock.calls[0];
-    expect(passedFile.name).toBe('overlay-lab');
+    expect(passedFile.name).toBe('sample-folder');
     expect(options).toEqual({ isDirectory: true });
     await waitFor(() =>
       expect(screen.getByTestId('mock-rich-value').textContent).toBe(
-        '/Users/user/Projects/overlay-lab'
+        '[sample-folder](folder:/projects/example/sample-folder)'
       )
     );
     expect(uploadMock).not.toHaveBeenCalled();
   });
 
   it('a regular file is not tagged as a directory', async () => {
-    resolveMock.mockResolvedValue({ status: 'unique', path: '/Users/user/notes.txt' });
+    resolveMock.mockResolvedValue({ status: 'unique', path: '/samples/notes.txt' });
     render(<Composer onSubmit={vi.fn()} />);
 
     dropFiles([makeFile('notes.txt', 'text/plain')]);
@@ -549,7 +554,45 @@ describe('Composer — non-image drop (Spotlight path-recovery)', () => {
 
     await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(1));
     await waitFor(() =>
-      expect(screen.getByTestId('mock-rich-value').textContent).toBe('/x/doc.pdf')
+      expect(screen.getByTestId('mock-rich-value').textContent).toBe('[doc.pdf](file:/x/doc.pdf)')
     );
+  });
+});
+
+describe('Composer — choosing a local file', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  it('links the file chosen in the native picker', async () => {
+    const invoke = vi.fn().mockResolvedValue({ id, name: 'Chosen.pdf' });
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+    render(<Composer onSubmit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Link file' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('mock-rich-value')).toHaveTextContent(
+        `[Chosen.pdf](file:selected/${id})`
+      )
+    );
+    expect(invoke).toHaveBeenCalledWith('pick_one_off_file', {}, undefined);
+  });
+  it('inserts nothing when the picker is dismissed', async () => {
+    const invoke = vi.fn().mockResolvedValue(null);
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+    render(<Composer onSubmit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Link file' }));
+    await waitFor(() => expect(invoke).toHaveBeenCalled());
+    expect(screen.getByTestId('mock-rich-value')).toBeEmptyDOMElement();
+  });
+  it('takes any dropped file without opening the picker', async () => {
+    const invoke = vi.fn().mockResolvedValue(null);
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+    uploadMock.mockResolvedValue({ id: 'img-1' } as Awaited<ReturnType<typeof imagesApi.upload>>);
+    resolveMock.mockResolvedValue({ status: 'unique', path: '/samples/report.pdf' });
+    render(<Composer onSubmit={vi.fn()} />);
+    dropFiles([makeFile('screenshot.png', 'image/png'), makeFile('report.pdf', 'application/pdf')]);
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(1));
+    expect(uploadMock.mock.calls[0]![0]).toMatchObject({ name: 'screenshot.png' });
+    await waitFor(() =>
+      expect(screen.getByTestId('mock-rich-value')).toHaveTextContent('/samples/report.pdf')
+    );
+    expect(invoke).not.toHaveBeenCalledWith('pick_one_off_file', {}, undefined);
   });
 });

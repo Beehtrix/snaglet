@@ -1,0 +1,94 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { MarkdownRenderer } from './MarkdownRenderer';
+
+vi.mock('./useWorkspaceAncestors', () => ({ useWorkspaceAncestors: () => [] }));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function stubMissingPreview(path: string, name: string) {
+  const fetch = vi.fn(async (_url: string) =>
+    Response.json({
+      success: true,
+      data: {
+        id: path,
+        relativePath: name,
+        sizeBytes: 0,
+        content: null,
+        previewable: false,
+        reason: 'missing',
+      },
+    })
+  );
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
+async function openMessageChip(name: string, content: string | null) {
+  const path = `/outside/projects/${name}`;
+  const fetch = stubMissingPreview(path, name);
+  const id = '11111111-1111-4111-8111-111111111111';
+  const invoke = vi.fn();
+  if (content === null) invoke.mockRejectedValueOnce('This file is unavailable.');
+  else invoke.mockResolvedValueOnce({ id, name });
+  invoke.mockResolvedValueOnce({ name, sizeBytes: content?.length, content, reason: null });
+  vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+  render(
+    <MarkdownRenderer messageKey="thread:message" content={`See [sample file](file:${path})`} />
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  expect(invoke).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('sample file'));
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(content === null ? 1 : 2));
+  const scope = { expectedPath: path, chipKey: expect.any(String) };
+  expect(invoke.mock.calls.map(([cmd, args]) => [cmd, args])).toEqual([
+    ['approve_one_off_file', scope],
+    ...(content === null ? [] : [['read_one_off_file', { id, ...scope }]]),
+  ]);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  return screen.getByRole('dialog');
+}
+it('shows a file the shell cannot open as unavailable, with no permission button', async () => {
+  const dialog = await openMessageChip('unreadable.txt', null);
+  expect(await within(dialog).findByText('This file is unavailable.')).toBeVisible();
+  expect(within(dialog).getAllByRole('button')).toEqual([
+    within(dialog).getByRole('button', { name: 'Copy path' }),
+    within(dialog).getByRole('button', { name: 'Close preview' }),
+  ]);
+});
+it('renders local text literally', async () => {
+  const content = '# Literal <img src="sibling.png">';
+  const dialog = await openMessageChip('notes.txt', content);
+  expect(await within(dialog).findByText(content)).toHaveProperty('tagName', 'PRE');
+  expect(dialog.querySelector('img')).toBeNull();
+});
+it('renders a local Markdown heading and list without opening sibling links or loading images', async () => {
+  const dialog = await openMessageChip(
+    'notes.md',
+    '# Notes\n\n- [Neighbor](sibling.txt)\n- ![Picture](sibling.png)'
+  );
+  expect(await within(dialog).findByRole('heading', { level: 1, name: 'Notes' })).toBeVisible();
+  expect(
+    within(dialog)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent)
+  ).toEqual(['Neighbor', 'Picture']);
+  expect(dialog.querySelector('pre,a,img')).toBeNull();
+});
+
+it('does not follow a changed message path without another click', async () => {
+  const fetch = stubMissingPreview('/outside/first.txt', 'first.txt');
+  const invoke = vi.fn().mockRejectedValue('This file is unavailable.');
+  vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+  const message = (name: string) => (
+    <MarkdownRenderer messageKey="thread:edit" content={`[preview](file:/outside/${name}.txt)`} />
+  );
+  const view = render(message('first'));
+  fireEvent.click(screen.getByText('preview'));
+  await screen.findByText('This file is unavailable.');
+  view.rerender(message('second'));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
