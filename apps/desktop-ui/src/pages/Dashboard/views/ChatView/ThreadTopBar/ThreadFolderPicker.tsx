@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Button, TextInput } from '@desktop/components';
 import { FolderIcon } from '@desktop/components/Icons';
 import { useAnchoredPosition, usePopover } from '@desktop/components/Popover';
+import { socketClient } from '@desktop/socket';
 import { threadsApi, type ThreadWorkingDirectory } from '@desktop/utils/api';
 import { onLibraryEvent } from '@desktop/utils/workspaceEvents';
 import { getErrorMessage } from '@snaglet/shared/utils';
@@ -161,6 +162,16 @@ const FolderSurface: FC<FolderSurfaceProps> = ({
     }
   };
 
+  const choose = async () => {
+    setError(null);
+    try {
+      const picked = await socketClient.pickFolder('Choose the thread folder');
+      if (picked) setDraft(picked);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to open the folder picker'));
+    }
+  };
+
   const saved = info.workingDirectory ?? '';
   const trimmed = draft.trim();
   const dirty = trimmed !== saved;
@@ -223,6 +234,14 @@ const FolderSurface: FC<FolderSurfaceProps> = ({
           onClick={() => void save(trimmed)}
         >
           Save folder
+        </Button>
+        <Button
+          size="sm"
+          variant="neutral"
+          disabled={!canSet || saving}
+          onClick={() => void choose()}
+        >
+          Choose a folder…
         </Button>
         <Button
           size="sm"
