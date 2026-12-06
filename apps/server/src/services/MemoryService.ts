@@ -23,7 +23,7 @@ import type {
   UpdateMemoryInput,
   MemorySearchResult,
 } from '@snaglet/db/tables/memories';
-import { ownerId, type OwnerRef } from '@snaglet/db/ownerRef';
+import { ownerId, type OwnerArg, type OwnerRef } from '@snaglet/db/ownerRef';
 import { generateDocumentEmbedding, generateQueryEmbedding } from './EmbeddingService';
 import { clampInt, generateId, getErrorMessage, isoNow } from '@snaglet/shared/utils';
 import { isAutomaticLocalIntelligenceEnabled } from '@server/config/localIntelligencePolicy';
@@ -403,6 +403,11 @@ export const memoryService = {
     }
 
     return { status: 'updated', id: existing.id, key: existing.key, content: applied.content };
+  },
+
+  /** One owner's active keyed memories, in key order. */
+  async listKeyed(owner: OwnerArg) {
+    return Memories.listKeyed(owner);
   },
 
   async list(agentId: string, opts?: { limit?: number; offset?: number; threadId?: string }) {
