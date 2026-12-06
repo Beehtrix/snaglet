@@ -6,12 +6,20 @@ interface AvatarSurfaceProps {
   anchor: HTMLElement;
   label: string;
   width: number;
+  keepOpenSelector?: string;
   onDismiss: () => void;
   children: ReactNode;
 }
 
 /** A dialog opening above a control in the avatar row. */
-export function AvatarSurface({ anchor, label, width, onDismiss, children }: AvatarSurfaceProps) {
+export function AvatarSurface({
+  anchor,
+  label,
+  width,
+  keepOpenSelector,
+  onDismiss,
+  children,
+}: AvatarSurfaceProps) {
   return (
     <AnchoredDialog
       anchor={anchor}
@@ -21,6 +29,7 @@ export function AvatarSurface({ anchor, label, width, onDismiss, children }: Ava
       gap={8}
       maxHeight={620}
       className={styles.surface}
+      keepOpenSelector={keepOpenSelector}
       onDismiss={onDismiss}
     >
       {children}

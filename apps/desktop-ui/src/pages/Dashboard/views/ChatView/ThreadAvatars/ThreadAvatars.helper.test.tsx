@@ -2,7 +2,7 @@
  * The avatar popover in a subagent helper's thread. `GET /api/agents` leaves
  * helpers out, so the helper is read by id and gets the popover a regular
  * agent gets (Model with its start model as the default, Summary model,
- * its instructions under "More settings", the Settings/Memories/Summaries
+ * its instructions on the "More settings" page, the Settings/Memories/Summaries
  * switch), labeled as its orchestrator's subagent. Its thread offers no add chip, and the
  * helper has no "Remove from thread".
  */
@@ -183,7 +183,7 @@ async function openPopover(name: string, props: { canAdd?: boolean } = {}): Prom
 /** The same, with the rest of the agent's thread settings shown. */
 async function openMoreSettings(name: string, props: { canAdd?: boolean } = {}): Promise<void> {
   await openPopover(name, props);
-  await userEvent.click(screen.getByRole('button', { name: 'More settings' }));
+  await userEvent.click(screen.getByRole('button', { name: /^More settings/ }));
 }
 
 const modelSelect = () =>
@@ -245,11 +245,17 @@ describe("the avatar popover in a subagent's thread", () => {
     expect(screen.queryByRole('button', { name: /^Proposed/ })).toBeNull();
 
     // Its instructions: the helper's only thread, so not "Thread instructions".
-    await userEvent.click(screen.getByRole('button', { name: 'More settings' }));
+    // Nothing that would orphan the helper or crowd its thread.
+    expect(screen.queryByRole('button', { name: 'Remove from thread' })).toBeNull();
+
+    // Its instructions: the helper's only thread, so not "Thread instructions".
+    const more = screen.getByRole('button', { name: /^More settings/ });
+    expect(more).toHaveTextContent('Instructions, budget');
+    await userEvent.click(more);
     expect(screen.getByRole('button', { name: 'Instructions, None' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /thread instructions/i })).toBeNull();
-
-    // Nothing that would orphan the helper or crowd its thread.
+    expect(screen.queryByRole('button', { name: /^Tool permissions/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Budget/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove from thread' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add an agent' })).toBeNull();
   });
@@ -290,7 +296,7 @@ describe("a subagent's instructions in its popover", () => {
     api.agents.get.mockResolvedValue(HELPER);
     await openMoreSettings('Test Helper', { canAdd: false });
     expect(await screen.findByTestId('editor-value')).toHaveTextContent('Original instructions.');
-    expect(screen.queryByTestId('tool-access-editor')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Tool permissions/ })).toBeNull();
 
     api.threads.listParticipants.mockResolvedValue([
       { ...participant(HELPER_ID), systemPromptAddendum: 'New orchestrator instructions.' },
@@ -372,16 +378,18 @@ describe('the avatar popover in a regular thread', () => {
   it('keeps the add chip and "Remove from thread", and reads no agent by id', async () => {
     api.threads.listParticipants.mockResolvedValue([participant(ORCH_ID)]);
 
-    await openMoreSettings('Test Agent A');
+    await openPopover('Test Agent A');
 
     expect(screen.getByRole('heading', { name: 'Test Agent A' })).toBeInTheDocument();
     expect(screen.getByText('Test role')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add an agent' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove from thread' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Thread instructions, Using defaults' })
-    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /^More settings/ }));
+    expect(screen.getByRole('button', { name: 'Remove from thread' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Thread instructions, None' })).toBeInTheDocument();
     expect(api.agents.get).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /^Tool permissions/ }));
     expect(screen.getByTestId('tool-access-editor')).toBeInTheDocument();
   });
 

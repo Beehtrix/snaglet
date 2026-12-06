@@ -1,5 +1,5 @@
 /**
- * An agent's thread instructions in thread Settings, on the real editor. They
+ * An agent's thread instructions in its popover, on the real editor. They
  * save the way the thread system prompt does: nothing is sent while typing,
  * Save (or Cmd/Ctrl+S) sends the draft, a trimmed save leaves the typed text
  * alone, a dropped doc goes into the draft, and each agent's unsaved draft
@@ -57,10 +57,10 @@ vi.mock('@desktop/components/ModelSelector/ModelSelector', () => ({
   refreshModelData: vi.fn(),
   useModelData: () => ({ providers: [], models: [], credentials: [], loading: false }),
 }));
-vi.mock('../ThreadAvatars/SummaryModel', () => ({ SummaryModel: () => null }));
+vi.mock('./SummaryModel', () => ({ SummaryModel: () => null }));
 
-import { AgentDetail } from './AgentDetail';
-import { ThreadAvatars } from '../ThreadAvatars/ThreadAvatars';
+import { ThreadInstructions } from './ThreadInstructions';
+import { ThreadAvatars } from './ThreadAvatars';
 
 const THREAD_ID = 'thread-1111111111111-aaaaaaaaa';
 const DOC: NodeChipData = { id: 'doc-1111111111111-aaaaaaaaa', kind: 'doc', title: 'Doc A' };
@@ -131,11 +131,13 @@ function Harness({ agent: shown, initial }: { agent: SnagletAgent; initial: Thre
   const [rows, setRows] = useState<Record<string, ThreadParticipant>>({});
   const row = rows[initial.agentId] ?? initial;
   return (
-    <AgentDetail
-      entry={{ participant: row, agent: shown }}
+    // Keyed as the popover is: one instance per agent.
+    <ThreadInstructions
+      key={shown.id}
       threadId={THREAD_ID}
+      participant={row}
+      agent={shown}
       onParticipantUpdated={(next) => setRows((prev) => ({ ...prev, [next.agentId]: next }))}
-      onParticipantRemoved={vi.fn()}
     />
   );
 }
@@ -195,10 +197,33 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('AgentDetail thread instructions', () => {
+describe('thread instructions', () => {
   it('explains linking and including docs in a hint beside the label', () => {
     render(<Harness agent={AGENT_A} initial={participant(AGENT_A.id)} />);
     expect(screen.getByRole('button', { name: 'About thread instructions' })).toBeInTheDocument();
+  });
+
+  it('reads as overridden once instructions are saved, and as the default once they are cleared', async () => {
+    render(<Harness agent={AGENT_A} initial={participant(AGENT_A.id)} />);
+    const input = await openInstructions();
+    expect(screen.getByText('default')).toBeInTheDocument();
+
+    typeAtEnd(input, 'Reply in French.');
+    expect(screen.getByText('default')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('overridden')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Thread instructions/ })).toHaveAccessibleName(
+      'Thread instructions, Custom instructions'
+    );
+
+    act(() => {
+      editorOf(input).commands.clearContent(true);
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('default')).toBeInTheDocument();
+    expect(api.threads.updateParticipantOverrides).toHaveBeenLastCalledWith(THREAD_ID, AGENT_A.id, {
+      systemPromptAddendum: null,
+    });
   });
 
   it('sends nothing while typing and saves the draft on Save', async () => {
@@ -270,7 +295,7 @@ describe('AgentDetail thread instructions', () => {
   });
 });
 
-describe("AgentDetail a subagent's instructions", () => {
+describe("a subagent's instructions", () => {
   it('keeps the draft through a conflict and checks the next Save against the instructions shown', async () => {
     api.threads.listParticipants.mockResolvedValue([
       participant(HELPER.id, 'Changed by the orchestrator.'),
@@ -319,7 +344,7 @@ describe('switching agent popovers while a save is in flight', () => {
     render(<ThreadAvatars threadId={THREAD_ID} />);
     await userEvent.click(await screen.findByRole('button', { name: /^Test Agent A,/ }));
     await screen.findByRole('heading', { name: 'Test Agent A' });
-    await userEvent.click(screen.getByRole('button', { name: 'More settings' }));
+    await userEvent.click(screen.getByRole('button', { name: /^More settings/ }));
 
     typeAtEnd(await openInstructions(), 'Only for agent A.');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -327,7 +352,7 @@ describe('switching agent popovers while a save is in flight', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /^Test Agent B,/ }));
     await screen.findByRole('heading', { name: 'Test Agent B' });
-    await userEvent.click(screen.getByRole('button', { name: 'More settings' }));
+    await userEvent.click(screen.getByRole('button', { name: /^More settings/ }));
     const inputB = await openInstructions();
     await waitFor(() => expect(editorOf(inputB).getText()).toBe('Agent B rules.'));
 

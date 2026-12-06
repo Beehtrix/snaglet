@@ -8,8 +8,11 @@ import { agentEntryRole } from '../settings/threadAgents';
 import { useProposedMemories } from '../settings/useProposedMemories';
 import { AgentSettingsPage } from './AgentSettingsPage';
 import { AvatarSurface } from './AvatarSurface';
+import { RemoveFromThread } from './RemoveFromThread';
 import { SummaryTimeline } from './SummaryTimeline';
 import styles from './ThreadAvatars.module.scss';
+
+const DRAG_SOURCE = '[draggable="true"]';
 
 /** Which list fills the body, or null for the agent's settings form. */
 export type AgentPopoverView = 'memories' | 'summaries' | null;
@@ -66,8 +69,27 @@ export const AgentPopover: FC<AgentPopoverProps> = ({
     if (memoryNoticeN !== null) loadProposed();
   }, [memoryNoticeN, loadProposed]);
 
+  // A press on something draggable may start a drag into the instructions, so
+  // it does not close the popover the way other outside presses do. A press
+  // that ends as a plain click closes it here instead.
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      if (event.target.closest('[data-floating-layer]')) return;
+      if (event.target.closest(DRAG_SOURCE)) onClose();
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [onClose]);
+
   return (
-    <AvatarSurface anchor={anchor} label={`${name} in this thread`} width={460} onDismiss={onClose}>
+    <AvatarSurface
+      anchor={anchor}
+      label={`${name} in this thread`}
+      width={460}
+      keepOpenSelector={DRAG_SOURCE}
+      onDismiss={onClose}
+    >
       <header className={styles.popoverHeader}>
         <div className={styles.popoverHeading}>
           <h3 className={styles.popoverName}>{name}</h3>
@@ -157,13 +179,21 @@ export const AgentPopover: FC<AgentPopoverProps> = ({
               threadId={threadId}
               entry={entry}
               compacting={compacting}
-              canRemove={canRemove}
               onParticipantUpdated={onParticipantUpdated}
-              onParticipantRemoved={onParticipantRemoved}
             />
           </div>
         )}
       </div>
+      {/* A subagent helper lives in its own hidden thread and goes with it once
+          its orchestrator is done; taking it out by hand would orphan it. */}
+      {canRemove && !agent?.parentAgentId && (
+        <RemoveFromThread
+          threadId={threadId}
+          agentId={participant.agentId}
+          agentName={name}
+          onRemoved={onParticipantRemoved}
+        />
+      )}
     </AvatarSurface>
   );
 };

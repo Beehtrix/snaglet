@@ -1,11 +1,10 @@
-import { useId, useState, type FC } from 'react';
+import { useState, type FC } from 'react';
 import { Button } from '@desktop/components';
-import { LeafToggle } from '@desktop/components/Icons';
 import { threadsApi, type ThreadParticipant } from '@desktop/utils/api';
-import { AgentDetail } from '../settings/AgentDetail';
 import type { AgentEntry } from '../settings/settings-types';
 import { ContextUse } from './ContextUse';
 import { ModelChoice, useSaving, type ModelRef } from './ModelChoice';
+import { MoreSettingsPage } from './MoreSettingsPage';
 import { SummaryModel } from './SummaryModel';
 import { useContextUsage } from './useContextUsage';
 import styles from './AgentSettingsPage.module.scss';
@@ -14,32 +13,26 @@ interface AgentSettingsPageProps {
   threadId: string;
   entry: AgentEntry;
   compacting: boolean;
-  /** False hides "Remove from thread" (a DM's membership is fixed). */
-  canRemove: boolean;
   onParticipantUpdated: (next: ThreadParticipant) => void;
-  onParticipantRemoved: (agentId: string) => void;
 }
 
 /**
  * The first page of an agent's popover: its context use, its model and its
- * summary model in this thread, with the rest of its thread settings under
- * "More settings".
+ * summary model in this thread. "More settings" swaps it for the second page.
  */
 export const AgentSettingsPage: FC<AgentSettingsPageProps> = ({
   threadId,
   entry,
   compacting,
-  canRemove,
   onParticipantUpdated,
-  onParticipantRemoved,
 }) => {
   const { participant, agent } = entry;
   const agentId = participant.agentId;
   const providerId = participant.providerId ?? agent?.provider ?? null;
   const modelId = participant.modelId ?? agent?.modelId ?? null;
   const usage = useContextUsage(threadId, agentId, `${providerId ?? ''}/${modelId ?? ''}`);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreId = useId();
+  // `returned` is `main` with focus put back on the row that led away.
+  const [page, setPage] = useState<'main' | 'more' | 'returned'>('main');
 
   const model = useSaving(async (next: ModelRef | null) => {
     onParticipantUpdated(
@@ -53,21 +46,38 @@ export const AgentSettingsPage: FC<AgentSettingsPageProps> = ({
     );
   });
 
-  const detail = (
-    <AgentDetail
-      entry={entry}
-      threadId={threadId}
-      onParticipantUpdated={onParticipantUpdated}
-      onParticipantRemoved={onParticipantRemoved}
-      canRemove={canRemove}
-    />
-  );
-  if (!agent) return detail;
+  if (!agent) {
+    return (
+      <p className={styles.missing}>
+        Agent record not found for participant <code>{agentId}</code>. The agent may have been
+        deleted while still in this thread.
+      </p>
+    );
+  }
+  if (page === 'more') {
+    return (
+      <MoreSettingsPage
+        threadId={threadId}
+        participant={participant}
+        agent={agent}
+        orchestratorName={entry.orchestratorName}
+        onParticipantUpdated={onParticipantUpdated}
+        onBack={() => setPage('returned')}
+      />
+    );
+  }
 
   const modelChanged =
     participant.providerId != null ||
     participant.modelId != null ||
     participant.credentialId != null;
+
+  const isSubagent = Boolean(agent.parentAgentId);
+  const overridden = [
+    Boolean(participant.systemPromptAddendum?.trim()),
+    Boolean(participant.toolAccessMode),
+    participant.maxToolCallsPerTurn != null || participant.maxDurationSeconds != null,
+  ].filter(Boolean).length;
 
   return (
     <>
@@ -106,15 +116,20 @@ export const AgentSettingsPage: FC<AgentSettingsPageProps> = ({
       <div className={styles.block}>
         <button
           type="button"
-          className={styles.moreToggle}
-          aria-expanded={moreOpen}
-          aria-controls={moreId}
-          onClick={() => setMoreOpen((value) => !value)}
+          className={styles.moreRow}
+          autoFocus={page === 'returned'}
+          onClick={() => setPage('more')}
         >
-          <LeafToggle open={moreOpen} className={styles.leaf} />
-          More settings
+          <span className={styles.moreLabel}>More settings</span>
+          <span className={styles.note}>
+            {isSubagent
+              ? 'Instructions, budget'
+              : overridden > 0
+                ? `${overridden} overridden`
+                : 'Instructions, tools, budget'}
+          </span>
+          <span aria-hidden>›</span>
         </button>
-        {moreOpen && <div id={moreId}>{detail}</div>}
       </div>
     </>
   );

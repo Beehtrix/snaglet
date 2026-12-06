@@ -556,61 +556,6 @@
   border: 1px solid color-mix(in srgb, var(--color-error, var(--color-error)) 30%, transparent);
 }
 
-.agentsDetailMissing {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  background: var(--color-hover);
-  border: 1px dashed var(--color-border);
-}
-
-// The agent detail body composes the shared Stack / Section primitives (see
-// AgentDetail.tsx); the classes below carry per-element typography.
-
-// The remove control closes the detail form, right-aligned to its edge.
-.agentsDetailHeaderActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-.agentsDetailOverrideTag {
-  padding: 1px 6px;
-  @include theme-mono-label;
-  font-size: var(--text-3xs);
-  color: var(--color-on-selected);
-  background: var(--color-selected);
-  border: 1px solid var(--color-primary-border, var(--color-border));
-}
-
-// Budget / Context window / Thread addendum are shared <Section>s with no card
-// box; the controls carry their own borders, like AgentModelEditor.
-
-// Help copy under a Section label. Margin is zeroed so the Section's own
-// tokenized gap is the single source of vertical rhythm (no double-spacing).
-.agentsDetailFieldHelp {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.4;
-  color: var(--color-text-muted);
-
-  strong {
-    color: var(--color-text-muted);
-    font-weight: 600;
-  }
-
-  code {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    padding: 0 4px;
-    background: var(--color-hover);
-    border: 1px solid var(--color-border, var(--color-border));
-  }
-}
-
 // Notifications row (General tab)
 // One checkbox ("notify when a run ends", covering finished and failed)
 // with the sound picker beside it; the sound row dims while the box is off

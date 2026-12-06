@@ -61,7 +61,7 @@ vi.mock('../ChatView/Composer/Composer', () => ({
   Composer: () => <div data-testid="dm-composer" />,
 }));
 
-// The agent detail form's heavy editors (see AgentDetail.budget.test.tsx).
+// The heavy editors of the popover's More settings page.
 vi.mock('@desktop/hooks/useToolOptions', () => ({
   useToolOptions: () => [],
   toolAccessOf: () => ({ mode: 'all', allowList: [], denyList: [] }),
@@ -204,8 +204,9 @@ describe('DmView — the agent avatar above the composer', () => {
 
     const popover = await screen.findByRole('dialog', { name: 'Test Agent A in this thread' });
     expect(within(popover).getByRole('heading', { name: 'Test Agent A' })).toBeInTheDocument();
-    await user.click(within(popover).getByRole('button', { name: 'More settings' }));
     expect(within(popover).queryByRole('button', { name: 'Remove from thread' })).toBeNull();
+    await user.click(within(popover).getByRole('button', { name: /^More settings/ }));
+    await user.click(within(popover).getByRole('button', { name: /^Budget/ }));
 
     await user.click(within(popover).getByRole('radio', { name: 'Limited' }));
     await waitFor(() =>

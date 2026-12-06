@@ -3,7 +3,7 @@
  * ring and compacting sign, the popover each opens, the add chip and
  * "Remove from thread".
  */
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SnagletAgent } from '@snaglet/shared/types';
@@ -274,7 +274,7 @@ describe('an agent’s popover', () => {
 
     await user.click(alpha);
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'More settings' }));
+    await user.click(within(dialog).getByRole('button', { name: /^More settings/ }));
     await user.keyboard('{Escape}');
     expect(popover('Alpha')).toBeNull();
     expect(alpha).toHaveFocus();
@@ -282,6 +282,25 @@ describe('an agent’s popover', () => {
     await user.click(alpha);
     await screen.findByRole('dialog');
     await user.click(screen.getByText('elsewhere'));
+    expect(popover('Alpha')).toBeNull();
+  });
+
+  it('stays open through a press that may start a drag, and closes if it ends as a click', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <ThreadAvatars threadId={THREAD_ID} />
+        <div draggable>Doc A</div>
+      </>
+    );
+    await user.click(await avatar('Alpha'));
+    await screen.findByRole('dialog');
+
+    fireEvent.pointerDown(screen.getByText('Doc A'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    expect(popover('Alpha')).toBeInTheDocument();
+
+    await user.click(screen.getByText('Doc A'));
     expect(popover('Alpha')).toBeNull();
   });
 
@@ -446,12 +465,13 @@ describe('"Remove from thread"', () => {
       />
     );
     await user.click(await avatar('Alpha'));
-    await user.click(screen.getByRole('button', { name: 'More settings' }));
 
     await user.click(screen.getByRole('button', { name: 'Remove from thread' }));
+    expect(screen.getByText('Remove Alpha from this thread?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
     expect(api.threads.removeParticipant).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('button', { name: 'Remove from thread' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove from thread' })).toHaveFocus();
 
     await user.click(screen.getByRole('button', { name: 'Remove from thread' }));
     await user.click(screen.getByRole('button', { name: 'Confirm remove' }));
@@ -471,7 +491,6 @@ describe('"Remove from thread"', () => {
     api.threads.removeParticipant.mockResolvedValue(undefined);
     render(<ThreadAvatars threadId={THREAD_ID} />);
     await user.click(await avatar('Alpha'));
-    await user.click(screen.getByRole('button', { name: 'More settings' }));
     await user.click(screen.getByRole('button', { name: 'Remove from thread' }));
     await user.click(screen.getByRole('button', { name: 'Confirm remove' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Alpha,/ })).toBeNull());
@@ -482,8 +501,27 @@ describe('"Remove from thread"', () => {
     const user = userEvent.setup();
     render(<ThreadAvatars threadId={THREAD_ID} canAdd={false} canRemove={false} />);
     await user.click(await avatar('Alpha'));
-    await user.click(screen.getByRole('button', { name: 'More settings' }));
-    expect(screen.getByRole('heading', { name: 'Budget' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove from thread' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^More settings/ }));
+    expect(screen.getByRole('button', { name: /^Budget/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove from thread' })).toBeNull();
+  });
+
+  it('stays at the foot of the popover on every page, and reports a failed removal', async () => {
+    const user = userEvent.setup();
+    api.threads.removeParticipant.mockRejectedValue(new Error('thread is locked'));
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+    await user.click(await avatar('Alpha'));
+
+    await user.click(screen.getByRole('button', { name: /^More settings/ }));
+    expect(screen.getByRole('button', { name: 'Remove from thread' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Summaries' }));
+
+    await user.click(screen.getByRole('button', { name: 'Remove from thread' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm remove' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('thread is locked');
+    expect(popover('Alpha')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove from thread' })).toBeInTheDocument();
   });
 });
