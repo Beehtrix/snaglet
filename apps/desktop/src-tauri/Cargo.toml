@@ -38,7 +38,6 @@ dunce = "1"
 # Parses the ISO instants reminders carry (`fireAt`) to schedule and order
 # native notifications.
 time = { version = "0.3", features = ["parsing"] }
-cap-std = "4"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

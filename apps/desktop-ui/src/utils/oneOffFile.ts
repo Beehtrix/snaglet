@@ -10,7 +10,7 @@ export function selectedId(path: string) {
 type Selection = { id: string; name: string };
 export type MessageFileScope = { chipKey: string; expectedPath: string };
 export const approveMessageFile = (scope: MessageFileScope) =>
-  invoke<Selection | null>('approve_one_off_file', scope);
+  invoke<Selection>('approve_one_off_file', scope);
 export async function pickFileChip() {
   if (!isTauriEnv()) throw new Error('Open the desktop app to choose a file.');
   const file = await invoke<Selection | null>('pick_one_off_file');

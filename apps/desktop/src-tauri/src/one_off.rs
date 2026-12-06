@@ -1,4 +1,6 @@
-//! Native-only, workspace-scoped preview capabilities. Only native user consent can create a grant.
+//! Native-only, workspace-scoped preview capabilities. A file previews when it
+//! exists and the OS lets this app read it; nothing here ever opens a dialog
+//! on its own.
 //! Keep grants outside the workspace/index. Read and verify the *same handle*;
 //! replacing a link or its ancestor must not redirect the read to another file.
 use serde::{Deserialize, Serialize};
@@ -16,8 +18,6 @@ const MAX_RAW: u64 = 20 * 1024 * 1024;
 #[derive(Serialize, Deserialize)]
 struct Grant {
     path: PathBuf,
-    #[serde(default)]
-    folder: Option<Folder>,
     identity: (u64, u64),
     #[serde(default)]
     created: Option<std::time::SystemTime>,
@@ -106,7 +106,6 @@ fn open_regular(path: &Path) -> Result<File, String> {
 fn capture(path: PathBuf, expected: Option<&Path>) -> Result<(Grant, File), String> {
     let file = open_regular(&path)?;
     let grant = Grant {
-        folder: None,
         identity: identity(&file)?,
         created: file.metadata().map_err(|_| MISSING)?.created().ok(),
         expected: expected.map(Path::to_owned),
@@ -144,10 +143,7 @@ fn verify(grant: &Grant) -> Result<(File, PathBuf), String> {
             return Err(MISSING.into());
         }
     }
-    let file = match &grant.folder {
-        Some(folder) => folder.open(&grant.path)?,
-        None => open_regular(&grant.path)?,
-    };
+    let file = open_regular(&grant.path)?;
     if identity(&file)? != grant.identity
         || grant
             .created
@@ -176,7 +172,7 @@ fn composer_path(root: &Path, id: &str) -> Result<String, String> {
 }
 // The index is private to the active home. Hash an unambiguous tuple so neither
 // a message identifier nor its path can become a registry filename. The index
-// is not a capability: only native consent creates the random UUID it points to.
+// is not a capability: only the shell creates the random UUID it points to.
 fn binding(root: &Path, chip: &str, expected: &Path) -> Result<PathBuf, String> {
     use sha2::{Digest, Sha256};
     if chip.is_empty() || !expected.is_absolute() {
@@ -185,8 +181,8 @@ fn binding(root: &Path, chip: &str, expected: &Path) -> Result<PathBuf, String> 
     let bytes = serde_json::to_vec(&(chip, expected)).map_err(|e| e.to_string())?;
     Ok(root.join(format!("chip-{:x}", Sha256::digest(bytes))))
 }
-// Never use a renderer-supplied label, dialog result or file identity. Reject paths
-// that cannot be faithfully displayed, including bidi overrides and line breaks.
+// Reject paths that cannot be faithfully displayed, including bidi overrides
+// and line breaks.
 fn display_path(path: &Path) -> Result<&str, String> {
     let text = path.to_str().ok_or(MISSING)?;
     let misleading = |c: char| {
@@ -196,73 +192,7 @@ fn display_path(path: &Path) -> Result<&str, String> {
     if text.chars().any(misleading) {
         return Err(MISSING.into());
     }
-    // rfd's Linux dialog can interpret markup, printf directives or escapes.
-    #[cfg(target_os = "linux")]
-    if text.contains(['<', '>', '&', '\\', '%']) {
-        return Err(MISSING.into());
-    }
     Ok(text)
-}
-// A folder grant pins the directory, not just its name. Open descendants
-// relative to that verified handle (including for later media reads).
-#[derive(Serialize, Deserialize)]
-struct Folder {
-    path: PathBuf,
-    identity: (u64, u64),
-    created: Option<std::time::SystemTime>,
-}
-impl Folder {
-    fn handle(path: &Path) -> Result<File, String> {
-        cap_std::fs::Dir::open_ambient_dir(path, cap_std::ambient_authority())
-            .map(|d| d.into_std_file())
-            .map_err(|_| MISSING.into())
-    }
-    fn capture(path: PathBuf) -> Result<Self, String> {
-        let dir = Self::handle(&path)?;
-        Ok(Self {
-            identity: identity(&dir)?,
-            created: dir.metadata().map_err(|_| MISSING)?.created().ok(),
-            path,
-        })
-    }
-    // The directory at `path` now, only if it is still the one consented to.
-    fn pinned(&self) -> Result<File, String> {
-        let dir = Self::handle(&self.path)?;
-        if identity(&dir)? != self.identity
-            || self
-                .created
-                .is_some_and(|c| dir.metadata().and_then(|m| m.created()).ok() != Some(c))
-        {
-            return Err(MISSING.into());
-        }
-        Ok(dir)
-    }
-    fn open(&self, path: &Path) -> Result<File, String> {
-        let relative = path.strip_prefix(&self.path).map_err(|_| MISSING)?;
-        let dir = self.pinned()?;
-        let mut opts = cap_std::fs::OpenOptions::new();
-        opts.read(true);
-        #[cfg(unix)]
-        {
-            use cap_std::fs::OpenOptionsExt;
-            opts.custom_flags(libc::O_NONBLOCK);
-        }
-        let file = cap_std::fs::Dir::from_std_file(dir)
-            .open_with(relative, &opts)
-            .map_err(|_| MISSING)?
-            .into_std();
-        if !file.metadata().map_err(|_| MISSING)?.is_file() {
-            return Err(MISSING.into());
-        }
-        Ok(file)
-    }
-}
-fn folder_key(root: &Path, path: &Path) -> Result<PathBuf, String> {
-    use sha2::{Digest, Sha256};
-    Ok(root.join(format!(
-        "folder-{:x}",
-        Sha256::digest(display_path(path)?.as_bytes())
-    )))
 }
 // macOS serves /tmp, /var and /etc from /private through fixed system links,
 // so a path written the short way is still the path it names.
@@ -277,89 +207,34 @@ fn system_alias(path: &Path) -> Option<PathBuf> {
 fn system_alias(_: &Path) -> Option<PathBuf> {
     None
 }
-fn approve(
-    root: &Path,
-    chip: &str,
-    expected: &Path,
-    pick: impl FnOnce(&Path) -> Option<PathBuf>,
-) -> Result<Option<Selection>, String> {
+fn approve(root: &Path, chip: &str, expected: &Path) -> Result<Selection, String> {
     let key = binding(root, chip, expected)?;
-    if let Some(id) = recall(root, chip, expected)? {
-        return Ok(Some(Selection {
-            id,
-            name: expected
-                .file_name()
-                .ok_or(MISSING)?
-                .to_string_lossy()
-                .into_owned(),
-        }));
-    }
-    let path = expected.canonicalize().map_err(|_| MISSING)?;
-    // Don't reinterpret a link or '..' as authority to preview its target.
-    if dunce::simplified(&path) != dunce::simplified(expected)
-        && system_alias(expected).as_deref() != Some(path.as_path())
-    {
-        return Err(MISSING.into());
-    }
-    // Pin file identity across the picker without reading any content.
-    let (mut grant, _pinned) = capture(path.clone(), Some(expected))?;
-    let mut candidates = Vec::new();
-    let mut approved = None;
-    for ancestor in path.ancestors().skip(1) {
-        match fs::read(folder_key(root, ancestor)?) {
-            Ok(bytes) => {
-                let folder: Folder = serde_json::from_slice(&bytes).map_err(|_| MISSING)?;
-                if folder.path != ancestor {
-                    return Err(MISSING.into());
-                }
-                if folder.pinned().is_ok() {
-                    approved = Some(folder);
-                    break;
-                }
-                // The consented directory was replaced. Forget it; consent
-                // for the directory there now has to come from the picker.
-                forget(&folder_key(root, ancestor)?)?;
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
-            Err(_) => return Err(MISSING.into()),
-        }
-        candidates.push(ancestor);
-    }
-    let new_folder = approved.is_none();
-    grant.folder = match approved {
-        Some(folder) => Some(folder),
+    let id = match recall(root, chip, expected)? {
+        Some(id) => id,
         None => {
-            // Snapshot possible containing directories before showing the picker.
-            let candidates = candidates
-                .into_iter()
-                .filter_map(|p| Folder::capture(p.to_owned()).ok())
-                .collect::<Vec<_>>();
-            let Some(selected) = pick(path.parent().ok_or(MISSING)?) else {
-                return Ok(None);
-            };
-            let selected = selected.canonicalize().map_err(|_| MISSING)?;
-            Some(
-                candidates
-                    .into_iter()
-                    .find(|f| f.path == selected)
-                    .ok_or(MISSING)?,
-            )
+            let path = expected.canonicalize().map_err(|_| MISSING)?;
+            // Don't reinterpret a link or '..' as authority to preview its target.
+            if dunce::simplified(&path) != dunce::simplified(expected)
+                && system_alias(expected).as_deref() != Some(path.as_path())
+            {
+                return Err(MISSING.into());
+            }
+            let (grant, _pinned) = capture(path, Some(expected))?;
+            let id = persist(root, &grant)?.id;
+            let mut tmp = tempfile::NamedTempFile::new_in(root).map_err(|e| e.to_string())?;
+            tmp.write_all(id.as_bytes()).map_err(|e| e.to_string())?;
+            tmp.persist(key).map_err(|e| e.to_string())?;
+            id
         }
     };
-    verify(&grant)?;
-    let selection = persist(root, &grant)?;
-    if new_folder {
-        let folder = grant.folder.as_ref().ok_or(MISSING)?;
-        let mut tmp = tempfile::NamedTempFile::new_in(root).map_err(|e| e.to_string())?;
-        serde_json::to_writer(&mut tmp, folder).map_err(|e| e.to_string())?;
-        tmp.persist(folder_key(root, &folder.path)?)
-            .map_err(|e| e.to_string())?;
-    }
-    let mut tmp = tempfile::NamedTempFile::new_in(root).map_err(|e| e.to_string())?;
-    tmp.write_all(selection.id.as_bytes())
-        .map_err(|e| e.to_string())?;
-    tmp.persist(key).map_err(|e| e.to_string())?;
-    Ok(Some(selection))
+    Ok(Selection {
+        id,
+        name: expected
+            .file_name()
+            .ok_or(MISSING)?
+            .to_string_lossy()
+            .into_owned(),
+    })
 }
 fn recall(root: &Path, chip: &str, expected: &Path) -> Result<Option<String>, String> {
     let key = binding(root, chip, expected)?;
@@ -400,13 +275,8 @@ fn forget(path: &Path) -> Result<(), String> {
 pub async fn approve_one_off_file(
     chip_key: String,
     expected_path: PathBuf,
-) -> Result<Option<Selection>, String> {
-    approve(&registry()?, &chip_key, &expected_path, |parent| {
-        rfd::FileDialog::new()
-            .set_title("Choose a containing folder to allow file previews in Snaglet")
-            .set_directory(parent)
-            .pick_folder()
-    })
+) -> Result<Selection, String> {
+    approve(&registry()?, &chip_key, &expected_path)
 }
 #[tauri::command]
 pub async fn pick_one_off_file() -> Result<Option<Selection>, String> {
@@ -522,56 +392,28 @@ mod tests {
     }
 
     #[test]
-    fn folder_consent_is_explicit_and_workspace_scoped() {
+    fn a_message_path_previews_without_a_prompt_and_stays_chip_scoped() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().canonicalize().unwrap();
         let root = home.join("registry");
-        let dir = home.join("allowed");
-        let nested = dir.join("sub");
-        fs::create_dir_all(&nested).unwrap();
-        let path = nested.join("notes");
-        let sibling = dir.join("sibling");
-        let outside = home.join("allowed-not");
-        for p in [&path, &sibling, &outside] {
-            fs::write(p, "text").unwrap();
-        }
-        assert!(approve(&root, "a", &path, |_| None).unwrap().is_none());
-        let wrong = home.join("wrong");
-        fs::create_dir(&wrong).unwrap();
-        assert!(approve(&root, "a", &path, |_| Some(wrong.clone())).is_err());
-        assert!(!root.exists());
-        let id = approve(&root, "a", &path, |_| Some(dir.clone()))
-            .unwrap()
-            .unwrap()
-            .id;
+        let path = home.join("notes");
+        let outside = home.join("outside");
+        fs::write(&path, "text").unwrap();
+        fs::write(&outside, "other").unwrap();
+        let id = approve(&root, "a", &path).unwrap().id;
         assert!(read_scoped(&root, &id, Some("a"), Some(&path)).is_ok());
         assert!(read_scoped(&root, &id, None, None).is_err());
-        assert!(approve(&root, "b", &sibling, |_| panic!())
-            .unwrap()
-            .is_some());
-        assert!(approve(&root, "b", &outside, |_| None).unwrap().is_none());
-        assert!(approve(&home.join("other"), "a", &path, |_| None)
-            .unwrap()
-            .is_none());
+        assert!(read_scoped(&root, &id, Some("b"), Some(&path)).is_err());
+        assert!(read_scoped(&root, &id, Some("a"), Some(&outside)).is_err());
+        assert_eq!(approve(&root, "a", &path).unwrap().id, id);
+        assert!(approve(&root, "a", &home.join("missing")).is_err());
+        assert!(approve(&root, "a", &home).is_err());
         #[cfg(unix)]
         {
-            let link = dir.join("escape");
+            let link = home.join("escape");
             std::os::unix::fs::symlink(&outside, &link).unwrap();
-            assert!(approve(&root, "b", &link, |_| panic!()).is_err());
+            assert!(approve(&root, "b", &link).is_err());
         }
-        // A replaced folder is not the one consented to: it asks again.
-        fs::rename(&dir, home.join("old")).unwrap();
-        fs::create_dir(&dir).unwrap();
-        fs::write(&sibling, "replacement").unwrap();
-        assert!(approve(&root, "new", &sibling, |_| None).unwrap().is_none());
-        let id = approve(&root, "new", &sibling, |_| Some(dir.clone()))
-            .unwrap()
-            .unwrap()
-            .id;
-        assert!(read_scoped(&root, &id, Some("new"), Some(&sibling)).is_ok());
-        assert!(approve(&root, "again", &sibling, |_| panic!())
-            .unwrap()
-            .is_some());
     }
     #[test]
     fn a_chip_recovers_after_its_file_is_replaced() {
@@ -582,29 +424,23 @@ mod tests {
         fs::create_dir(&dir).unwrap();
         let path = dir.join("report");
         fs::write(&path, "first").unwrap();
-        let first = approve(&root, "a", &path, |_| Some(dir.clone()))
-            .unwrap()
-            .unwrap()
-            .id;
+        let first = approve(&root, "a", &path).unwrap().id;
         // An editor's atomic save: a new file takes the old name.
         fs::write(dir.join("report.tmp"), "second").unwrap();
         fs::rename(dir.join("report.tmp"), &path).unwrap();
         assert!(read_scoped(&root, &first, Some("a"), Some(&path)).is_err());
-        let second = approve(&root, "a", &path, |_| panic!())
-            .unwrap()
-            .unwrap()
-            .id;
+        let second = approve(&root, "a", &path).unwrap().id;
         assert_ne!(first, second);
         let (file, _) = read_scoped(&root, &second, Some("a"), Some(&path)).unwrap();
         assert_eq!(bounded(file, 16).unwrap(), b"second");
         assert!(read_scoped(&root, &first, Some("a"), Some(&path)).is_err());
         // Gone entirely: nothing to approve.
         fs::remove_file(&path).unwrap();
-        assert!(approve(&root, "a", &path, |_| panic!()).is_err());
+        assert!(approve(&root, "a", &path).is_err());
     }
     #[cfg(target_os = "macos")]
     #[test]
-    fn a_system_alias_path_reaches_consent_for_the_real_location() {
+    fn a_system_alias_path_previews_the_real_location() {
         let tmp = tempfile::tempdir().unwrap();
         let real = tmp.path().canonicalize().unwrap();
         // tempdir() hands back the short /var form of a /private/var path.
@@ -612,13 +448,7 @@ mod tests {
         assert_ne!(written, real.join("notes"));
         fs::write(&written, "text").unwrap();
         let root = real.join("registry");
-        let id = approve(&root, "a", &written, |parent| {
-            assert_eq!(parent, real);
-            Some(real.clone())
-        })
-        .unwrap()
-        .unwrap()
-        .id;
+        let id = approve(&root, "a", &written).unwrap().id;
         assert!(read_scoped(&root, &id, Some("a"), Some(&written)).is_ok());
         assert_eq!(
             system_alias(Path::new("/tmp/a/b")),
@@ -641,15 +471,10 @@ mod tests {
             .unwrap()
             .id;
         fs::write(binding(&root, "a", &path).unwrap(), &id).unwrap();
-        assert_eq!(
-            approve(&root, "a", &path, |_| panic!())
-                .unwrap()
-                .unwrap()
-                .id,
-            id
-        );
-        assert!(approve(&root, "b", &path, |_| None).unwrap().is_none());
-        assert!(approve(&root, "a", &sibling, |_| None).unwrap().is_none());
+        assert_eq!(approve(&root, "a", &path).unwrap().id, id);
+        assert_ne!(approve(&root, "b", &path).unwrap().id, id);
+        let other = approve(&root, "a", &sibling).unwrap().id;
+        assert!(read_scoped(&root, &other, Some("a"), Some(&path)).is_err());
     }
     #[test]
     fn composer_grant_reads_current_bytes_but_not_a_missing_or_replaced_file() {
@@ -675,23 +500,9 @@ mod tests {
         assert!(record(&root, "../composed").is_err());
     }
     #[test]
-    fn deceptive_paths_do_not_reach_confirmation() {
+    fn deceptive_paths_are_refused() {
         assert!(display_path(Path::new("/tmp/note\nYes")).is_err());
         assert!(display_path(Path::new("/tmp/\u{202e}txt.md")).is_err());
-    }
-    #[test]
-    fn replacement_during_confirmation_never_receives_grant() {
-        let tmp = tempfile::tempdir().unwrap();
-        let path = tmp.path().canonicalize().unwrap().join("notes");
-        let root = tmp.path().join("registry");
-        fs::write(&path, "notes").unwrap();
-        assert!(approve(&root, "a", &path, |_| {
-            fs::rename(&path, path.with_extension("bak")).unwrap();
-            fs::write(&path, "new").unwrap();
-            path.parent().map(Path::to_owned)
-        })
-        .is_err());
-        assert!(!root.exists());
     }
     #[cfg(unix)]
     #[test]

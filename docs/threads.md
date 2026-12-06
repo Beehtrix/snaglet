@@ -145,7 +145,7 @@ Tables:
 
 - `/samples/clip.mp4`, `[Watch](file:/samples/clip.mp4)`, quoted paths with spaces (`"/samples/first take.mp3"`), and `[First take](file:/samples/first%20take.mp3)` render as file preview chips in chat (drive-letter paths work too; bare paths stop at whitespace and need an extension). Remote file authorities are not supported, and recognizing a path grants no read access.
 - `file:///samples/clip.mp4` and `[Watch](file:///samples/clip.mp4)` stay ordinary hyperlinks; the macOS desktop app opens them explicitly in Safari (other desktop platforms offer a copy-address fallback; web browsers may block local `file:` navigation), with no Snaglet file grant.
-- Click a chip to preview it inside Snaglet: linked project files open directly, while unlinked desktop paths prompt once for a containing folder and remember that folder without indexing files or granting agents access.
+- Click a chip to preview it inside Snaglet: linked project files and other files on this computer open directly, without indexing them or granting agents access. A file that is missing, or that the operating system will not let Snaglet read, shows as unavailable.
 - Selecting a single file from the composer grants access only to that file, never neighboring files; canceling or picking an unrelated folder grants nothing.
 - Plain `.txt` shows literal text, `.md` renders headings and lists without opening links or loading external resources, and supported images, SVG, audio, video, and PDF open in the preview modal (messages are not rewritten; browsers cannot grant desktop file access).
 

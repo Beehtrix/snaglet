@@ -53,10 +53,7 @@ const FilePreview: FC<Props> = ({ path, chipKey, onClose }) => {
           absolutePath.test(path)
         ) {
           const selection = await approveMessageFile(scope);
-          if (!canceled) {
-            if (selection) setPickedId(selection.id);
-            else setState({ status: 'unavailable' });
-          }
+          if (!canceled) setPickedId(selection.id);
           return;
         }
         if (!canceled) setState({ status: 'loaded', data });

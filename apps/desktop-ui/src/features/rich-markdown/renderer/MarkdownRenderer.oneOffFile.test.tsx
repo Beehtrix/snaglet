@@ -30,10 +30,10 @@ async function openMessageChip(name: string, content: string | null) {
   const path = `/outside/projects/${name}`;
   const fetch = stubMissingPreview(path, name);
   const id = '7448e576-c184-46d8-8670-da8157052c21';
-  const invoke = vi
-    .fn()
-    .mockResolvedValueOnce(content === null ? null : { id, name })
-    .mockResolvedValueOnce({ name, sizeBytes: content?.length, content, reason: null });
+  const invoke = vi.fn();
+  if (content === null) invoke.mockRejectedValueOnce('This file is unavailable.');
+  else invoke.mockResolvedValueOnce({ id, name });
+  invoke.mockResolvedValueOnce({ name, sizeBytes: content?.length, content, reason: null });
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
   render(
     <MarkdownRenderer
@@ -53,8 +53,8 @@ async function openMessageChip(name: string, content: string | null) {
   expect(fetch).toHaveBeenCalledTimes(1);
   return screen.getByRole('dialog');
 }
-it('opens one native request on click; cancellation reads no content and adds no permission button', async () => {
-  const dialog = await openMessageChip('canceled.txt', null);
+it('shows a file the shell cannot open as unavailable, with no permission button', async () => {
+  const dialog = await openMessageChip('unreadable.txt', null);
   expect(await within(dialog).findByText('This file is unavailable.')).toBeVisible();
   expect(within(dialog).getAllByRole('button')).toEqual([
     within(dialog).getByRole('button', { name: 'Copy path' }),
@@ -83,7 +83,7 @@ it('renders a Patty-sent .md heading and list without opening sibling links or l
 
 it('does not follow a changed message path without another click', async () => {
   const fetch = stubMissingPreview('/outside/first.txt', 'first.txt');
-  const invoke = vi.fn().mockResolvedValue(null);
+  const invoke = vi.fn().mockRejectedValue('This file is unavailable.');
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
   const message = (name: string) => (
     <MarkdownRenderer messageKey="thread:edit" content={`[preview](file:/outside/${name}.txt)`} />
