@@ -9,8 +9,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Simplified the seeded **Onboarding** folder to six flat guides (`Welcome to Snaglet`, `Features`, `Using AI & Privacy`, `Where Your Data Lives`, `Keyboard Shortcuts`, and `Contributing`), consolidating the 20 feature docs into a single `Features` doc and streamlining Patty's setup into a short conversational intro.
 - Workspace links and saved panes recognize only supported kinds; documents use `doc:` for scheme links; project links are unchanged. Upgrades refuse incompatible node or activity rows without changing stored data.
-
 - The Google model provider is now named **Gemini** in Providers, the model picker and first-run
   setup, so it is not mistaken for the Google Workspace integration. Agents and saved keys on it
   keep working.
