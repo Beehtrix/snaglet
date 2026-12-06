@@ -562,7 +562,7 @@ describe('Composer — native one-off file selection', () => {
     vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
     render(<Composer onSubmit={vi.fn()} />);
     if (action === 'button') fireEvent.click(screen.getByRole('button', { name: 'Link file' }));
-    else dropFiles([makeFile('not-authority.png', 'image/png')]);
+    else dropFiles([makeFile('not-authority.pdf', 'application/pdf')]);
     await waitFor(() =>
       expect(screen.getByTestId('mock-rich-value')).toHaveTextContent(
         `[Chosen.pdf](file:selected/${id})`
@@ -576,9 +576,30 @@ describe('Composer — native one-off file selection', () => {
     const invoke = vi.fn().mockResolvedValue(null);
     vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
     render(<Composer onSubmit={vi.fn()} />);
-    dropFiles([makeFile('ignored.png', 'image/png')]);
+    dropFiles([makeFile('ignored.pdf', 'application/pdf')]);
     await waitFor(() => expect(invoke).toHaveBeenCalled());
     expect(screen.getByTestId('mock-rich-value')).toBeEmptyDOMElement();
     expect(uploadMock).not.toHaveBeenCalled();
+  });
+  it('uploads a dropped image as an attachment and opens no picker', async () => {
+    const invoke = vi.fn().mockResolvedValue(null);
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+    render(<Composer onSubmit={vi.fn()} />);
+    uploadMock.mockResolvedValue({ id: 'img-1' } as Awaited<ReturnType<typeof imagesApi.upload>>);
+    dropFiles([makeFile('screenshot.png', 'image/png')]);
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(1));
+    expect(uploadMock.mock.calls[0]![0]).toMatchObject({ name: 'screenshot.png' });
+    expect(invoke).not.toHaveBeenCalledWith('pick_one_off_file', {}, undefined);
+  });
+  it('uploads the images and opens one picker per other file in a mixed drop', async () => {
+    const invoke = vi.fn().mockResolvedValue(null);
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+    render(<Composer onSubmit={vi.fn()} />);
+    uploadMock.mockResolvedValue({ id: 'img-1' } as Awaited<ReturnType<typeof imagesApi.upload>>);
+    dropFiles([makeFile('a.png', 'image/png'), makeFile('b.pdf', 'application/pdf')]);
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(invoke.mock.calls.filter((call) => call[0] === 'pick_one_off_file')).toHaveLength(1)
+    );
   });
 });

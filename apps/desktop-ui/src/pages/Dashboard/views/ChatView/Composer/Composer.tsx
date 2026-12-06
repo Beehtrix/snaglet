@@ -3,8 +3,9 @@
 // appended to the outgoing text at submit time.
 //
 // Desktop file links always originate in the native picker, including after
-// a drop. A browser File cannot prove a path. Browser-only attachments and
-// folder drops keep their existing behavior and cannot register grants.
+// a drop. A browser File cannot prove a path. Dropped images still upload as
+// attachments, and browser-only attachments and folder drops keep their
+// existing behavior; none of those register grants.
 
 import { ChipEditableInput } from '@desktop/features/rich-markdown/editor';
 import type { EditorPopoverAnchor } from '@desktop/features/rich-markdown/editor/EditorPopover';
@@ -542,22 +543,25 @@ export const Composer: FC<ComposerProps> = ({
       // them now — `items` is only readable during the drop event itself,
       // before any await — so path recovery looks for a directory.
       const directories = droppedDirectories(e.dataTransfer, files);
-      // Images upload and embed as attachments; everything else goes
-      // through Spotlight path recovery (see the module doc comment and
-      // `@desktop/utils/dropPathRecovery`).
+      // Images upload and embed as attachments on every platform: an upload
+      // needs the bytes, not a path. In the desktop app a folder resolves to
+      // its path and any other file goes through the native picker. In the
+      // browser, non-images go through Spotlight path recovery
+      // (`@desktop/utils/dropPathRecovery`).
+      const images = files.filter((f) => f.type.startsWith('image/') && !directories.has(f));
+      const nonImages = files.filter((f) => !images.includes(f));
       if (isTauriEnv()) {
         if (!onSubmit) return;
         setFileNotice(null);
+        if (images.length > 0) void uploadFiles(images);
         void (async () => {
-          for (const file of files) {
+          for (const file of nonImages) {
             if (directories.has(file)) await resolveAndInsertPaths([file], directories);
             else await linkSelectedFile();
           }
         })();
         return;
       }
-      const images = files.filter((f) => f.type.startsWith('image/'));
-      const nonImages = files.filter((f) => !f.type.startsWith('image/'));
       // Clear any notice from a previous drop: unlike uploadError, fileNotice
       // has no other path back to null.
       setFileNotice(null);
