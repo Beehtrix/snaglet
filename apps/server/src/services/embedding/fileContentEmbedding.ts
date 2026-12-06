@@ -18,7 +18,7 @@ import { getDb } from '@snaglet/db';
 import { Models } from '@snaglet/db/tables/models';
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { logger } from '@server/config/logger';
-import { withAbortSignal } from '@server/utils/withAbortSignal';
+import { FileEmbeddingFlights } from './fileEmbeddingFlights';
 import { generateEmbeddingChunks, type EmbedNodeResult } from './EmbeddingOrchestrator';
 import { resolveEmbeddingProvider, type EmbeddingProvider } from './EmbeddingProvider';
 import { normalizeEmbeddingContent } from './contentHash';
@@ -28,18 +28,11 @@ import { listProjectsWithActiveBackfill } from '@server/services/fileIndexing/pr
 
 type ModelRow = NonNullable<Awaited<ReturnType<typeof Models.findByProviderAndModelId>>>;
 
-interface FileEmbedFlight {
-  controller: AbortController;
-  consumers: number;
-  work: Promise<EmbedNodeResult>;
-}
-
-// Shared contents keep computing while at least one caller still needs them.
-const inFlight = new Map<string, FileEmbedFlight>();
+const fileEmbeddingFlights = new FileEmbeddingFlights();
 
 /** Test seam: number of in-flight (modelId, contentHash) embeds. */
 export function inFlightFileEmbedCount(): number {
-  return inFlight.size;
+  return fileEmbeddingFlights.size;
 }
 
 export interface EmbedFileContentInput {
@@ -95,48 +88,12 @@ export async function embedFileContent(input: EmbedFileContentInput): Promise<Em
     };
   }
 
-  const flightKey = `${modelRow.id}:${contentHash}`;
-  for (;;) {
-    signal?.throwIfAborted();
-    const existing = inFlight.get(flightKey);
-    if (existing?.controller.signal.aborted) {
-      // Avoid overlapping the native call abandoned by the previous job.
-      await withAbortSignal(
-        existing.work.then(
-          () => undefined,
-          () => undefined
-        ),
-        signal
-      );
-      continue;
-    }
-    let flight = existing;
-    if (!flight) {
-      const controller = new AbortController();
-      flight = {
-        controller,
-        consumers: 0,
-        work: Promise.resolve().then(() =>
-          embedFileContentUnshared(contentHash, prepared, provider, modelRow, controller.signal)
-        ),
-      };
-      inFlight.set(flightKey, flight);
-      const current = flight;
-      const clear = () => {
-        if (inFlight.get(flightKey) === current) inFlight.delete(flightKey);
-      };
-      void current.work.then(clear, clear);
-    }
-    flight.consumers += 1;
-    try {
-      const result = await withAbortSignal(flight.work, signal);
-      if (!existing || !result.ok) return result;
-      return { ...result, skipped: 'unchanged' };
-    } finally {
-      flight.consumers -= 1;
-      if (flight.consumers === 0) flight.controller.abort();
-    }
-  }
+  return fileEmbeddingFlights.run(
+    `${modelRow.id}:${contentHash}`,
+    (flightSignal) =>
+      embedFileContentUnshared(contentHash, prepared, provider, modelRow, flightSignal),
+    signal
+  );
 }
 
 async function embedFileContentUnshared(
