@@ -297,6 +297,31 @@ $composer-overlap: 8px + 6px;
   @include layout-scrollbar-thin;
 }
 
+.popoverFooter {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.footerQuestion {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.footerError {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-error);
+}
+
 .addSearch {
   flex: none;
   padding: 6px;

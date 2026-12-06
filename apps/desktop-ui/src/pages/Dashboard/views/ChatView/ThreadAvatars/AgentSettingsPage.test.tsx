@@ -1,6 +1,7 @@
 /**
  * The first page of an agent's popover: context use with its breakdown and
- * Compact, the thread's model, the summary model line, and "More settings".
+ * Compact, the thread's model, the summary model line, and the "More settings"
+ * row that leads to the second page and back.
  */
 import { useState } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -8,7 +9,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SnagletAgent } from '@snaglet/shared/types';
 import type { ThreadContextUsage, ThreadParticipant } from '@desktop/utils/api';
-import type { AgentEntry } from '../settings/settings-types';
 
 vi.hoisted(() => {
   vi.stubEnv('VITE_API_BASE_URL', '/api');
@@ -52,11 +52,10 @@ vi.mock('@desktop/components/ModelSelector/ModelSelector', () => ({
     ],
   }),
 }));
-vi.mock('../settings/AgentDetail', () => ({
-  AgentDetail: ({ entry }: { entry: AgentEntry }) => (
-    <div data-testid="agent-detail">{entry.agent ? 'detail' : 'missing agent'}</div>
-  ),
-}));
+vi.mock('./ThreadInstructions', () => ({ ThreadInstructions: () => <div>instructions</div> }));
+vi.mock('./ToolPermissions', () => ({ ToolPermissions: () => <div>tool permissions</div> }));
+vi.mock('./ThreadBudget', () => ({ ThreadBudget: () => <div>budget</div> }));
+vi.mock('@desktop/features/skills', () => ({ ThreadSkillsSection: () => <div>skills</div> }));
 
 import { AgentSettingsPage } from './AgentSettingsPage';
 
@@ -117,19 +116,19 @@ function registry(settings: Record<string, unknown> = {}) {
 function Page({
   agent = AGENT,
   compacting = false,
+  overrides,
 }: {
   agent?: SnagletAgent | null;
   compacting?: boolean;
+  overrides?: Partial<ThreadParticipant>;
 }) {
-  const [participant, setParticipant] = useState(PARTICIPANT);
+  const [participant, setParticipant] = useState({ ...PARTICIPANT, ...overrides });
   return (
     <AgentSettingsPage
       threadId={THREAD_ID}
       entry={{ participant, agent }}
       compacting={compacting}
-      canRemove
       onParticipantUpdated={setParticipant}
-      onParticipantRemoved={vi.fn()}
     />
   );
 }
@@ -411,24 +410,72 @@ describe('the summary model', () => {
 });
 
 describe('"More settings"', () => {
-  it('keeps the rest of the agent’s thread settings closed until asked for', async () => {
+  const moreRow = () => screen.getByRole('button', { name: /^More settings/ });
+
+  it('opens a second page in place of the first, with focus on Back', async () => {
     const user = userEvent.setup();
     render(<Page />);
-    const toggle = screen.getByRole('button', { name: 'More settings' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByTestId('agent-detail')).toBeNull();
+    expect(screen.queryByText('instructions')).toBeNull();
 
-    await user.click(toggle);
+    await user.click(moreRow());
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('agent-detail')).toHaveTextContent('detail');
+    expect(screen.getByRole('heading', { name: 'More settings' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
+    for (const section of ['instructions', 'tool permissions', 'budget', 'skills']) {
+      expect(screen.getByText(section)).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('group', { name: 'Model' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Compact' })).toBeNull();
+  });
+
+  it('goes back to the first page, with focus on the row that led away', async () => {
+    const user = userEvent.setup();
+    render(<Page />);
+    expect(moreRow()).not.toHaveFocus();
+
+    await user.click(moreRow());
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen.queryByRole('heading', { name: 'More settings' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Model' })).toBeInTheDocument();
+    expect(moreRow()).toHaveFocus();
+  });
+
+  it('says what the page holds, or how much of it is overridden for this thread', () => {
+    const { unmount } = render(<Page />);
+    expect(moreRow()).toHaveTextContent('Instructions, tools, budget');
+    unmount();
+
+    render(
+      <Page
+        overrides={{
+          systemPromptAddendum: 'Reply in French.',
+          toolAccessMode: 'deny_list',
+          maxDurationSeconds: 900,
+        }}
+      />
+    );
+    expect(moreRow()).toHaveTextContent('3 overridden');
+  });
+
+  it('leaves tool permissions out for a subagent helper', async () => {
+    const user = userEvent.setup();
+    render(<Page agent={{ ...AGENT, parentAgentId: 'test-agent-b' } as SnagletAgent} />);
+    expect(moreRow()).toHaveTextContent('Instructions, budget');
+
+    await user.click(moreRow());
+
+    expect(screen.getByText('instructions')).toBeInTheDocument();
+    expect(screen.getByText('budget')).toBeInTheDocument();
+    expect(screen.queryByText('tool permissions')).toBeNull();
   });
 
   it('shows only the missing-agent notice for a participant whose agent is gone', async () => {
     render(<Page agent={null} />);
-    expect(screen.getByTestId('agent-detail')).toHaveTextContent('missing agent');
+    expect(screen.getByText(/Agent record not found for participant/)).toHaveTextContent(AGENT_ID);
     expect(screen.queryByRole('group', { name: 'Model' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Compact' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^More settings/ })).toBeNull();
     await waitFor(() => expect(api.threads.getContextUsage).toHaveBeenCalled());
   });
 });

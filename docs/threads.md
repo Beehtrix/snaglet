@@ -52,7 +52,15 @@ confirm.
   - **Provider** and **Model** for this thread. Picking a model saves it. A note says **Agent
     default** or **Changed for this thread**, with **Back to default**;
   - one line naming the model that writes its summaries, with **Change**;
-  - **More settings**: instructions, budget, tool access, skills and **Remove from thread**.
+  - **More settings**, a row that opens a second page; **Back** returns. The page has **Thread
+    instructions**, **Tool permissions** (**All tools**, **Only these** or **All except**, with a
+    checklist of tools for the last two), **Budget** and **Skills**. Instructions, tool
+    permissions and budget are each tagged **default** or **overridden**; tool permissions and
+    budget have **Back to default**. A subagent helper has no tool permissions here.
+- **Remove from thread** is at the foot of the popover and asks before it removes. A DM and a
+  subagent helper do not have it.
+- Pressing something draggable, such as a doc in the sidebar, leaves the popover open so the doc
+  can be dropped into the instructions; a plain click on it closes the popover.
 - The **+** chip beside the avatars adds an agent. A DM shows its agent's avatar, with no way to add
   or remove one.
 

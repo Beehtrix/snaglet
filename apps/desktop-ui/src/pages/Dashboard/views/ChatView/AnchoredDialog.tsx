@@ -15,6 +15,8 @@ interface AnchoredDialogProps {
   maxHeight?: number;
   id?: string;
   className?: string;
+  /** A press on a match outside the dialog leaves it open. */
+  keepOpenSelector?: string;
   onDismiss: () => void;
   children: ReactNode;
 }
@@ -34,6 +36,7 @@ export function AnchoredDialog({
   maxHeight,
   id,
   className,
+  keepOpenSelector,
   onDismiss,
   children,
 }: AnchoredDialogProps) {
@@ -49,7 +52,13 @@ export function AnchoredDialog({
     gap,
     maxHeight,
   });
-  const dismissProps = useDismissable({ open: true, onDismiss, surfaceRef, triggerRef: anchorRef });
+  const dismissProps = useDismissable({
+    open: true,
+    onDismiss,
+    surfaceRef,
+    triggerRef: anchorRef,
+    keepOpenSelector,
+  });
   useReturnFocus(true, surfaceRef, anchorRef);
 
   // A hidden surface can't take focus, so focus moves in once it is placed.

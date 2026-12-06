@@ -1,6 +1,6 @@
 /**
  * Shared local types for a thread's per-agent settings (ThreadAvatars,
- * AgentDetail, CompactAllAgentsPanel).
+ * CompactAllAgentsPanel).
  */
 import type { SnagletAgent } from '@snaglet/shared/types';
 import type { ThreadParticipant } from '@desktop/utils/api';
