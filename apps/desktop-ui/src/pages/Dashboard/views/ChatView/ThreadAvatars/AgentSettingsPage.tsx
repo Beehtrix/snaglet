@@ -16,10 +16,7 @@ interface AgentSettingsPageProps {
   onParticipantUpdated: (next: ThreadParticipant) => void;
 }
 
-/**
- * The first page of an agent's popover: its context use, its model and its
- * summary model in this thread. "More settings" swaps it for the second page.
- */
+/** The first page of an agent's popover; "More settings" swaps it for the second. */
 export const AgentSettingsPage: FC<AgentSettingsPageProps> = ({
   threadId,
   entry,
@@ -72,12 +69,14 @@ export const AgentSettingsPage: FC<AgentSettingsPageProps> = ({
     participant.modelId != null ||
     participant.credentialId != null;
 
-  const isSubagent = Boolean(agent.parentAgentId);
   const overridden = [
     Boolean(participant.systemPromptAddendum?.trim()),
     Boolean(participant.toolAccessMode),
     participant.maxToolCallsPerTurn != null || participant.maxDurationSeconds != null,
   ].filter(Boolean).length;
+  let moreNote = 'Instructions, tools, budget';
+  if (agent.parentAgentId) moreNote = 'Instructions, budget';
+  else if (overridden > 0) moreNote = `${overridden} overridden`;
 
   return (
     <>
@@ -121,13 +120,7 @@ export const AgentSettingsPage: FC<AgentSettingsPageProps> = ({
           onClick={() => setPage('more')}
         >
           <span className={styles.moreLabel}>More settings</span>
-          <span className={styles.note}>
-            {isSubagent
-              ? 'Instructions, budget'
-              : overridden > 0
-                ? `${overridden} overridden`
-                : 'Instructions, tools, budget'}
-          </span>
+          <span className={styles.note}>{moreNote}</span>
           <span aria-hidden>›</span>
         </button>
       </div>

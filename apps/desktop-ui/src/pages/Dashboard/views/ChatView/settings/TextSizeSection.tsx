@@ -15,11 +15,7 @@ interface TextSizeSectionProps {
   threadId: string;
 }
 
-/**
- * How large this thread's messages read: one "A" per size, drawn at that
- * size, and a sample line at the chosen one. Applies live to the open chat.
- * A per-device view preference (see threadTextSize.ts).
- */
+/** A per-device view preference that applies live to the open chat (see threadTextSize.ts). */
 export const TextSizeSection: FC<TextSizeSectionProps> = ({ threadId }) => {
   const size = useThreadTextSize(threadId);
   return (

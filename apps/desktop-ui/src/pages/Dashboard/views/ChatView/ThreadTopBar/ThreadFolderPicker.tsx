@@ -72,13 +72,16 @@ export const ThreadFolderPicker: FC<ThreadFolderPickerProps> = ({ threadId }) =>
     setOpen(false);
   };
 
-  const name = info ? folderName(info.effective) : loadError ? 'Unavailable' : 'Loading…';
   const problem = info?.overrideProblem ?? null;
-  const label = info
-    ? `Thread folder: ${info.effective}${problem ? ' (the saved folder can’t be used)' : ''}`
-    : loadError
-      ? `Thread folder unavailable: ${loadError}`
-      : 'Thread folder: loading';
+  let name = 'Loading…';
+  let label = 'Thread folder: loading';
+  if (info) {
+    name = folderName(info.effective);
+    label = `Thread folder: ${info.effective}${problem ? ' (the saved folder can’t be used)' : ''}`;
+  } else if (loadError) {
+    name = 'Unavailable';
+    label = `Thread folder unavailable: ${loadError}`;
+  }
 
   return (
     <>

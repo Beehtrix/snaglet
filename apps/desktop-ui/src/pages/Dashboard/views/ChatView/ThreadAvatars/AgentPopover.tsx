@@ -156,14 +156,17 @@ export const AgentPopover: FC<AgentPopoverProps> = ({
         </div>
       )}
       <div className={styles.popoverBody}>
-        {view === 'summaries' ? (
-          <SummaryTimeline
-            threadId={threadId}
-            agentId={participant.agentId}
-            agentName={name}
-            focusSummaryId={focusSummaryId}
-          />
-        ) : view === 'memories' ? (
+        {view === null && (
+          <div className={styles.detail}>
+            <AgentSettingsPage
+              threadId={threadId}
+              entry={entry}
+              compacting={compacting}
+              onParticipantUpdated={onParticipantUpdated}
+            />
+          </div>
+        )}
+        {view === 'memories' && (
           <AgentThreadMemoriesPanel
             agentId={participant.agentId}
             agentName={agent?.name ?? null}
@@ -173,15 +176,14 @@ export const AgentPopover: FC<AgentPopoverProps> = ({
             proposedError={proposedError}
             onResolveProposed={resolveProposed}
           />
-        ) : (
-          <div className={styles.detail}>
-            <AgentSettingsPage
-              threadId={threadId}
-              entry={entry}
-              compacting={compacting}
-              onParticipantUpdated={onParticipantUpdated}
-            />
-          </div>
+        )}
+        {view === 'summaries' && (
+          <SummaryTimeline
+            threadId={threadId}
+            agentId={participant.agentId}
+            agentName={name}
+            focusSummaryId={focusSummaryId}
+          />
         )}
       </div>
       {/* A subagent helper lives in its own hidden thread and goes with it once

@@ -95,11 +95,10 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
     [providers, credentials]
   );
 
-  // Baseline for pending-state seeding. When
-  // a participant override exists for a field, use it; otherwise fall
-  // back to the agent's own default so the dropdowns display the value
-  // the thread will actually use. `hasOverride` (Reset visibility) still
-  // keys on raw `value` further down, so prefill never lies about state.
+  // Baseline for pending-state seeding: the override where a field has one,
+  // else the fallback, so the dropdowns display the value actually in use.
+  // `hasOverride` (Reset visibility) still keys on raw `value` further down,
+  // so prefill never lies about state.
   const baselineProviderId = value.providerId ?? fallback?.providerId ?? null;
   const baselineModelId = value.modelId ?? fallback?.modelId ?? null;
   // With no explicit or inherited credential, the baseline resolves to the
@@ -166,9 +165,8 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
     pendingProviderId !== null && !KEYLESS_PROVIDER_IDS.has(pendingProviderId);
   const missingRequiredCredential = credentialRequired && pendingCredentialId === null;
 
-  // Persist an explicit triple immediately. Reads its
-  // argument rather than pending state so a select's onChange can save the
-  // value it just chose without waiting for the state update to flush.
+  // Reads its argument rather than pending state so a select's onChange can
+  // save the value it just chose without waiting for the state update to flush.
   const persist = useCallback(
     async (next: AgentModelEditorValue) => {
       setSaving(true);
@@ -237,13 +235,10 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
   );
 
   const handleReset = useCallback(async () => {
-    // Reset clears the override and persists immediately. Only available
-    // when allowNull. The PERSISTED value
-    // is null (inherit); the pending fields reseed from the fallback so the
-    // selects display what "default" actually resolves to — the inherited
-    // provider/model and its effective credential — never blank inputs.
-    // (Without this, an override equal to the fallback left the fields empty
-    // after reset because the baseline never changed to retrigger reseeding.)
+    // The persisted value is null (inherit), but the pending fields reseed
+    // from the fallback so the selects show what "default" resolves to.
+    // An override equal to the fallback leaves the baseline unchanged, so the
+    // reseed effect would not run.
     const fallbackProviderId = fallback?.providerId ?? null;
     setPendingProviderId(fallbackProviderId);
     setPendingModelId(fallback?.modelId ?? null);

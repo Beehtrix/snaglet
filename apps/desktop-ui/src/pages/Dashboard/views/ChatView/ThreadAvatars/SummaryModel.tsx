@@ -27,9 +27,8 @@ interface SummaryModelProps {
 }
 
 /**
- * One line saying which model writes this agent's summaries in this thread,
- * and the dropdowns to change it. The choice is one entry of the
- * `agent.thread_summary_model_overrides` setting, written on its own.
+ * Which model writes this agent's summaries in this thread. The choice is one
+ * entry of the `agent.thread_summary_model_overrides` setting, written on its own.
  */
 export const SummaryModel: FC<SummaryModelProps> = ({ threadId, agentId, chatModel }) => {
   const [settings, setSettings] = useState<SummarySettings | null>(null);
@@ -82,17 +81,14 @@ export const SummaryModel: FC<SummaryModelProps> = ({ threadId, agentId, chatMod
   const { override, agentDefault } = settings;
   const inEffect: SummaryModelProps['chatModel'] & { credentialId?: string | null } =
     override ?? agentDefault ?? chatModel;
+  let line = 'Summaries use the same model (default)';
+  if (override) line = `Summaries use ${override.modelId} (changed for this thread)`;
+  else if (agentDefault) line = `Summaries use ${agentDefault.modelId} (agent default)`;
 
   return (
     <div className={`${styles.block} ${styles.summary}`}>
       <div className={styles.summaryLine}>
-        <span className={styles.summaryText}>
-          {override
-            ? `Summaries use ${override.modelId} (changed for this thread)`
-            : agentDefault
-              ? `Summaries use ${agentDefault.modelId} (agent default)`
-              : 'Summaries use the same model (default)'}
-        </span>
+        <span className={styles.summaryText}>{line}</span>
         {override ? (
           <Button variant="link" size="xs" disabled={saving} onClick={() => void run(null)}>
             Back to default

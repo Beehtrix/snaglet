@@ -8,16 +8,10 @@ interface ThreadInstructionsSectionProps {
   threadId: string;
 }
 
-/**
- * The thread's instructions (its system prompt), given to every agent in it.
- * The editor saves explicitly (autosave would adopt the trimmed server value
- * mid-word); an unsaved draft is kept per thread in localStorage.
- */
+/** The thread's instructions (its system prompt), given to every agent in it. */
 export const ThreadInstructionsSection: FC<ThreadInstructionsSectionProps> = ({ threadId }) => {
   const [savedValue, setSavedValue] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  // Until this settles the editor shows "Loading…"; a failed load shows its
-  // error there instead of leaving "Loading…" up for good.
   useEffect(() => {
     let canceled = false;
     setLoadError(null);
@@ -37,9 +31,7 @@ export const ThreadInstructionsSection: FC<ThreadInstructionsSectionProps> = ({ 
   }, [threadId]);
 
   const handleSave = useCallback(
-    async (next: string): Promise<string | void> => {
-      // trimEnd preserves the prior behavior — system prompts shouldn't
-      // accumulate trailing whitespace from the editor.
+    async (next: string): Promise<string> => {
       const trimmed = next.trimEnd();
       await threadsApi.updateSystemPrompt(threadId, trimmed === '' ? null : trimmed);
       // The editor keeps the draft exactly as typed and takes `trimmed` as

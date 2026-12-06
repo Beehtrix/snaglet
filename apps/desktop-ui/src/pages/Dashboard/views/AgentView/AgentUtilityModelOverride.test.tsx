@@ -18,8 +18,8 @@ import { settingsApi, agentsApi, type SettingsRegistryRecord } from '@desktop/ut
 import type { SnagletAgent } from '@snaglet/shared/types';
 
 // Mock the whole api barrel (module-load client config throws under vitest).
-// asAgentUtilityModels is re-implemented
-// minimally; the real one lives in utils/api/settings.ts.
+// asAgentUtilityModels is re-implemented minimally; the real one lives in
+// utils/api/settings.ts.
 vi.mock('@desktop/utils/api', () => ({
   settingsApi: { registry: vi.fn(), put: vi.fn(), putEntry: vi.fn(), deleteEntry: vi.fn() },
   agentsApi: { get: vi.fn() },

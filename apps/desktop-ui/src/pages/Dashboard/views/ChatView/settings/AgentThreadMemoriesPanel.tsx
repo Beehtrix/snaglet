@@ -53,10 +53,9 @@ export const AgentThreadMemoriesPanel: FC<AgentThreadMemoriesPanelProps> = ({
   // After a keyboard delete, focus moves to the neighboring card.
   const focusAfterDelete = useRef<string | typeof LIST_FOCUS | null>(null);
 
-  // Fetched once, then cached in local state until the agent or thread changes.
   useEffect(() => {
-    if (memories !== null) return;
     let canceled = false;
+    setMemories(null);
     setLoadingMem(true);
     setError(null);
     memoriesApi
@@ -73,13 +72,6 @@ export const AgentThreadMemoriesPanel: FC<AgentThreadMemoriesPanelProps> = ({
     return () => {
       canceled = true;
     };
-  }, [agentId, threadId, memories]);
-
-  // Reset cached data when the agent changes so the next activation
-  // triggers a fresh fetch.
-  useEffect(() => {
-    setMemories(null);
-    setError(null);
   }, [agentId, threadId]);
 
   const label = agentName ?? 'selected agent';

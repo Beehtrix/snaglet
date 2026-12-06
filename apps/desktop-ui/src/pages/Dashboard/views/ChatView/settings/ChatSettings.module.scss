@@ -208,12 +208,8 @@
   }
 }
 
-// Per-agent memories list and the agent detail form, shown in
-// the agent's popover above the composer (ThreadAvatars).
-
-// Memories list — full-width view that replaces the detail form when the
-// Memories nav button is active. Fills the body; the inner
-// list caps its own width for readability on wide panes.
+// An agent's memories list in its popover above the composer. Fills the
+// body; the inner list caps its own width for readability on wide panes.
 .agentsMemoriesPanel {
   flex: 1;
   min-width: 0;

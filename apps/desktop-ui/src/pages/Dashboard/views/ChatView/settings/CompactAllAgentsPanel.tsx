@@ -84,15 +84,8 @@ const STATUS_CLASS: Record<CompactAgentStatus, string> = {
 };
 
 /**
- * "Compact all" in thread settings, under History.
- *
- * Reuses the existing per-agent compaction op (`threadsApi.compactAgent`,
- * the same call the Compact button in an agent's popover fires) and
- * fans it out across every agent participant in the thread — sequentially,
- * with a small per-agent progress list. A confirmation dialog fronts the
- * sweep because it rewrites every agent's context; the trigger is disabled
- * while a run is in flight; and one agent failing is surfaced inline without
- * stopping the others.
+ * "Compact all" under History: the Compact of an agent's popover, run for
+ * every agent in turn. It asks first because it rewrites every agent's context.
  */
 export const CompactAllAgentsPanel: FC<CompactAllAgentsPanelProps> = ({ threadId }) => {
   const [agents, setAgents] = useState<CompactAgent[] | null>(null);
@@ -113,9 +106,6 @@ export const CompactAllAgentsPanel: FC<CompactAllAgentsPanelProps> = ({ threadId
     };
   }, []);
 
-  // Load the thread's agent participants (joined with agent records for
-  // display names), the same join ThreadAvatars uses. Human (kind: 'user')
-  // participants are excluded — this compacts agent contexts only.
   useEffect(() => {
     let canceled = false;
     setAgents(null);

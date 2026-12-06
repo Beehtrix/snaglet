@@ -54,9 +54,9 @@ export type DetailSelection =
       node?: Extract<LibraryTreeChild, { kind: 'thread' }>;
       /** Open this agent's popover above the thread's composer. */
       focusAgentId?: string;
-      /** Sub-focus inside the per-agent context rail (Memories tab + scroll). */
+      /** Open that popover on its Memories list, scrolled to this memory. */
       focusMemoryId?: string;
-      /** Sub-focus inside the per-agent context rail (Summaries tab + scroll). */
+      /** Open that popover on its Summaries list, scrolled to this summary. */
       focusSummaryId?: string;
       /** Open the chat on this message id: in view and highlighted until the user scrolls. */
       focusMessageId?: string;
