@@ -68,7 +68,7 @@ import {
 import { memoryBranches, normalizeMemoryKey } from '@server/services/memoryKey';
 
 const THREAD = 'thread-1';
-const AGENT = 'agent.1';
+const AGENT = 'agent-1';
 
 const resolvedModel = {
   providerId: 'anthropic',
@@ -110,7 +110,7 @@ const candidatesJson = JSON.stringify([
   },
   {
     // Already carries its own kind prefix: the prefixing must be idempotent.
-    key: 'user.short-reports',
+    key: 'user-short-reports',
     content: 'Test User prefers short reports in plain language.',
     scope: 'member',
     kind: 'user',
@@ -279,11 +279,9 @@ describe('extractMemoriesFromCompaction', () => {
     await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
     expect(listKeyed).toHaveBeenCalledWith({ agentId: AGENT });
-    const [, request] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
-    expect(request.userMessage).toContain('EXISTING MEMORY BRANCHES');
-    expect(request.userMessage).toContain(
-      'user.preferences (2), one-off-fact (1), tools.shell (1)'
-    );
+    const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
+    expect(args.userMessage).toContain('EXISTING MEMORY BRANCHES');
+    expect(args.userMessage).toContain('user.preferences (2), one-off-fact (1), tools.shell (1)');
   });
 
   it('still extracts when the existing branches cannot be read', async () => {
@@ -291,9 +289,9 @@ describe('extractMemoriesFromCompaction', () => {
 
     const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-    expect(result.saved + result.proposed).toBeGreaterThan(0);
-    const [, request] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
-    expect(request.userMessage).not.toContain('EXISTING MEMORY BRANCHES');
+    expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+    const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
+    expect(args.userMessage).not.toContain('EXISTING MEMORY BRANCHES');
   });
 
   it('malformed model output yields zero candidates and zero stores, without throwing', async () => {

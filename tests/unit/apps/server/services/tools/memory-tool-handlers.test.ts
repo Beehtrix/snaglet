@@ -90,7 +90,9 @@ describe('memory_store tool', () => {
       { agentId: 'agent-1' }
     );
 
-    expect(result).toContain("Also under 'user': user.interests (1), user.preferences (1).");
+    expect(result).toBe(
+      "Memory stored: 'user.prefs' (id: memory-1). Also under 'user': user.interests (1), user.preferences (1)."
+    );
   });
 
   it('still reports the save when the branch list cannot be read', async () => {
@@ -102,8 +104,7 @@ describe('memory_store tool', () => {
       { agentId: 'agent-1' }
     );
 
-    expect(result).toContain("Memory stored: 'user.prefs'");
-    expect(result).not.toContain('Also');
+    expect(result).toBe("Memory stored: 'user.prefs' (id: memory-1).");
   });
 
   it('rejects a key with nothing usable in it, naming the format', async () => {
@@ -184,8 +185,13 @@ describe('memory browse', () => {
   it('shows the memories once a path reaches them', async () => {
     const result = await memoryBrowseTool({ path: 'user.preferences' }, {}, { agentId: 'agent-1' });
 
-    expect(result).toContain('[user.preferences.reply-tone] Plain and short.');
-    expect(result).toContain('[user.preferences.formatting] No tables in issues.');
+    expect(result).toBe(
+      [
+        "Under 'user.preferences':",
+        '[user.preferences.formatting] No tables in issues.',
+        '[user.preferences.reply-tone] Plain and short.',
+      ].join('\n')
+    );
   });
 
   it('says so, with the top level, when nothing is under the path', async () => {
@@ -195,7 +201,9 @@ describe('memory browse', () => {
   });
 
   it('requires agent context when there is no actor at all', async () => {
-    await expect(memoryBrowseTool({}, {}, {})).rejects.toThrow();
+    await expect(memoryBrowseTool({}, {}, {})).rejects.toThrow(
+      'memory (browse) requires agent context'
+    );
     expect(listKeyed).not.toHaveBeenCalled();
   });
 });

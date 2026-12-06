@@ -7,9 +7,11 @@ import { asTrimmedString } from '@snaglet/shared/utils';
 const MAX_LINES = 40;
 const CONTENT_PREVIEW_CHARS = 200;
 
-function preview(content: string): string {
-  const line = content.replace(/\s+/g, ' ').trim();
-  return line.length > CONTENT_PREVIEW_CHARS ? `${line.slice(0, CONTENT_PREVIEW_CHARS)}…` : line;
+function memoryLine(memory: { key: string; content: string }): string {
+  const text = memory.content.replace(/\s+/g, ' ').trim();
+  const preview =
+    text.length > CONTENT_PREVIEW_CHARS ? `${text.slice(0, CONTENT_PREVIEW_CHARS)}…` : text;
+  return `[${memory.key}] ${preview}`;
 }
 
 /** memory(op: browse): walk the owner's key tree one level at a time. */
@@ -32,19 +34,15 @@ const tool: ToolHandler = async (input, _settings, context) => {
   }
 
   const lines: string[] = [];
-  if (here) lines.push(`[${here.key}] ${preview(here.content)}`);
+  if (here) lines.push(memoryLine(here));
   for (const child of children) {
-    // A child holding exactly its own memory is shown as that memory; anything
-    // with more under it is a branch to browse into.
+    // A child whose one memory sits at its own key is shown as that memory, not as a branch.
     const only = child.count === 1 ? byKey.get(child.path) : undefined;
-    lines.push(
-      only ? `[${only.key}] ${preview(only.content)}` : `${child.path}  (${child.count} memories)`
-    );
+    lines.push(only ? memoryLine(only) : `${child.path}  (${child.count} memories)`);
   }
-  const shown = lines.slice(0, MAX_LINES);
-  const rest = lines.length - shown.length;
-  const title = path ? `Under '${path}':` : 'Top level:';
-  return [title, ...shown, ...(rest > 0 ? [`…and ${rest} more.`] : [])].join('\n');
+  const reply = [path ? `Under '${path}':` : 'Top level:', ...lines.slice(0, MAX_LINES)];
+  if (lines.length > MAX_LINES) reply.push(`…and ${lines.length - MAX_LINES} more.`);
+  return reply.join('\n');
 };
 
 export default tool;

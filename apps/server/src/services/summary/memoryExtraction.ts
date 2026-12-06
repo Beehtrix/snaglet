@@ -17,6 +17,7 @@ import { memoryService } from '@server/services/MemoryService';
 import {
   MEMORY_KEY_GUIDANCE,
   MEMORY_KEY_MAX_CHARS,
+  busiestFirst,
   formatMemoryBranches,
   memoryBranches,
   normalizeMemoryKey,
@@ -143,14 +144,11 @@ function buildExtractionUserPrompt(
   );
 }
 
-/** How many existing branches the extraction prompt lists. */
 const EXISTING_BRANCH_LIMIT = 30;
 
 /**
- * The agent's existing branches, two levels deep, so extraction files new
- * memories beside related ones instead of inventing a near-duplicate branch.
- * The extraction call has no tools, so this stands in for `memory` op `browse`.
- * Best-effort: no list is better than no extraction.
+ * The agent's branches two levels deep: the extraction call has no tools, so
+ * this stands in for `memory` op `browse`. No list is better than no extraction.
  */
 async function loadExistingBranches(agentId: string): Promise<string> {
   try {
@@ -159,7 +157,7 @@ async function loadExistingBranches(agentId: string): Promise<string> {
       const under = memoryBranches(keys, top.path);
       return under.length > 0 ? under : [top];
     });
-    branches.sort((a, b) => b.count - a.count || a.path.localeCompare(b.path));
+    branches.sort(busiestFirst);
     return formatMemoryBranches(branches, EXISTING_BRANCH_LIMIT);
   } catch (err) {
     logger.warn(`[memoryExtraction] could not list existing branches: ${getErrorMessage(err)}`);
@@ -182,16 +180,14 @@ export function normalizeMemoryKind(raw: unknown): MemoryKind {
 }
 
 /**
- * Give a key with no dot its kind as the first segment, so every extracted
- * memory lands on a branch. A key the model already wrote as a path is kept,
- * and one written `agent-clio-slow` becomes `agent.clio-slow`, not
- * `agent.agent-clio-slow`: the same fact must produce the same key on every
- * pass (the upsert-by-key dedupe depends on that).
+ * Put the kind in front of a key with no dot. `agent-clio-slow` becomes
+ * `agent.clio-slow`, not `agent.agent-clio-slow`: the upsert-by-key dedupe
+ * needs the same fact to give the same key on every pass.
  */
 export function applyKindPrefix(key: string, kind: MemoryKind): string {
   if (key.includes('.')) return key;
   const rest = key.startsWith(`${kind}-`) ? key.slice(kind.length + 1) : key;
-  const prefixed = rest === kind || rest === '' ? kind : `${kind}.${rest}`;
+  const prefixed = rest === kind ? kind : `${kind}.${rest}`;
   return prefixed.slice(0, MEMORY_KEY_MAX_CHARS).replace(/[.-]+$/, '');
 }
 

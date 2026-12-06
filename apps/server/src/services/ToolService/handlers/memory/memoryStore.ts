@@ -1,4 +1,4 @@
-import type { OwnerArg } from '@snaglet/db/ownerRef';
+import type { OwnerRef } from '@snaglet/db/ownerRef';
 import { resolveMemoryOwner } from '@server/services/ToolService/ToolValidation';
 import type { ToolHandler } from '@server/services/ToolService/types';
 import { memoryService } from '@server/services/MemoryService';
@@ -12,6 +12,7 @@ import { asTrimmedString, normalizeWhitespace } from '@snaglet/shared/utils';
 
 const AUTO_KEY_MAX_WORDS = 8;
 const AUTO_KEY_MAX_LENGTH = 64;
+const NEIGHBOR_LIMIT = 8;
 
 function deriveMemoryKey(content: string): string {
   const normalized = normalizeWhitespace(content);
@@ -36,13 +37,11 @@ function deriveMemoryKey(content: string): string {
   return `memory-${fallbackSuffix}`;
 }
 
-const NEIGHBOR_LIMIT = 8;
-
 /**
- * The branches that sit beside a just-saved key, so an agent that filed a fact
- * under `user.prefs` sees `user.preferences` already exists. Best-effort.
+ * The branches beside a just-saved key, so a fact filed under `user.prefs`
+ * shows that `user.preferences` already exists.
  */
-async function neighborNote(owner: OwnerArg, key: string): Promise<string> {
+async function neighborNote(owner: OwnerRef, key: string): Promise<string> {
   try {
     const parent = key.includes('.') ? key.slice(0, key.lastIndexOf('.')) : '';
     const keys = (await memoryService.listKeyed(owner)).map((memory) => memory.key);
