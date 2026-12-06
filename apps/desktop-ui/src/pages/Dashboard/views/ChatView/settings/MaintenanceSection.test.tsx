@@ -4,17 +4,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { MaintenanceSection } from './MaintenanceSection';
 
 describe('MaintenanceSection', () => {
-  it('shows current trim state and keeps destructive clearing separate', async () => {
+  it('shows current trim state and opens Trim, with no Clear control', async () => {
     const user = userEvent.setup();
     const onOpenTrim = vi.fn();
-    const onClear = vi.fn();
     render(
       <MaintenanceSection
         trimSummary="42 messages · 128 KB"
         trimDetail="Stored: messages 96 KB · embeddings 32 KB."
         trimResult="Trimmed 8 messages; 34 remain."
         onOpenTrim={onOpenTrim}
-        onClear={onClear}
       />
     );
 
@@ -30,24 +28,16 @@ describe('MaintenanceSection', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Trim now' }));
-    await user.click(screen.getByRole('button', { name: 'Clear thread…' }));
     expect(onOpenTrim).toHaveBeenCalledTimes(1);
-    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /clear/i })).toBeNull();
   });
 
   it('says when the current size is loading or unavailable', () => {
-    const { rerender } = render(
-      <MaintenanceSection trimSummary={null} onOpenTrim={vi.fn()} onClear={vi.fn()} />
-    );
+    const { rerender } = render(<MaintenanceSection trimSummary={null} onOpenTrim={vi.fn()} />);
     expect(screen.getByText('Reading current thread size…')).toBeInTheDocument();
 
     rerender(
-      <MaintenanceSection
-        trimSummary={null}
-        trimError="totals unavailable"
-        onOpenTrim={vi.fn()}
-        onClear={vi.fn()}
-      />
+      <MaintenanceSection trimSummary={null} trimError="totals unavailable" onOpenTrim={vi.fn()} />
     );
     expect(screen.getByText('Current size unavailable.')).toBeInTheDocument();
   });

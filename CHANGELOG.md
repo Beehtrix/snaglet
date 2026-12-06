@@ -16,6 +16,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A thread's project, its working folder and **Clear** are on the right of the thread's top bar. Thread settings no longer has a Folder tab, a project picker in General, or a Clear control in Maintenance.
 - Simplified the seeded **Onboarding** folder to six flat guides (`Welcome to Snaglet`, `Features`, `Using AI & Privacy`, `Where Your Data Lives`, `Keyboard Shortcuts`, and `Contributing`), consolidating the 20 feature docs into a single `Features` doc and streamlining Patty's setup into a short conversational intro.
 - The server keeps the local embedding model and OpenAI tokenizers out of memory until needed and
   unloads them when idle, skips automatic embedding backfill at startup, and streams model

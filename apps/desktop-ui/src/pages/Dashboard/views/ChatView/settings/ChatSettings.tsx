@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FC, type ReactNode } from 'react';
 import { ContextSection } from './ContextSection';
 import { RoutingSection } from './RoutingSection';
-import { WorkingFolderSection } from './WorkingFolderSection';
 import { AgentsSection } from './AgentsSection';
 import { MaintenanceSection } from './MaintenanceSection';
 import { Tabs } from '@desktop/components';
@@ -18,7 +17,7 @@ import styles from './ChatSettings.module.scss';
 const COMPACT_WIDTH = 560;
 
 // Each section is its own module: ContextSection is the "General" tab
-// (project, text size, system prompt, notifications, conversation limits),
+// (text size, system prompt, notifications, conversation limits),
 // RoutingSection holds dispatch_mode, AgentsSection the participants.
 
 interface ChatSettingsProps {
@@ -37,7 +36,6 @@ interface ChatSettingsProps {
   trimOpen?: boolean;
   trimPanel?: ReactNode;
   onCloseTrim?: () => void;
-  onClear?: () => void;
   participantAgentIds?: string[];
   /**
    * When set, force the Agents section active and preselect this agent
@@ -93,9 +91,9 @@ interface ChatSettingsProps {
 
 // `context` is the General tab: the id predates the label and is kept so
 // existing callers and deep links still land there.
-export type ChatSettingsSection = 'context' | 'routing' | 'folder' | 'agents' | 'maintenance';
+export type ChatSettingsSection = 'context' | 'routing' | 'agents' | 'maintenance';
 type SettingsSection = ChatSettingsSection;
-const ALL_SECTION_IDS = ['context', 'routing', 'folder', 'agents', 'maintenance'] as const;
+const ALL_SECTION_IDS = ['context', 'routing', 'agents', 'maintenance'] as const;
 
 /**
  * Section ids without a tab of their own (a stored tab, a deep link), mapped
@@ -120,17 +118,15 @@ const ALL_SECTIONS: ReadonlySet<SettingsSection> = new Set(ALL_SECTION_IDS);
 const SECTIONS: Array<{ id: SettingsSection; label: string }> = [
   { id: 'context', label: 'General' },
   { id: 'routing', label: 'Routing' },
-  { id: 'folder', label: 'Folder' },
   { id: 'agents', label: 'Agents' },
   { id: 'maintenance', label: 'Maintenance' },
 ];
 
 /**
  * Thread-settings surface: section tabs on the left, the active section on
- * the right. Tabs are General, Routing, Folder (the working directory agents
- * start in), Agents and Maintenance (thread size, the Trim view, Clear). A
- * subagent's thread shows only Agents and Maintenance; `sections` narrows the
- * set for other callers.
+ * the right. Tabs are General, Routing, Agents and Maintenance (thread size
+ * and the Trim view). A subagent's thread shows only Agents and Maintenance;
+ * `sections` narrows the set for other callers.
  */
 export const ChatSettings: FC<ChatSettingsProps> = ({
   threadId,
@@ -142,7 +138,6 @@ export const ChatSettings: FC<ChatSettingsProps> = ({
   trimOpen = false,
   trimPanel = null,
   onCloseTrim,
-  onClear,
   participantAgentIds,
   focusAgentId = null,
   focusMemoryId = null,
@@ -271,9 +266,6 @@ export const ChatSettings: FC<ChatSettingsProps> = ({
             <ContextSection threadId={threadId} onOpenTrim={onOpenTrim ? openTrim : undefined} />
           )}
           {active === 'routing' && allowed.has('routing') && <RoutingSection threadId={threadId} />}
-          {active === 'folder' && allowed.has('folder') && (
-            <WorkingFolderSection threadId={threadId} />
-          )}
           {active === 'agents' && allowed.has('agents') && (
             <AgentsSection
               threadId={threadId}
@@ -293,15 +285,13 @@ export const ChatSettings: FC<ChatSettingsProps> = ({
             ? trimPanel
             : active === 'maintenance' &&
               allowed.has('maintenance') &&
-              onOpenTrim &&
-              onClear && (
+              onOpenTrim && (
                 <MaintenanceSection
                   trimSummary={trimSummary}
                   trimDetail={trimDetail}
                   trimError={trimError}
                   trimResult={trimResult}
                   onOpenTrim={openTrim}
-                  onClear={onClear}
                 />
               )}
         </div>

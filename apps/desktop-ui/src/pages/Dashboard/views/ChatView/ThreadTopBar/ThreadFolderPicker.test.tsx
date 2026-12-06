@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ThreadWorkingDirectory } from '@desktop/utils/api';
-import { WorkingFolderSection } from './WorkingFolderSection';
+import { emitLibraryEvent } from '@desktop/utils/workspaceEvents';
+import { ThreadFolderPicker } from './ThreadFolderPicker';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
 vi.mock('@desktop/utils/api', () => ({
@@ -24,6 +26,12 @@ function info(extra: Partial<ThreadWorkingDirectory> = {}): ThreadWorkingDirecto
   };
 }
 
+const trigger = (path: string = PROJECT) =>
+  screen.findByRole('button', { name: new RegExp(`^Thread folder: ${path}`) });
+const open = async (path?: string) => {
+  fireEvent.click(await trigger(path));
+  return screen.findByRole('dialog', { name: 'Thread folder' });
+};
 const field = () => screen.getByRole('textbox', { name: 'Thread working folder' });
 
 beforeEach(() => {
@@ -33,51 +41,69 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('WorkingFolderSection', () => {
-  it('shows the project folder as the default agents start in', async () => {
-    render(<WorkingFolderSection threadId={THREAD} />);
-    expect(await screen.findByTestId('effective-folder')).toHaveTextContent(PROJECT);
+describe('ThreadFolderPicker', () => {
+  it('shows the current folder’s name on the button and its full path in the name', async () => {
+    render(<ThreadFolderPicker threadId={THREAD} />);
+    const button = await trigger();
+    expect(button).toHaveTextContent('test');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens with the keyboard, focuses the field and closes on Escape back to the button', async () => {
+    const user = userEvent.setup();
+    render(<ThreadFolderPicker threadId={THREAD} />);
+    const button = await trigger();
+    button.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('dialog', { name: 'Thread folder' })).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('effective-folder')).toHaveTextContent(PROJECT);
     expect(screen.getByText('The project folder (default)')).toBeInTheDocument();
-    expect(field()).toBeEnabled();
-    expect(field()).toHaveValue('');
+    await waitFor(() => expect(field()).toHaveFocus());
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button).toHaveFocus();
   });
 
   it('with no project folder, agents start in Snaglet home and the field is closed', async () => {
     api.get.mockResolvedValue(
       info({ effective: '/home/test/.snaglet', source: 'home', projectFolder: null })
     );
-    render(<WorkingFolderSection threadId={THREAD} />);
-    expect(await screen.findByTestId('effective-folder')).toHaveTextContent('/home/test/.snaglet');
+    render(<ThreadFolderPicker threadId={THREAD} />);
+    await open('/home/test/.snaglet');
     expect(screen.getByText('Snaglet home (default)')).toBeInTheDocument();
     expect(field()).toBeDisabled();
     expect(screen.getByText(/isn’t in a project with a linked folder/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save folder' })).toBeDisabled();
   });
 
-  it('saves the folder typed, then shows what agents will use', async () => {
+  it('saves the folder typed, closes, and shows the new folder on the button', async () => {
     const worktree = `${PROJECT}/.snaglet/worktrees/one`;
     api.get
       .mockResolvedValueOnce(info())
       .mockResolvedValueOnce(
         info({ workingDirectory: worktree, effective: worktree, source: 'thread' })
       );
-    render(<WorkingFolderSection threadId={THREAD} />);
-    await screen.findByTestId('effective-folder');
+    render(<ThreadFolderPicker threadId={THREAD} />);
+    await open();
     expect(screen.getByRole('button', { name: 'Save folder' })).toBeDisabled();
     fireEvent.change(field(), { target: { value: `  ${worktree}  ` } });
     fireEvent.click(screen.getByRole('button', { name: 'Save folder' }));
+
     await waitFor(() => expect(api.set).toHaveBeenCalledWith(THREAD, worktree));
-    await waitFor(() => expect(screen.getByTestId('effective-folder')).toHaveTextContent(worktree));
-    expect(screen.getByText('Set on this thread')).toBeInTheDocument();
-    expect(screen.getByText('Saved')).toBeInTheDocument();
+    expect(await trigger(worktree)).toHaveTextContent('one');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('shows the server’s reason when it refuses a folder, and keeps what was typed', async () => {
     api.set.mockRejectedValue(
       new Error('Thread working directory must be inside the project folder')
     );
-    render(<WorkingFolderSection threadId={THREAD} />);
-    await screen.findByTestId('effective-folder');
+    render(<ThreadFolderPicker threadId={THREAD} />);
+    await open();
     fireEvent.change(field(), { target: { value: '/elsewhere' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save folder' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('must be inside the project folder');
@@ -92,12 +118,12 @@ describe('WorkingFolderSection', () => {
         info({ workingDirectory: worktree, effective: worktree, source: 'thread' })
       )
       .mockResolvedValueOnce(info());
-    render(<WorkingFolderSection threadId={THREAD} />);
-    await waitFor(() => expect(field()).toHaveValue(worktree));
+    render(<ThreadFolderPicker threadId={THREAD} />);
+    await open(worktree);
+    expect(field()).toHaveValue(worktree);
     fireEvent.click(screen.getByRole('button', { name: 'Use the default' }));
     await waitFor(() => expect(api.set).toHaveBeenCalledWith(THREAD, null));
-    await waitFor(() => expect(field()).toHaveValue(''));
-    expect(screen.getByText('The project folder (default)')).toBeInTheDocument();
+    expect(await trigger(PROJECT)).toHaveTextContent('test');
   });
 
   it('warns when a saved folder can’t be used and says what agents use instead', async () => {
@@ -108,10 +134,11 @@ describe('WorkingFolderSection', () => {
         overrideProblem: `Thread working directory does not exist: ${gone}.`,
       })
     );
-    render(<WorkingFolderSection threadId={THREAD} />);
-    expect(await screen.findByRole('status')).toHaveTextContent('The saved folder can’t be used');
+    render(<ThreadFolderPicker threadId={THREAD} />);
+    expect(await trigger()).toHaveAccessibleName(/the saved folder can’t be used/);
+    await open();
+    expect(screen.getByRole('status')).toHaveTextContent('The saved folder can’t be used');
     expect(screen.getByRole('status')).toHaveTextContent('does not exist');
-    expect(screen.getByTestId('effective-folder')).toHaveTextContent(PROJECT);
   });
 
   it('says so when the folder comes from a parent thread', async () => {
@@ -119,13 +146,26 @@ describe('WorkingFolderSection', () => {
     api.get.mockResolvedValue(
       info({ effective: parent, source: 'thread', inheritedOverride: parent })
     );
-    render(<WorkingFolderSection threadId={THREAD} />);
-    expect(await screen.findByText(/inherited from the parent thread/)).toBeInTheDocument();
+    render(<ThreadFolderPicker threadId={THREAD} />);
+    await open(parent);
+    expect(screen.getByText(/inherited from the parent thread/)).toBeInTheDocument();
   });
 
-  it('shows a failed load', async () => {
+  it('re-reads the folder when the thread moves to another project', async () => {
+    const other = '/projects/other';
+    render(<ThreadFolderPicker threadId={THREAD} />);
+    await trigger();
+    api.get.mockResolvedValue(info({ effective: other, projectFolder: other }));
+    await act(async () => emitLibraryEvent({ type: 'tree-invalidated', ids: [THREAD] }));
+    expect(await trigger(other)).toHaveTextContent('other');
+  });
+
+  it('names a failed load on a disabled button', async () => {
     api.get.mockRejectedValue(new Error('Network down'));
-    render(<WorkingFolderSection threadId={THREAD} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Network down');
+    render(<ThreadFolderPicker threadId={THREAD} />);
+    const button = await screen.findByRole('button', {
+      name: 'Thread folder unavailable: Network down',
+    });
+    expect(button).toBeDisabled();
   });
 });

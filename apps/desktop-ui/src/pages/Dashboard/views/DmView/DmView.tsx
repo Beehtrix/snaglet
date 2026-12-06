@@ -28,6 +28,7 @@ import { ClarificationPrompt } from '../ChatView/ClarificationPrompt';
 import { ToolConfirmationPrompt } from '../ChatView/ToolConfirmationPrompt';
 import { CursorApprovalPrompts } from '../ChatView/CursorApprovalPrompt';
 import { ClearThreadModal } from '../ChatView/ClearThreadModal/ClearThreadModal';
+import { ClearThreadButton } from '../ChatView/ThreadTopBar';
 import { ForkThreadModal } from './ForkThreadModal';
 import { showToast } from '@desktop/utils/toast';
 import { requestOpenThread } from '@desktop/utils/openThread';
@@ -51,7 +52,7 @@ interface DmViewProps {
 /**
  * A home thread's settings: its agent's per-thread settings (model, budget,
  * tool access, instructions, memories, summaries, compaction) only. No
- * context, routing, folder — and no Maintenance tab: a home thread keeps a
+ * context, routing — and no Maintenance tab: a home thread keeps a
  * single party, so clearing lives on the header (Clear) and its history is
  * preserved instead by "Fork thread to workspace". With one section left,
  * ChatSettings renders no tab strip.
@@ -330,7 +331,6 @@ export const DmView: FC<DmViewProps> = ({ threadId, title = null, onClosePane })
       sections={HOME_THREAD_SETTINGS}
       fixedParticipants
       participantAgentIds={agentIds}
-      onClear={() => setShowClear(true)}
     />
   ) : null;
   const replyTo = agentIds[0] ? (agentNameById.get(agentIds[0]) ?? 'the agent') : 'the agent';
@@ -401,14 +401,7 @@ export const DmView: FC<DmViewProps> = ({ threadId, title = null, onClosePane })
               </span>
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            title="Remove every message from this conversation"
-            onClick={() => setShowClear(true)}
-          >
-            Clear
-          </Button>
+          <ClearThreadButton onClear={() => setShowClear(true)} />
           {deletable && (
             <Button
               variant="ghost"

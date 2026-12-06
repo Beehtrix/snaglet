@@ -31,7 +31,7 @@ vi.mock('./AgentsSection.js', () => ({ AgentsSection: () => <p>stub-agents</p> }
 
 import { ChatSettings } from './ChatSettings';
 
-function Harness({ onClear = vi.fn() }: { onClear?: () => void }) {
+function Harness() {
   const [trimOpen, setTrimOpen] = useState(false);
   return (
     <>
@@ -47,7 +47,6 @@ function Harness({ onClear = vi.fn() }: { onClear?: () => void }) {
             <button onClick={() => setTrimOpen(false)}>Cancel</button>
           </div>
         }
-        onClear={onClear}
       />
     </>
   );

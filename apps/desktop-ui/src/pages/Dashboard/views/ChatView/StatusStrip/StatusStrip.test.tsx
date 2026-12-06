@@ -53,6 +53,27 @@ describe('StatusStrip', () => {
     expect(onRenderModeChange).toHaveBeenCalledWith('md');
   });
 
+  it('places the thread controls on the right, before the md / txt toggle', () => {
+    render(
+      <StatusStrip
+        renderMode="md"
+        onRenderModeChange={vi.fn()}
+        settingsOpen={false}
+        onToggleSettings={vi.fn()}
+        waveLabel="wave 2 · 1 active"
+        controls={<button type="button">Clear</button>}
+      />
+    );
+
+    const clear = screen.getByRole('button', { name: 'Clear' });
+    const following = (node: Element) =>
+      clear.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(following(screen.getByText('wave 2 · 1 active'))).toBe(0);
+    expect(following(screen.getByRole('button', { name: /md\s*\/\s*txt/ }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+
   it('announces the explicit close action while the settings panel is open', () => {
     render(
       <StatusStrip

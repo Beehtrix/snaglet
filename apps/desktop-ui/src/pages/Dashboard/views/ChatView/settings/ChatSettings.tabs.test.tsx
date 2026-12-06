@@ -14,24 +14,16 @@ vi.hoisted(() => {
 
 vi.mock('./ContextSection', () => ({ ContextSection: () => <div>context-body</div> }));
 vi.mock('./RoutingSection', () => ({ RoutingSection: () => <div>routing-body</div> }));
-vi.mock('./WorkingFolderSection', () => ({ WorkingFolderSection: () => <div>folder-body</div> }));
 vi.mock('./AgentsSection', () => ({ AgentsSection: () => <div>agents-body</div> }));
 vi.mock('./MaintenanceSection', () => ({ MaintenanceSection: () => <div>maintenance-body</div> }));
 
 import { ChatSettings } from './ChatSettings';
 
 describe('ChatSettings tabs', () => {
-  it('Folder opens the working folder settings for the thread', () => {
-    render(<ChatSettings threadId="thread-1" />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Folder' }));
-    expect(screen.getByText('folder-body')).toBeInTheDocument();
-    expect(screen.queryByText('context-body')).not.toBeInTheDocument();
-  });
-
-  it('a regular thread shows General, Routing, Folder, Agents and Maintenance, and opens on General', () => {
+  it('a regular thread shows General, Routing, Agents and Maintenance, and opens on General', () => {
     render(<ChatSettings threadId="thread-1" />);
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs).toEqual(['General', 'Routing', 'Folder', 'Agents', 'Maintenance']);
+    expect(tabs).toEqual(['General', 'Routing', 'Agents', 'Maintenance']);
     expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('context-body')).toBeInTheDocument();
   });
@@ -62,7 +54,6 @@ describe('ChatSettings tabs', () => {
   it("a subagent's thread shows only Agents and Maintenance, and opens on Agents", () => {
     render(<ChatSettings threadId="thread-1" helperThread />);
     expect(screen.queryByRole('tab', { name: 'Routing' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Folder' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'General' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Agents' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Maintenance' })).toBeInTheDocument();
@@ -72,12 +63,7 @@ describe('ChatSettings tabs', () => {
 
   it('`sections` narrows the tabs and opens on the first one shown', () => {
     render(
-      <ChatSettings
-        threadId="thread-1"
-        sections={['agents', 'maintenance']}
-        onOpenTrim={vi.fn()}
-        onClear={vi.fn()}
-      />
+      <ChatSettings threadId="thread-1" sections={['agents', 'maintenance']} onOpenTrim={vi.fn()} />
     );
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
     expect(tabs).toEqual(['Agents', 'Maintenance']);

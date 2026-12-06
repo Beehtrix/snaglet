@@ -15,7 +15,6 @@ interface MaintenanceSectionProps {
   trimError?: string | null;
   trimResult?: string | null;
   onOpenTrim: () => void;
-  onClear: () => void;
 }
 
 export const MaintenanceSection: FC<MaintenanceSectionProps> = ({
@@ -24,7 +23,6 @@ export const MaintenanceSection: FC<MaintenanceSectionProps> = ({
   trimError = null,
   trimResult = null,
   onOpenTrim,
-  onClear,
 }) => (
   <Stack gap={4} className={styles.pane}>
     <Section
@@ -50,17 +48,5 @@ export const MaintenanceSection: FC<MaintenanceSectionProps> = ({
         </p>
       )}
     </Section>
-
-    <div className={styles.dangerZone}>
-      <Section label="Clear thread">
-        <p className={styles.maintenanceSummary}>
-          Permanently delete this thread&rsquo;s messages and embeddings. A confirmation names the
-          thread before anything is removed.
-        </p>
-        <Button variant="danger" size="sm" onClick={onClear}>
-          Clear thread…
-        </Button>
-      </Section>
-    </div>
   </Stack>
 );
