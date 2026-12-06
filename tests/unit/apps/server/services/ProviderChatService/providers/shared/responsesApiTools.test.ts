@@ -361,6 +361,89 @@ describe('collectResponsesSSE — usage accounting', () => {
     });
   });
 
+  it('reports cached input tokens on a response that ends incomplete', async () => {
+    const onUsage = jest.fn();
+    const stream = sseStream([
+      JSON.stringify({
+        type: 'response.incomplete',
+        response: {
+          status: 'incomplete',
+          incomplete_details: { reason: 'max_output_tokens' },
+          usage: {
+            input_tokens: 8_000,
+            input_tokens_details: { cached_tokens: 6_400 },
+            output_tokens: 300,
+          },
+        },
+      }),
+    ]);
+
+    const result = await collectResponsesSSE(stream, undefined, undefined, undefined, onUsage);
+
+    expect(result).toMatchObject({ inputTokens: 8_000, cacheReadTokens: 6_400 });
+    expect(onUsage).toHaveBeenCalledWith({
+      inputTokens: 8_000,
+      outputTokens: 300,
+      cacheReadTokens: 6_400,
+    });
+  });
+
+  describe('cache metrics line', () => {
+    const { logger } = jest.requireMock('@server/config/logger') as {
+      logger: { info: jest.Mock };
+    };
+    const send = async (usage: Record<string, unknown>) => {
+      logger.info.mockClear();
+      const fetchSpy = jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(
+          new Response(
+            sseStream([JSON.stringify({ type: 'response.completed', response: { usage } })]),
+            { status: 200 }
+          )
+        );
+      try {
+        await callResponsesEndpoint({
+          url: 'https://example.invalid/codex/responses',
+          headers: {},
+          agent: { id: 'test-agent', name: 'Test Agent', modelId: 'gpt-6.2-astra' } as SnagletAgent,
+          messages: [{ role: 'user', content: 'Hi' }],
+          options: { threadId: 'thread-1' },
+          providerLabel: 'codex',
+        });
+      } finally {
+        fetchSpy.mockRestore();
+      }
+      return logger.info.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.startsWith('[cache_metrics]'));
+    };
+
+    it('logs fresh input apart from cached input, with the ratio over total input', async () => {
+      const lines = await send({
+        input_tokens: 10_000,
+        input_tokens_details: { cached_tokens: 8_000 },
+        output_tokens: 50,
+      });
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain('thread_id=thread-1');
+      expect(lines[0]).toContain('agent_name=Test_Agent');
+      expect(lines[0]).toContain('model=gpt-6.2-astra input=2000 cache_read=8000');
+      expect(lines[0]).toContain('output=50 hit_ratio=0.800');
+    });
+
+    it('logs a call with no cache hit', async () => {
+      const lines = await send({ input_tokens: 10_000, output_tokens: 50 });
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain('input=10000 cache_read=0');
+      expect(lines[0]).toContain('hit_ratio=0.000');
+    });
+
+    it('logs nothing when the response reports no usage', async () => {
+      expect(await send({})).toHaveLength(0);
+    });
+  });
+
   it('surfaces cached input tokens on the provider result consumed by run accounting', async () => {
     const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
