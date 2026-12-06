@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { threadsApi, type ThreadSummaryRecord } from '@desktop/utils/api';
 import { formatDateTime } from '@snaglet/shared/utils';
-import { AnchoredDialog } from '../AnchoredDialog';
+import { AnchoredDialog } from '@desktop/components/Popover';
 import { SummaryTimeline } from './SummaryTimeline';
 import styles from './SummaryTimeline.module.scss';
 

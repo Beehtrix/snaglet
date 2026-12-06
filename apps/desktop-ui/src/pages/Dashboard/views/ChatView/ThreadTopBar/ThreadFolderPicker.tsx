@@ -5,7 +5,7 @@ import { socketClient } from '@desktop/socket';
 import { threadsApi, type ThreadWorkingDirectory } from '@desktop/utils/api';
 import { onLibraryEvent } from '@desktop/utils/workspaceEvents';
 import { getErrorMessage } from '@snaglet/shared/utils';
-import { AnchoredDialog } from '../AnchoredDialog';
+import { AnchoredDialog } from '@desktop/components/Popover';
 import styles from './ThreadTopBar.module.scss';
 
 const SOURCE_LABEL: Record<ThreadWorkingDirectory['source'], string> = {

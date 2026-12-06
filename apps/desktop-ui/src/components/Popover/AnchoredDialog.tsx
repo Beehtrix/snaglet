@@ -1,8 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useAnchoredPosition, useDismissable, useReturnFocus } from '@desktop/components/Popover';
+import { useAnchoredPosition } from './useAnchoredPosition';
+import { useDismissable } from './useDismissable';
+import { useReturnFocus } from './useReturnFocus';
 import { cn } from '@desktop/utils/classNames';
-import styles from './AnchoredDialog.module.scss';
+import styles from './Popover.module.scss';
 
 interface AnchoredDialogProps {
   /** The control it opens from; a press there is left to the control's own toggle. */
@@ -79,7 +81,7 @@ export function AnchoredDialog({
       aria-label={label}
       aria-modal={false}
       tabIndex={-1}
-      className={cn(styles.surface, className)}
+      className={cn(styles.anchored, className)}
       style={position ?? { visibility: 'hidden', width }}
       data-floating-layer=""
       {...dismissProps}

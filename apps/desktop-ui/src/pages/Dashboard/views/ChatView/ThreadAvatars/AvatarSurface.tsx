@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AnchoredDialog } from '../AnchoredDialog';
+import { AnchoredDialog } from '@desktop/components/Popover';
 import styles from './ThreadAvatars.module.scss';
 
 interface AvatarSurfaceProps {
