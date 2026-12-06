@@ -70,6 +70,7 @@ export type { ChipEditableInputProps } from './chipEditableInput.types';
  */
 export const ChipEditableInput: FC<ChipEditableInputProps> = ({
   value,
+  onNativeFileDrop,
   onChange,
   placeholder,
   multiline = false,
@@ -432,6 +433,8 @@ export const ChipEditableInput: FC<ChipEditableInputProps> = ({
     editor.setEditable(!disabled, false);
   }, [editor, disabled]);
 
+  const nativeDropRef = useRef(onNativeFileDrop);
+  nativeDropRef.current = onNativeFileDrop;
   // Native OS file/folder drop inserts the absolute path(s) as text at the
   // drop point. It arrives on a separate channel from chip drags (see
   // nativeFileDropRegistry), and re-registers only when the editor is
@@ -445,7 +448,11 @@ export const ChipEditableInput: FC<ChipEditableInputProps> = ({
       unregister = registerNativeFileDropTarget({
         el: editor.view.dom,
         onDrop: (pathsText, clientPos) => {
-          if (editor.isDestroyed) return;
+          if (editor.isDestroyed || !editor.isEditable) return;
+          if (nativeDropRef.current) {
+            nativeDropRef.current();
+            return;
+          }
           const coords = editor.view.posAtCoords({ left: clientPos.x, top: clientPos.y });
           const pos = coords?.pos ?? editor.state.selection.from;
           insertDroppedPathsAtPos(editor, pathsText, pos);

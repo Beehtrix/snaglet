@@ -2,12 +2,9 @@
 // actions and image attachments. Image `<image id="…"/>` markers are
 // appended to the outgoing text at submit time.
 //
-// File drops use plain HTML5 DnD in the browser and in Tauri on macOS and
-// Linux (main.rs disables Tauri's native drag-drop handler there). Chip
-// drags carry a custom mime type, so the editor handles chips and the wrap
-// handles files. A dropped non-image file is inserted as its absolute path,
-// which the File API never exposes: its bytes are hashed and the Tauri shell
-// finds the matching file on disk (`@desktop/utils/dropPathRecovery`).
+// Desktop file links always originate in the native picker, including after
+// a drop. A browser File cannot prove a path. Browser-only attachments and
+// folder drops keep their existing behavior and cannot register grants.
 
 import { ChipEditableInput } from '@desktop/features/rich-markdown/editor';
 import type { EditorPopoverAnchor } from '@desktop/features/rich-markdown/editor/EditorPopover';
@@ -15,6 +12,8 @@ import { Button } from '@desktop/components';
 import { ComposerNotice, ComposerShell, composerInputClassName } from '@desktop/features/composer';
 import { PaperclipIcon } from '@desktop/components/Icons';
 import { imagesApi } from '@desktop/utils/api';
+import { pickFileChip } from '@desktop/utils/oneOffFile';
+import { isTauriEnv } from '@desktop/utils/tauriEnv';
 import { expandTransclusions } from '@desktop/utils/nodeChip';
 import { resolveDroppedFilePath } from '@desktop/utils/dropPathRecovery';
 import { normalizeChatComposerMarkdown } from '../chatMarkdown';
@@ -419,6 +418,17 @@ export const Composer: FC<ComposerProps> = ({
     [setValue]
   );
 
+  // HTML file drops carry bytes and a name, not trustworthy paths. The native
+  // dialog is the authority, even if its selection differs from the drop.
+  const linkSelectedFile = useCallback(async () => {
+    try {
+      const chip = await pickFileChip();
+      if (chip) insertTextIntoComposer(chip);
+    } catch (error) {
+      setFileNotice(getErrorMessage(error));
+    }
+  }, [insertTextIntoComposer]);
+
   // Resolve to the chosen path, or `null` if the user dismissed the picker.
   // Settles from `pendingPathPicker`'s `resolve`, so the caller's loop
   // prompts for one ambiguous file at a time.
@@ -535,6 +545,17 @@ export const Composer: FC<ComposerProps> = ({
       // Images upload and embed as attachments; everything else goes
       // through Spotlight path recovery (see the module doc comment and
       // `@desktop/utils/dropPathRecovery`).
+      if (isTauriEnv()) {
+        if (!onSubmit) return;
+        setFileNotice(null);
+        void (async () => {
+          for (const file of files) {
+            if (directories.has(file)) await resolveAndInsertPaths([file], directories);
+            else await linkSelectedFile();
+          }
+        })();
+        return;
+      }
       const images = files.filter((f) => f.type.startsWith('image/'));
       const nonImages = files.filter((f) => !f.type.startsWith('image/'));
       // Clear any notice from a previous drop: unlike uploadError, fileNotice
@@ -547,7 +568,7 @@ export const Composer: FC<ComposerProps> = ({
         void resolveAndInsertPaths(nonImages, directories);
       }
     },
-    [uploadFiles, resolveAndInsertPaths]
+    [uploadFiles, resolveAndInsertPaths, linkSelectedFile, onSubmit]
   );
 
   const disabled = !onSubmit;
@@ -625,6 +646,16 @@ export const Composer: FC<ComposerProps> = ({
         actionsTestId="composer-primary-actions"
         leadingActions={
           <>
+            {isTauriEnv() && (
+              <Button
+                variant="ghost"
+                size="md"
+                onClick={() => void linkSelectedFile()}
+                disabled={disabled}
+              >
+                Link file
+              </Button>
+            )}
             <input
               ref={fileInputRef}
               type="file"
@@ -670,6 +701,7 @@ export const Composer: FC<ComposerProps> = ({
         }
       >
         <ChipEditableInput
+          onNativeFileDrop={isTauriEnv() ? () => void linkSelectedFile() : undefined}
           value={value}
           onChange={setValue}
           placeholder={placeholder}

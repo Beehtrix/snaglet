@@ -14,6 +14,8 @@ export interface ChipEditableInputProps {
   /** Called with the serialized markdown after every user edit. */
   onChange: (next: string) => void;
 
+  /** Host may request native selection instead of accepting a dropped path. */
+  onNativeFileDrop?: () => void;
   placeholder?: string;
   /** Enter inserts a newline. When false (default), Enter calls `onSubmit`. */
   multiline?: boolean;

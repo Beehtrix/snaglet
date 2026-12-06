@@ -81,6 +81,7 @@ beforeEach(() => {
     revokeObjectURL: { configurable: true, value: vi.fn() },
   });
   uploadMock.mockReset();
+  vi.unstubAllGlobals();
   resolveMock.mockReset();
   localStorage.clear();
 });
@@ -551,5 +552,33 @@ describe('Composer — non-image drop (Spotlight path-recovery)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('mock-rich-value').textContent).toBe('/x/doc.pdf')
     );
+  });
+});
+
+describe('Composer — native one-off file selection', () => {
+  const id = '7448e576-c184-46d8-8670-da8157052c21';
+  it.each(['button', 'drop'])('inserts only the native picker result via %s', async (action) => {
+    const invoke = vi.fn().mockResolvedValue({ id, name: 'Chosen.pdf' });
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+    render(<Composer onSubmit={vi.fn()} />);
+    if (action === 'button') fireEvent.click(screen.getByRole('button', { name: 'Link file' }));
+    else dropFiles([makeFile('not-authority.png', 'image/png')]);
+    await waitFor(() =>
+      expect(screen.getByTestId('mock-rich-value')).toHaveTextContent(
+        `[Chosen.pdf](file:selected/${id})`
+      )
+    );
+    expect(invoke).toHaveBeenCalledWith('pick_one_off_file', {}, undefined);
+    expect(resolveMock).not.toHaveBeenCalled();
+    expect(uploadMock).not.toHaveBeenCalled();
+  });
+  it('does not insert or upload on cancellation', async () => {
+    const invoke = vi.fn().mockResolvedValue(null);
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+    render(<Composer onSubmit={vi.fn()} />);
+    dropFiles([makeFile('ignored.png', 'image/png')]);
+    await waitFor(() => expect(invoke).toHaveBeenCalled());
+    expect(screen.getByTestId('mock-rich-value')).toBeEmptyDOMElement();
+    expect(uploadMock).not.toHaveBeenCalled();
   });
 });
