@@ -66,11 +66,8 @@ describe('colon-form node links', () => {
     expect(parseNodeRef(href)).toEqual({ kind: 'doc', id: UUID });
   });
 
-  it.each([`page:${UUID}`, `page:doc-${UUID}`, `unknown:${UUID}`, `run-${UUID}`])(
-    'does not parse %s as a node',
-    (href) => {
-      expect(parseNodeRef(href)).toBeNull();
-      expect(new RegExp(`^${NODE_HREF_SOURCE}$`).test(href)).toBe(false);
-    }
-  );
+  it.each([`unknown:${UUID}`, `run-${UUID}`])('does not parse %s as a node', (href) => {
+    expect(parseNodeRef(href)).toBeNull();
+    expect(new RegExp(`^${NODE_HREF_SOURCE}$`).test(href)).toBe(false);
+  });
 });

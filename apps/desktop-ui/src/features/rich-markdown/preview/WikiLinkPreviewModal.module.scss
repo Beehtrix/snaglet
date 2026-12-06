@@ -364,8 +364,8 @@ $frame-height: min(window-vh(80), calc(#{window-dvh(100)} - 2 * var(--overlay-pa
   border-radius: 0;
 }
 
-// Post / comment / memory / thread_summary body
-.postBody {
+// Memory and thread summary previews
+.metadataBody {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -385,19 +385,19 @@ $frame-height: min(window-vh(80), calc(#{window-dvh(100)} - 2 * var(--overlay-pa
   }
 }
 
-.postContent {
+.markdownContent {
   padding-top: 8px;
   border-top: 1px solid var(--color-border);
-  // Inherit the same column width as page bodies so long-form posts stay
+  // Inherit the same column width as document text so longer previews stay
   // readable inside the 760px modal.
   > * {
     max-width: 660px;
   }
 }
 
-// Two-column grid for the meta fields so post/summary fields pack nicely;
+// Two-column grid for the meta fields so summary fields pack nicely;
 // collapses to one column on narrow modal widths.
-.taskMetaGrid {
+.summaryMetaGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 6px 16px;
