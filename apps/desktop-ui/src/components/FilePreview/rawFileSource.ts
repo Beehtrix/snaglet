@@ -18,7 +18,12 @@ function rawFileUrl(source: LinkedSource): string {
  * Keep the reader stable across renders and enforce the cap at the byte source. */
 export type RawFileSource =
   | LinkedSource
-  | { kind: 'selected'; readRaw: (signal: AbortSignal) => Promise<Response> };
+  | {
+      kind: 'selected';
+      readRaw: (signal: AbortSignal) => Promise<Response>;
+      /** Streams audio and video in byte ranges, so they need no size cap. */
+      streamUrl?: string;
+    };
 
 /** Stable effect dependencies even when the caller constructs a fresh descriptor. */
 export function rawFileReader(

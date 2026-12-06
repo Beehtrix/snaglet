@@ -28,8 +28,13 @@ export const MediaPreview: FC<{
   const [failedBlobUrl, setFailedBlobUrl] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const reader = rawFileReader(source);
+  const streamUrl = kind !== 'image' && source.kind === 'selected' ? source.streamUrl : undefined;
 
   useEffect(() => {
+    if (streamUrl) {
+      setState({ status: 'ready', blobUrl: streamUrl });
+      return;
+    }
     let canceled = false;
     let createdUrl: string | null = null;
     const controller = new AbortController();
@@ -78,7 +83,7 @@ export const MediaPreview: FC<{
       controller.abort();
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [reader, kind, fileName]);
+  }, [reader, kind, fileName, streamUrl]);
 
   return (
     <div className={kind === 'audio' ? styles.mediaPlayer : styles.visualPreview}>

@@ -78,6 +78,20 @@ describe('MediaPreview', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('plays a selected file from its stream address without reading it into memory', () => {
+    const readRaw = vi.fn();
+    const streamUrl = 'snaglet-media://localhost/grant?type=audio%2Fmpeg';
+    render(
+      <MediaPreview
+        source={{ kind: 'selected', readRaw, streamUrl }}
+        fileName="long-talk.mp3"
+        kind="audio"
+      />
+    );
+    expect(screen.getByLabelText('Play long-talk.mp3')).toHaveAttribute('src', streamUrl);
+    expect(readRaw).not.toHaveBeenCalled();
+  });
+
   it('revokes the blob URL on unmount', async () => {
     mockFetch.mockResolvedValue(okAudio());
     const { container, unmount } = render(

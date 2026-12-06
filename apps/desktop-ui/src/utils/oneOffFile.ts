@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { nodeToChipMarkdown } from './nodeChip';
 import { isTauriEnv } from './tauriEnv';
 
@@ -55,4 +55,13 @@ export async function selectedRaw(
     if (e === 'too_large') return new Response(null, { status: 413 });
     throw e;
   }
+}
+/** Where the shell streams a selected audio or video file from, a byte range at a time. */
+export function selectedMediaUrl(id: string, mime: string, scope?: MessageFileScope) {
+  const query = new URLSearchParams({ type: mime });
+  if (scope) {
+    query.set('chip', scope.chipKey);
+    query.set('path', scope.expectedPath);
+  }
+  return `${convertFileSrc(id, 'snaglet-media')}?${query.toString()}`;
 }

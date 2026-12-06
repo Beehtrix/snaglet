@@ -775,6 +775,14 @@ fn main() {
                 .body(splash::page(app_name))
                 .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
         })
+        .register_asynchronous_uri_scheme_protocol(
+            one_off::MEDIA_SCHEME,
+            |_context, request, responder| {
+                tauri::async_runtime::spawn_blocking(move || {
+                    responder.respond(one_off::serve_media(&request))
+                });
+            },
+        )
         .invoke_handler(tauri::generate_handler![
             open_url,
             links::open_browser_file_url,

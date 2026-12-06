@@ -378,9 +378,150 @@ pub async fn read_one_off_raw(
     bounded(file, MAX_RAW).map(tauri::ipc::Response::new)
 }
 
+/// Scheme the preview's audio and video players load a granted file from.
+pub const MEDIA_SCHEME: &str = "snaglet-media";
+/// Most bytes one response carries; the player asks for the rest in ranges.
+const MEDIA_CHUNK: u64 = 4 * 1024 * 1024;
+
+/// First and last byte for `bytes=a-b`, `bytes=a-` or `bytes=-n` in a file of
+/// `len` bytes; the whole file with no header.
+fn byte_range(header: Option<&str>, len: u64) -> Option<(u64, u64)> {
+    if len == 0 {
+        return None;
+    }
+    let Some(spec) = header else {
+        return Some((0, len - 1));
+    };
+    let (start, end) = spec.trim().strip_prefix("bytes=")?.split_once('-')?;
+    let (start, end) = match (start.trim(), end.trim()) {
+        ("", suffix) => {
+            let suffix: u64 = suffix.parse().ok()?;
+            if suffix == 0 {
+                return None;
+            }
+            (len.saturating_sub(suffix), len - 1)
+        }
+        (start, "") => (start.parse().ok()?, len - 1),
+        (start, end) => (start.parse().ok()?, end.parse::<u64>().ok()?.min(len - 1)),
+    };
+    (start <= end && start < len).then_some((start, end))
+}
+
+struct MediaSlice {
+    mime: String,
+    bytes: Vec<u8>,
+    start: u64,
+    len: u64,
+    partial: bool,
+}
+
+// Same authority as `read_one_off_raw`, read a range at a time so a large
+// recording never sits in memory whole.
+fn media_slice(root: &Path, uri: &str, range: Option<&str>) -> Option<MediaSlice> {
+    use std::io::{Seek, SeekFrom};
+    let url = tauri::Url::parse(uri).ok()?;
+    let id = url.path_segments()?.next_back()?.to_owned();
+    let param = |name: &str| {
+        url.query_pairs()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.into_owned())
+    };
+    let expected = param("path").map(PathBuf::from);
+    let (mut file, _) =
+        read_scoped(root, &id, param("chip").as_deref(), expected.as_deref()).ok()?;
+    let mime = param("type").filter(|mime| {
+        (mime.starts_with("audio/") || mime.starts_with("video/"))
+            && mime
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "/.+-".contains(c))
+    })?;
+    let len = file.metadata().ok()?.len();
+    let (start, end) = byte_range(range, len)?;
+    let end = end.min(start + MEDIA_CHUNK - 1);
+    file.seek(SeekFrom::Start(start)).ok()?;
+    let mut bytes = Vec::new();
+    file.take(end - start + 1).read_to_end(&mut bytes).ok()?;
+    Some(MediaSlice {
+        mime,
+        partial: range.is_some() || (bytes.len() as u64) < len,
+        bytes,
+        start,
+        len,
+    })
+}
+
+pub fn serve_media(request: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    use tauri::http::{header, Response, StatusCode};
+    let range = request
+        .headers()
+        .get(header::RANGE)
+        .and_then(|value| value.to_str().ok());
+    let slice = registry()
+        .ok()
+        .and_then(|root| media_slice(&root, &request.uri().to_string(), range));
+    let Some(slice) = slice else {
+        let mut missing = Response::new(Vec::new());
+        *missing.status_mut() = StatusCode::NOT_FOUND;
+        return missing;
+    };
+    let mut response = Response::builder()
+        .header(header::CONTENT_TYPE, slice.mime)
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_LENGTH, slice.bytes.len());
+    if slice.partial {
+        let last = slice.start + (slice.bytes.len() as u64).saturating_sub(1);
+        response = response.status(StatusCode::PARTIAL_CONTENT).header(
+            header::CONTENT_RANGE,
+            format!("bytes {}-{}/{}", slice.start, last, slice.len),
+        );
+    }
+    response
+        .body(slice.bytes)
+        .unwrap_or_else(|_| Response::new(Vec::new()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn media_is_served_in_ranges_only_to_its_grant() {
+        assert_eq!(byte_range(None, 10), Some((0, 9)));
+        assert_eq!(byte_range(Some("bytes=2-5"), 10), Some((2, 5)));
+        assert_eq!(byte_range(Some("bytes=4-"), 10), Some((4, 9)));
+        assert_eq!(byte_range(Some("bytes=-3"), 10), Some((7, 9)));
+        assert_eq!(byte_range(Some("bytes=2-99"), 10), Some((2, 9)));
+        assert_eq!(byte_range(Some("bytes=10-"), 10), None);
+        assert_eq!(byte_range(Some("bytes=5-2"), 10), None);
+        assert_eq!(byte_range(Some("lines=1-2"), 10), None);
+        assert_eq!(byte_range(None, 0), None);
+
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().canonicalize().unwrap();
+        let root = home.join("registry");
+        let path = home.join("talk.mp3");
+        fs::write(&path, b"0123456789").unwrap();
+        let id = approve(&root, "a", &path).unwrap().id;
+        let uri = |id: &str, chip: &str, mime: &str| {
+            let mut url = tauri::Url::parse(&format!("snaglet-media://localhost/{id}")).unwrap();
+            url.query_pairs_mut()
+                .append_pair("chip", chip)
+                .append_pair("path", path.to_str().unwrap())
+                .append_pair("type", mime);
+            url.to_string()
+        };
+        let slice = media_slice(&root, &uri(&id, "a", "audio/mpeg"), Some("bytes=2-5")).unwrap();
+        assert_eq!(
+            (slice.bytes.as_slice(), slice.start, slice.len),
+            (&b"2345"[..], 2, 10)
+        );
+        assert!(slice.partial);
+        let whole = media_slice(&root, &uri(&id, "a", "audio/mpeg"), None).unwrap();
+        assert_eq!(whole.bytes, b"0123456789");
+        assert!(!whole.partial);
+        assert!(media_slice(&root, &uri(&id, "b", "audio/mpeg"), None).is_none());
+        assert!(media_slice(&root, &uri(&id, "a", "text/html"), None).is_none());
+        assert!(media_slice(&root, &uri("nope", "a", "audio/mpeg"), None).is_none());
+    }
     #[cfg(debug_assertions)]
     #[test]
     fn dev_shell_uses_only_an_explicit_existing_workspace() {

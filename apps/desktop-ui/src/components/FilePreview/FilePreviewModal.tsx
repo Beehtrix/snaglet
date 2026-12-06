@@ -3,6 +3,7 @@ import {
   selectedPreview,
   selectedRaw,
   approveMessageFile,
+  selectedMediaUrl,
 } from '@desktop/utils/oneOffFile';
 import { isTauriEnv } from '@desktop/utils/tauriEnv';
 import { useEffect, useMemo, useState, type FC } from 'react';
@@ -92,6 +93,9 @@ const FilePreview: FC<Props> = ({ path, chipKey, onClose }) => {
         ? {
             kind: 'selected' as const,
             readRaw: (signal: AbortSignal) => selectedRaw(id, signal, mime, scope),
+            streamUrl: /^(audio|video)\//.test(mime)
+              ? selectedMediaUrl(id, mime, scope)
+              : undefined,
           }
         : { kind: 'path' as const, path },
     [id, mime, path, scope]
