@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FC, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useElementWidth } from '@desktop/hooks/useElementWidth';
 import { Button } from '@desktop/components';
@@ -51,6 +51,8 @@ interface PropertiesPanelProps {
   className?: string;
   /** Start open (tests, deep links). */
   defaultOpen?: boolean;
+  /** A fresh navigation request reopens the panel even for the same project. */
+  openRequestId?: number;
 }
 
 /**
@@ -72,8 +74,12 @@ export const PropertiesPanel: FC<PropertiesPanelProps> = ({
   badge,
   className,
   defaultOpen = false,
+  openRequestId,
 }) => {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(defaultOpen || openRequestId !== undefined);
+  useEffect(() => {
+    if (openRequestId !== undefined) setOpen(true);
+  }, [openRequestId]);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const width = useElementWidth(shellRef);
   const isNarrow = width !== null && width < PROPERTIES_NARROW_THRESHOLD;

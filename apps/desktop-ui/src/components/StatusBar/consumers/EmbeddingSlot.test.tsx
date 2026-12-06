@@ -9,12 +9,16 @@ import { EmbeddingSlot } from './EmbeddingSlot';
 
 const apiMocks = vi.hoisted(() => ({
   getMaintenanceStatus: vi.fn(),
+  getProject: vi.fn(),
   cancelMaintenanceJob: vi.fn(),
   cancelEmbeddingsBackfill: vi.fn(),
 }));
 
 vi.mock('@desktop/utils/api', () => ({
-  projectsApi: { cancelEmbeddingsBackfill: apiMocks.cancelEmbeddingsBackfill },
+  projectsApi: {
+    get: apiMocks.getProject,
+    cancelEmbeddingsBackfill: apiMocks.cancelEmbeddingsBackfill,
+  },
   embeddingsApi: {
     getMaintenanceStatus: apiMocks.getMaintenanceStatus,
     cancelMaintenanceJob: apiMocks.cancelMaintenanceJob,
@@ -56,6 +60,17 @@ const renderSlot = () =>
 
 describe('EmbeddingSlot', () => {
   beforeEach(async () => {
+    apiMocks.getProject.mockImplementation(async (id: string) => ({
+      id,
+      name: 'project folder',
+      folderPath: '/workspace/project',
+      containerId: id,
+      githubUrl: null,
+      description: null,
+      fileIndexingEnabled: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }));
     apiMocks.getMaintenanceStatus.mockResolvedValue(idleStatus);
     for (const item of embeddingWorkState.getSnapshot().items) {
       embeddingWorkState.finishEmbed(item.nodeId, item.nodeType);

@@ -9,6 +9,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Project embedding activity shows the project name and folder path, with a link that opens
+  the project and its settings sidebar.
 - Cancel buttons in the Embeddings maintenance view and the status bar popovers stop a running
   workspace or project-folder embedding backfill.
 

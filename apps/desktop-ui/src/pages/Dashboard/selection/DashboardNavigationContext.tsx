@@ -11,6 +11,9 @@ export interface DashboardNavigationValue {
    */
   openInPane: (node: LibraryTreeChild) => void;
 
+  /** Open a project with its properties sidebar expanded. */
+  openProjectSettings?: (projectId: string) => void;
+
   /** Open a Database table pane by catalog id (never a workspace node id). */
   openTable?: (tableId: string) => void;
   /** Open a custom table at the page containing this entry. */

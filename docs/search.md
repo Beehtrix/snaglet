@@ -30,6 +30,8 @@ pricing" can find a doc that never uses those words.
   [**Search by meaning**](./tables.md#search-by-meaning) switch.
 - Workspace backfill progress appears in the Embeddings view and status bar across open tabs.
   Use **Cancel backfill** in Embeddings or **Cancel** in the Workers popover to stop it.
+- The embedding status popover shows each active project and its folder path. **Open project
+  settings** opens that project with its Properties sidebar expanded.
 - Project-folder backfills can also be stopped from the embedding status popover. Canceling skips
   remaining chunks and files and keeps finished file embeddings. An in-progress calculation can
   finish in the background; its canceled partial file is not saved.

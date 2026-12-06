@@ -68,7 +68,9 @@ export const EmbeddingSlot: FC = () => {
         ) : (
           <span className={styles.idle} />
         ),
-        render: () => <EmbeddingPopover maintenance={work.maintenance} items={work.items} />,
+        render: ({ close }) => (
+          <EmbeddingPopover maintenance={work.maintenance} items={work.items} onNavigate={close} />
+        ),
       },
     }),
     [active, work]

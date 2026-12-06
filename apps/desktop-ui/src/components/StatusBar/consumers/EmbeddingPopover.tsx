@@ -1,5 +1,7 @@
 import { useEffect, useState, type FC } from 'react';
 import { Button } from '@desktop/components';
+import { projectsApi, type ProjectRecord } from '@desktop/utils/api';
+import { useDashboardNavigation } from '@desktop/pages/Dashboard/selection/DashboardNavigationContext';
 import type { EmbeddingMaintenanceStatus } from '@desktop/utils/api/types';
 import { embeddingOperationLabel } from '@desktop/utils/embeddingOperations';
 import {
@@ -18,10 +20,93 @@ function elapsedLabel(startedAt: string | null, now = Date.now()): string {
   return `${minutes}m ${String(elapsedSeconds % 60).padStart(2, '0')}s`;
 }
 
+const EmbeddingWorkRow: FC<{ item: EmbedWorkItem; now: number; onNavigate?: () => void }> = ({
+  item,
+  now,
+  onNavigate,
+}) => {
+  const navigation = useDashboardNavigation();
+  const [project, setProject] = useState<ProjectRecord | null>(null);
+  const [detailsFailed, setDetailsFailed] = useState(false);
+  const isProject = item.nodeType === 'project';
+  useEffect(() => {
+    if (!isProject) return;
+    let canceled = false;
+    setProject(null);
+    setDetailsFailed(false);
+    void projectsApi
+      .get(item.nodeId)
+      .then((record) => {
+        if (!canceled) setProject(record);
+      })
+      .catch((error: unknown) => {
+        console.debug('[EmbeddingPopover] project details unavailable', error);
+        if (!canceled) setDetailsFailed(true);
+      });
+    return () => {
+      canceled = true;
+    };
+  }, [isProject, item.nodeId, item.startedAt]);
+
+  const title = project?.name || item.nodeTitle;
+  const folderPath = project
+    ? project.folderPath || 'No linked folder'
+    : detailsFailed
+      ? 'Folder path unavailable'
+      : 'Loading folder path…';
+  return (
+    <div className={styles.row}>
+      <div className={styles.rowHeader}>
+        <strong title={title}>Embedding {title}</strong>
+        {isProject && item.canCancel && (
+          <Button
+            variant="neutral"
+            size="xs"
+            loading={item.canceling}
+            loadingText="Canceling…"
+            disabled={item.canceling || item.cancelRequested}
+            onClick={() => void embeddingWorkState.cancelProjectEmbed(item.nodeId)}
+          >
+            {item.cancelRequested ? 'Canceling…' : 'Cancel'}
+          </Button>
+        )}
+      </div>
+      {isProject && (
+        <span className={styles.folderPath} title={project?.folderPath ?? undefined}>
+          {folderPath}
+        </span>
+      )}
+      {isProject && navigation?.openProjectSettings && (
+        <Button
+          variant="link"
+          size="xs"
+          className={styles.projectLink}
+          onClick={() => {
+            navigation.openProjectSettings?.(item.nodeId);
+            onNavigate?.();
+          }}
+        >
+          Open project settings
+        </Button>
+      )}
+      <span>
+        {item.nodeType} · {elapsedLabel(item.startedAt, now)} elapsed
+      </span>
+      {item.cancelRequested && <span>Stopping embedding work…</span>}
+      {item.cancelError && (
+        <span className={styles.alertError} role="alert">
+          {item.cancelError}
+        </span>
+      )}
+    </div>
+  );
+};
+
 export const EmbeddingPopover: FC<{
   maintenance: EmbeddingMaintenanceStatus | null;
   items: EmbedWorkItem[];
-}> = ({ maintenance, items }) => {
+  onNavigate?: () => void;
+}> = ({ maintenance, items, onNavigate }) => {
   const [now, setNow] = useState(() => Date.now());
   const { canceling, stopping, cancelError, cancel } = useCancelMaintenance(maintenance);
   const active = maintenance?.running || items.length > 0;
@@ -78,32 +163,12 @@ export const EmbeddingPopover: FC<{
         </div>
       )}
       {items.map((item) => (
-        <div className={styles.row} key={`${item.nodeType}:${item.nodeId}`}>
-          <div className={styles.rowHeader}>
-            <strong>Embedding {item.nodeTitle}</strong>
-            {item.nodeType === 'project' && item.canCancel && (
-              <Button
-                variant="neutral"
-                size="xs"
-                loading={item.canceling}
-                loadingText="Canceling…"
-                disabled={item.canceling || item.cancelRequested}
-                onClick={() => void embeddingWorkState.cancelProjectEmbed(item.nodeId)}
-              >
-                {item.cancelRequested ? 'Canceling…' : 'Cancel'}
-              </Button>
-            )}
-          </div>
-          <span>
-            {item.nodeType} · {elapsedLabel(item.startedAt, now)} elapsed
-          </span>
-          {item.cancelRequested && <span>Stopping embedding work…</span>}
-          {item.cancelError && (
-            <span className={styles.alertError} role="alert">
-              {item.cancelError}
-            </span>
-          )}
-        </div>
+        <EmbeddingWorkRow
+          key={`${item.nodeType}:${item.nodeId}`}
+          item={item}
+          now={now}
+          onNavigate={onNavigate}
+        />
       ))}
     </div>
   );

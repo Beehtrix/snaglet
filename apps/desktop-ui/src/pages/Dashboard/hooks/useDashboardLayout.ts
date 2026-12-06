@@ -133,6 +133,7 @@ export interface UseDashboardLayoutResult {
   selectedAgentId: string | null;
   /** Open a workspace node in the active pane (or first leaf if none active). */
   openWorkspaceNode: (node: LibraryTreeChild | FileTreeNode) => void;
+  openProjectSettings: (projectId: string) => void;
   /**
    * Agent-driven navigation: apply a resolved selection to a pane by
    * its key. Split mode preserves the current active pane; replace mode falls
@@ -622,6 +623,23 @@ export function useDashboardLayout(): UseDashboardLayoutResult {
     },
     [setSelectionInActivePane]
   );
+  const openProjectSettings = useCallback(
+    (projectId: string) => {
+      const current = paneStateRef.current;
+      const target = resolveFillLeafId(current);
+      const selection = target ? findLeaf(current.layout, target)?.selection : null;
+      setSelectionInActivePane({
+        kind: 'container',
+        container_id: projectId,
+        ...(selection?.kind === 'container' && selection.container_id === projectId
+          ? { node: selection.node }
+          : {}),
+        focusTab: 'properties',
+        focusRequestId: nextFocusRequestId(),
+      });
+    },
+    [setSelectionInActivePane]
+  );
   const openThreadAgent = useCallback(
     (
       thread: ThreadTreeNode,
@@ -887,6 +905,7 @@ export function useDashboardLayout(): UseDashboardLayoutResult {
     fillLeafId,
     selectedAgentId,
     openWorkspaceNode,
+    openProjectSettings,
     navigatePaneByKey,
     openThreadAgent,
     openThreadWithFocusMessage,

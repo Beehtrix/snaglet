@@ -743,3 +743,58 @@ describe('useDashboardLayout threads and automations by id', () => {
     expect(activeSelection(result)).toEqual({ kind: 'automation-create' });
   });
 });
+
+describe('project settings navigation', () => {
+  const projectId = 'container-1111111111111-aaaaaaaaa';
+  it('opens the project properties with a fresh request on every click and preserves an open project', () => {
+    const project: ContainerTreeNode = {
+      kind: 'container',
+      id: projectId,
+      name: 'Test project',
+      category: 'project',
+      parentId: null,
+      folderPath: '/workspace/project',
+      githubUrl: null,
+      sortOrder: 0,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      children: [],
+    };
+    const { result } = renderHook(() => useDashboardLayout());
+    act(() => result.current.openWorkspaceNode(project));
+    act(() => result.current.openProjectSettings(projectId));
+    const first = findLeaf(result.current.layout, result.current.activeLeafId!)!.selection;
+    expect(first).toMatchObject({
+      kind: 'container',
+      container_id: projectId,
+      node: project,
+      focusTab: 'properties',
+      focusRequestId: expect.any(Number),
+    });
+    act(() => result.current.openProjectSettings(projectId));
+    const second = findLeaf(result.current.layout, result.current.activeLeafId!)!.selection;
+    if (first?.kind !== 'container' || second?.kind !== 'container')
+      throw new Error('Expected project selections');
+    expect(second.focusRequestId).not.toBe(first.focusRequestId);
+    expect(second.node).toBe(project);
+  });
+
+  it('opens a project by id and does not persist its one-shot properties request', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useDashboardLayout());
+    act(() => result.current.openProjectSettings(projectId));
+    expect(findLeaf(result.current.layout, result.current.activeLeafId!)!.selection).toMatchObject({
+      kind: 'container',
+      container_id: projectId,
+      focusTab: 'properties',
+      focusRequestId: expect.any(Number),
+    });
+    act(() => {
+      vi.advanceTimersByTime(PERSIST_DEBOUNCE_MS + 1);
+    });
+    const persisted = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+    expect(persisted).toContain(projectId);
+    expect(persisted).not.toContain('focusTab');
+    expect(persisted).not.toContain('focusRequestId');
+  });
+});

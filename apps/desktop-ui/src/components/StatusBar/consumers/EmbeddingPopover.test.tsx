@@ -1,17 +1,22 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { embeddingWorkState, useEmbeddingWork } from '@desktop/utils/embeddingWorkState';
+import { DashboardNavigationProvider } from '@desktop/pages/Dashboard/selection/DashboardNavigationContext';
 import type { EmbeddingMaintenanceStatus } from '@desktop/utils/api/types';
 import { EmbeddingPopover } from './EmbeddingPopover';
 
 const apiMocks = vi.hoisted(() => ({
   getMaintenanceStatus: vi.fn(),
+  getProject: vi.fn(),
   cancelMaintenanceJob: vi.fn(),
   cancelEmbeddingsBackfill: vi.fn(),
 }));
 
 vi.mock('@desktop/utils/api', () => ({
-  projectsApi: { cancelEmbeddingsBackfill: apiMocks.cancelEmbeddingsBackfill },
+  projectsApi: {
+    get: apiMocks.getProject,
+    cancelEmbeddingsBackfill: apiMocks.cancelEmbeddingsBackfill,
+  },
   embeddingsApi: {
     getMaintenanceStatus: apiMocks.getMaintenanceStatus,
     cancelMaintenanceJob: apiMocks.cancelMaintenanceJob,
@@ -51,6 +56,17 @@ describe('EmbeddingPopover', () => {
     for (const item of embeddingWorkState.getSnapshot().items)
       embeddingWorkState.finishEmbed(item.nodeId, item.nodeType);
     embeddingWorkState.setMaintenance(null);
+    apiMocks.getProject.mockImplementation(async (id: string) => ({
+      id,
+      name: 'project folder',
+      folderPath: '/workspace/project',
+      containerId: id,
+      githubUrl: null,
+      description: null,
+      fileIndexingEnabled: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }));
     apiMocks.getMaintenanceStatus.mockResolvedValue(makeStatus({ running: false }));
   });
 
@@ -158,6 +174,60 @@ describe('EmbeddingPopover', () => {
     });
     await act(async () => rejectCancel(new Error('Old cancel request failed')));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
+
+  it('shows the project and full folder path and opens that project settings', async () => {
+    apiMocks.getProject.mockResolvedValueOnce({
+      id: projectId,
+      name: 'Test project',
+      folderPath: '/workspace/projects/test-project',
+    });
+    embeddingWorkState.startEmbed(projectId, 'project', 'project folder', true);
+    const openProjectSettings = vi.fn();
+    const onNavigate = vi.fn();
+    const work = embeddingWorkState.getSnapshot();
+    render(
+      <DashboardNavigationProvider
+        value={{
+          openInPane: vi.fn(),
+          openThreadAgent: vi.fn(),
+          requestReveal: vi.fn(),
+          openProjectSettings,
+        }}
+      >
+        <EmbeddingPopover maintenance={null} items={work.items} onNavigate={onNavigate} />
+      </DashboardNavigationProvider>
+    );
+    expect(await screen.findByText('Embedding Test project')).toBeInTheDocument();
+    expect(screen.getByText('/workspace/projects/test-project')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open project settings' }));
+    expect(openProjectSettings).toHaveBeenCalledExactlyOnceWith(projectId);
+    expect(onNavigate).toHaveBeenCalledOnce();
+    expect(apiMocks.getProject).toHaveBeenCalledExactlyOnceWith(projectId);
+  });
+
+  it('does not refetch project details as the elapsed time updates', async () => {
+    vi.useFakeTimers();
+    try {
+      embeddingWorkState.startEmbed(projectId, 'project', 'project folder', true);
+      render(<LivePopover />);
+      await act(async () => {});
+      expect(apiMocks.getProject).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(apiMocks.getProject).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps cancellation available when project details cannot be read', async () => {
+    apiMocks.getProject.mockRejectedValueOnce(new Error('Project unavailable'));
+    embeddingWorkState.startEmbed(projectId, 'project', 'project folder', true);
+    render(<LivePopover />);
+    expect(await screen.findByText('Folder path unavailable')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
