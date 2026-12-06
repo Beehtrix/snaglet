@@ -195,8 +195,8 @@ export const ChatView: FC<ChatViewProps> = ({
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => setSettingsOpen(false), [threadId]);
 
-  // Whether Settings → Maintenance is showing the Trim view. ChatSettings
-  // hosts it (so the settings tabs stay usable) but the state lives here.
+  // Whether thread settings is showing the Trim view. ChatSettings hosts it
+  // but the state lives here.
   const [trimActive, setTrimActive] = useState(false);
   useEffect(() => setTrimActive(false), [threadId]);
   useEffect(() => setLastTrimResult(null), [threadId]);
@@ -228,7 +228,7 @@ export const ChatView: FC<ChatViewProps> = ({
 
   const { drawerStyle, sidebarStyle, drawerHandle, sidebarHandle } = useSettingsPanelSize(shellRef);
 
-  // This thread's text size (Settings → General → Text size), applied to the
+  // This thread's text size (thread settings → Text size), applied to the
   // chat column only: messages and the composer, not the settings beside it.
   const textSize = useThreadTextSize(threadId);
 
@@ -273,6 +273,7 @@ export const ChatView: FC<ChatViewProps> = ({
   const settingsPanel = (
     <ChatSettings
       threadId={threadId}
+      agentCount={participantAgentIds.length}
       trimSummary={trimTotals.summary}
       trimDetail={trimTotals.detail}
       trimError={trimTotals.error}
@@ -289,21 +290,21 @@ export const ChatView: FC<ChatViewProps> = ({
         setTrimActive(true);
         setSettingsOpen(true);
       }}
-      trimOpen={trimActive}
-      onCloseTrim={closeTrim}
       trimPanel={
-        <TrimPanel
-          trim={trim}
-          onCancel={closeTrim}
-          onTrimmed={(result) => {
-            // The Maintenance totals are stale by exactly the removed rows.
-            trimTotals.refresh();
-            refetchParticipants();
-            setLastTrimResult(result);
-            // Back to Maintenance, where the result is reported.
-            setTrimActive(false);
-          }}
-        />
+        trimActive ? (
+          <TrimPanel
+            trim={trim}
+            onCancel={closeTrim}
+            onTrimmed={(result) => {
+              // The History totals are stale by exactly the removed rows.
+              trimTotals.refresh();
+              refetchParticipants();
+              setLastTrimResult(result);
+              // Back to the settings page, where the result is reported.
+              setTrimActive(false);
+            }}
+          />
+        ) : null
       }
       helperThread={helper !== null}
     />

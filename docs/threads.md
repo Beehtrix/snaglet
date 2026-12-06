@@ -9,9 +9,9 @@ private thread between two members: you and an agent, or two agents.
 
 - Create a thread from the **+** menu and add agents with the **+** chip above its composer.
 - Type `@` and a name to mention an agent. Agents can mention each other, which wakes the next one.
-- Thread settings → **Routing**: **All (broadcast)** wakes every agent. **@mention only** (the
-  default) wakes only mentioned agents, but a thread with one agent (archived ones don't count)
-  answers every message.
+- Thread settings → **Who replies** (shown when the thread has more than one agent):
+  **Everyone** wakes every agent. **@mention only** (the default) wakes only mentioned agents,
+  but a thread with one agent (archived ones don't count) answers every message.
 - With **@mention only** and several agents, a message that mentions none wakes nobody, and
   Snaglet hints to mention one.
 - A message that mentions more than four of the thread's agents, in either mode, is saved but
@@ -35,9 +35,17 @@ confirm.
 
 ### Thread settings
 
-- **General**: text size, thread instructions, notifications, limits, **Compress all contexts**.
-- **Routing**: who answers.
-- **Maintenance**: trimming.
+**Settings** in the top bar opens one page, in this order:
+
+- **Text size**: one **A** per size, with a sample line at the chosen size. Kept per thread on
+  this device.
+- **Who replies**: shown only when the thread has more than one agent.
+- **Thread instructions**: guidance given to every agent in the thread.
+- **Limits**: max dispatch waves and the conversation's output-token budget.
+- **History**: the thread's size, **Trim…** to delete a range of messages after you confirm, and
+  **Compact all**, which summarizes older messages for every agent.
+
+A subagent helper's thread shows **History** with **Trim…** only.
 
 ### Agents in a thread
 

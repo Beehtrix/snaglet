@@ -29,6 +29,10 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   **Remove from thread** is at the foot of the popover. A compacting agent's avatar shows a
   moving ring and a "compacting" bubble.
 - A thread's project, its working folder and **Clear** are on the right of the thread's top bar. Thread settings no longer has a Folder tab, a project picker in General, or a Clear control in Maintenance.
+- Thread settings is one page with no tabs: **Text size** (a row of **A** buttons with a sample
+  line), **Who replies** (only in a thread with more than one agent), **Thread instructions**,
+  **Limits** and **History** (**Trim…** and **Compact all**, formerly **Compress all contexts**).
+  The per-thread run-ended notification setting is no longer shown.
 - Thread settings no longer has an **Agents** tab, and a home thread no longer has a **Settings**
   button: per-agent settings are on the agent's avatar above the composer.
 - Simplified the seeded **Onboarding** folder to six flat guides (`Welcome to Snaglet`, `Features`, `Using AI & Privacy`, `Where Your Data Lives`, `Keyboard Shortcuts`, and `Contributing`), consolidating the 20 feature docs into a single `Features` doc and streamlining Patty's setup into a short conversational intro.
