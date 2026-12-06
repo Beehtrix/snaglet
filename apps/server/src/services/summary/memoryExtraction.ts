@@ -4,8 +4,8 @@
  * save as active memories with `verified = false`; member-scoped facts (about
  * the human) are only stored as `status = 'proposed'` until a person approves.
  * Best-effort, never throws; an unusable response is retried once, a parsed
- * array (even `[]`) is final. Keys are stable kebab-case with a kind prefix
- * (`connection-`, `user-`, `agent-`, `understanding-`) and the store upserts by
+ * array (even `[]`) is final. Keys are stable dotted paths (services/memoryKey.ts);
+ * one without a dot gets its kind as the first segment. The store upserts by
  * (owner, key), so repeated compactions refresh rather than duplicate.
  */
 
@@ -14,6 +14,14 @@ import { ThreadSummaries } from '@snaglet/db/tables/thread_summaries';
 import { getErrorMessage, safeJsonParse } from '@snaglet/shared/utils';
 import { logger } from '@server/config/logger';
 import { memoryService } from '@server/services/MemoryService';
+import {
+  MEMORY_KEY_GUIDANCE,
+  MEMORY_KEY_MAX_CHARS,
+  busiestFirst,
+  formatMemoryBranches,
+  memoryBranches,
+  normalizeMemoryKey,
+} from '@server/services/memoryKey';
 import { resolveUtilityModel, type ResolvedUtilityModel } from './UtilityModelResolver';
 import { generateUtilityText } from './generateUtilityText';
 // The proposal's owner is the thread's single human (zero or several: dropped).
@@ -34,9 +42,6 @@ const PROMPT_OVERHEAD_CHARS = 600;
 /** Floor for the packed-span budget so a degenerate window still works. */
 const MIN_SPAN_BUDGET_CHARS = 1_000;
 
-/** Upper bound on a stored memory key, prefix included. */
-const MEMORY_KEY_MAX_CHARS = 80;
-
 /**
  * The kinds of memory worth keeping from a compacted span, most valuable
  * first. `understanding` is the fallback for a candidate whose kind the model
@@ -50,7 +55,7 @@ export type MemoryKind = (typeof MEMORY_KINDS)[number];
 export const DEFAULT_MEMORY_KIND: MemoryKind = 'understanding';
 
 export interface ExtractedMemoryCandidate {
-  /** Final storage key, already kind-prefixed and kebab-cased. */
+  /** Final storage key: a normalized dotted path. */
   key: string;
   content: string;
   scope: 'agent' | 'member';
@@ -98,8 +103,7 @@ export const MEMORY_EXTRACTION_INSTRUCTIONS =
   'orient itself. The shape of the thing, not a blow-by-blow of what was said.\n' +
   'A memory that records a lesson must say what worked or what failed AND why, in one self-contained sentence. ' +
   'kind: one of "connection", "user", "agent", "understanding". ' +
-  'key: a short kebab-case identifier for the memory, stable if the same memory were extracted again ' +
-  '(e.g. "db-mode-external", "clio-good-at-triage", "deploy-needs-manual-migrate"). ' +
+  `key: ${MEMORY_KEY_GUIDANCE}. It must be stable if the same memory were extracted again. ` +
   'content: ONE self-contained sentence stating the memory with its specifics, understandable months ' +
   'from now by someone who never saw this conversation. ' +
   'scope: "member" for memories of kind "user" (facts about the human themselves); ' +
@@ -115,7 +119,7 @@ export const MEMORY_EXTRACTION_INSTRUCTIONS =
 export const SIMPLE_MEMORY_EXTRACTION_INSTRUCTIONS =
   'Read the conversation below. Output a JSON array of at most ' +
   `${MEMORY_EXTRACTION_MAX_CANDIDATES} objects like ` +
-  '{"key": "short-kebab-case-id", "content": "One sentence stating a lasting memory.", ' +
+  '{"key": "category.specific-id", "content": "One sentence stating a lasting memory.", ' +
   '"scope": "agent", "kind": "connection"}. ' +
   `Pick the ${MEMORY_EXTRACTION_MAX_CANDIDATES} most valuable, preferring in this order: ` +
   'kind "connection" (how things in the conversation relate — what depends on what, who owns what, ' +
@@ -127,25 +131,38 @@ export const SIMPLE_MEMORY_EXTRACTION_INSTRUCTIONS =
   'Keep only what is still worth knowing months from now. ' +
   'If there are no lasting memories, output []. Output only the JSON array.';
 
-function buildExtractionUserPrompt(formattedSpan: string, messageCount: number): string {
-  return `CONVERSATION SPAN (${messageCount} messages, about to be compacted):\n${formattedSpan}`;
+function buildExtractionUserPrompt(
+  formattedSpan: string,
+  messageCount: number,
+  existingBranches: string
+): string {
+  const span = `CONVERSATION SPAN (${messageCount} messages, about to be compacted):\n${formattedSpan}`;
+  if (!existingBranches) return span;
+  return (
+    `EXISTING MEMORY BRANCHES (file a memory under one that fits before starting a new one):\n` +
+    `${existingBranches}\n\n${span}`
+  );
 }
 
+const EXISTING_BRANCH_LIMIT = 30;
+
 /**
- * Normalize a model-emitted key to kebab-case. Returns null when nothing
- * usable survives — the candidate is then dropped rather than saved under a
- * garbage key.
+ * The agent's branches two levels deep: the extraction call has no tools, so
+ * this stands in for `memory` op `browse`. No list is better than no extraction.
  */
-export function normalizeMemoryKey(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const key = raw
-    .toLowerCase()
-    .replace(/[\s_]+/g, '-')
-    .replace(/[^a-z0-9-]/g, '')
-    .replace(/-{2,}/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, MEMORY_KEY_MAX_CHARS);
-  return key.length > 0 ? key : null;
+async function loadExistingBranches(agentId: string): Promise<string> {
+  try {
+    const keys = (await memoryService.listKeyed({ agentId })).map((memory) => memory.key);
+    const branches = memoryBranches(keys).flatMap((top) => {
+      const under = memoryBranches(keys, top.path);
+      return under.length > 0 ? under : [top];
+    });
+    branches.sort(busiestFirst);
+    return formatMemoryBranches(branches, EXISTING_BRANCH_LIMIT);
+  } catch (err) {
+    logger.warn(`[memoryExtraction] could not list existing branches: ${getErrorMessage(err)}`);
+    return '';
+  }
 }
 
 /**
@@ -163,15 +180,15 @@ export function normalizeMemoryKind(raw: unknown): MemoryKind {
 }
 
 /**
- * Prefix a normalized key with its kind, idempotently: a key the model already
- * emitted as `agent-clio-slow` is not rewritten to `agent-agent-clio-slow`,
- * so the same fact produces the same key on every pass (the upsert-by-key
- * dedupe depends on that stability).
+ * Put the kind in front of a key with no dot. `agent-clio-slow` becomes
+ * `agent.clio-slow`, not `agent.agent-clio-slow`: the upsert-by-key dedupe
+ * needs the same fact to give the same key on every pass.
  */
 export function applyKindPrefix(key: string, kind: MemoryKind): string {
-  const prefixed = key === kind || key.startsWith(`${kind}-`) ? key : `${kind}-${key}`;
-  // Re-bound after prefixing: the column and the normalizer share this cap.
-  return prefixed.slice(0, MEMORY_KEY_MAX_CHARS).replace(/-+$/, '');
+  if (key.includes('.')) return key;
+  const rest = key.startsWith(`${kind}-`) ? key.slice(kind.length + 1) : key;
+  const prefixed = rest === kind ? kind : `${kind}.${rest}`;
+  return prefixed.slice(0, MEMORY_KEY_MAX_CHARS).replace(/[.-]+$/, '');
 }
 
 /** Strip a leading/trailing markdown code fence if the model added one anyway. */
@@ -214,7 +231,7 @@ function classifyUnusableExtractionOutput(raw: string): string | null {
 /**
  * Parse the model's response into validated candidates. Malformed output —
  * non-JSON, non-array, junk items — degrades to fewer (or zero) candidates,
- * never an error. Keys are kind-prefixed, deduplicated by (scope, key), and
+ * never an error. Keys are dotted paths, deduplicated by (scope, key), and
  * the result is truncated to MEMORY_EXTRACTION_MAX_CANDIDATES: the cap is
  * enforced here regardless of what the model returned.
  */
@@ -369,7 +386,11 @@ export async function extractMemoriesFromCompaction(
     }
 
     const packed = packSpan(span, args.agentNameMap, resolution.model);
-    const userMessage = buildExtractionUserPrompt(packed.formatted, packed.included);
+    const userMessage = buildExtractionUserPrompt(
+      packed.formatted,
+      packed.included,
+      await loadExistingBranches(args.agentId)
+    );
     let raw = await generateUtilityText(resolution.model, {
       system: MEMORY_EXTRACTION_INSTRUCTIONS,
       userMessage,

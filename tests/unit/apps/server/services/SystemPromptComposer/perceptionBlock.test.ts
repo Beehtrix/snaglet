@@ -162,7 +162,9 @@ describe('perceptionBlock — Memory', () => {
     expect(text).toContain('about the user (preferences, working style');
     expect(text).toContain('about the project (decisions, conventions, goals');
     expect(text).toContain('about your own work (lessons on how to do it better)');
-    expect(text).toContain('stable `key`');
+    expect(text).toContain('as soon as you learn it rather than at the end of the run');
+    expect(text).toContain('a dot path from general to specific (`user.preferences.reply-tone`');
+    expect(text).toContain('`memory` op `browse` shows the branches you have');
     expect(text).toContain("Don't save what a doc already holds, passing details, or secrets");
     expect(text).toContain("A memory saved in a project's thread comes back in that project");
   });

@@ -168,7 +168,7 @@ describe('canonical memory routing', () => {
   it('refuses a missing or unknown op without touching the store', async () => {
     for (const input of [{}, { op: 'forget' }]) {
       await expect(memory(input, settings, context)).rejects.toThrow(
-        'op is required and must be one of search | create | update | delete.'
+        'op is required and must be one of search | browse | create | update | delete.'
       );
     }
     for (const fn of Object.values(memoryHandlers)) expect(fn).not.toHaveBeenCalled();
