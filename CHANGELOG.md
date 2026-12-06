@@ -33,6 +33,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A stale desktop lock file whose PID belongs to an unrelated process no longer blocks launch.
+
 - Canceling a project-folder backfill stops the job promptly, skips remaining chunks and files,
   and keeps completed file embeddings.
 - Project-folder embedding backfills activate the status bar indicator through scanning and embedding,
