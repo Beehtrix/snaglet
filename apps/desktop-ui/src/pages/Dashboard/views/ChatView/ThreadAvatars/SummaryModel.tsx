@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FC } from 'react';
 import { Button } from '@desktop/components';
+import { AgentModelEditor } from '@desktop/components/AgentModelEditor';
 import {
   settingsApi,
   asAgentUtilityModels,
@@ -7,7 +8,7 @@ import {
   type UtilityModelRef,
 } from '@desktop/utils/api';
 import { getErrorMessage } from '@snaglet/shared/utils';
-import { ModelChoice, useSaving, type ModelRef } from './ModelChoice';
+import { useSaving } from './useSaving';
 import styles from './AgentSettingsPage.module.scss';
 
 const SETTING_KEY = 'thread_summary_model_overrides';
@@ -59,7 +60,7 @@ export const SummaryModel: FC<SummaryModelProps> = ({ threadId, agentId, chatMod
     };
   }, [threadId, agentId]);
 
-  const { saving, error, run } = useSaving(async (next: ModelRef | null) => {
+  const { saving, error, run } = useSaving(async (next: UtilityModelRef | null) => {
     const path = [threadId, agentId];
     const saved = next
       ? await settingsApi.putEntry('agent', SETTING_KEY, path, next)
@@ -107,16 +108,17 @@ export const SummaryModel: FC<SummaryModelProps> = ({ threadId, agentId, chatMod
       </div>
       {(override !== null || changing) && (
         <div id={choiceId}>
-          <ModelChoice
-            label="Summary model"
-            quiet
+          <AgentModelEditor
+            compact={{ label: 'Summary model', quiet: true }}
             value={{
               providerId: inEffect.providerId,
               modelId: inEffect.modelId,
               credentialId: inEffect.credentialId ?? null,
             }}
             disabled={saving}
-            onPick={(next) => void run(next)}
+            onSave={async ({ providerId, modelId, credentialId }) => {
+              if (providerId && modelId) await run({ providerId, modelId, credentialId });
+            }}
           />
         </div>
       )}

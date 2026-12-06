@@ -1,5 +1,6 @@
 @use '../../../../../styles/abstracts' as *;
 
+// The label column of the compact model editor, which the note lines up under.
 $field-label-width: 76px;
 
 .block {
@@ -135,25 +136,6 @@ $field-label-width: 76px;
   margin: 0;
   font-size: var(--text-xs);
   color: var(--color-error);
-}
-
-.modelChoice {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.field {
-  display: grid;
-  grid-template-columns: $field-label-width minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-
-  .modelChoice[data-quiet='true'] & {
-    font-size: var(--text-2xs);
-  }
 }
 
 .modelNote {

@@ -89,3 +89,33 @@
   @include theme-mono-label;
   color: var(--color-error);
 }
+
+// Compact: label-left rows for a narrow surface.
+.compact {
+  gap: var(--space-2);
+
+  .modelEditorGrid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+}
+
+.compactField {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+
+  .compact[data-quiet='true'] & {
+    font-size: var(--text-2xs);
+  }
+}
+
+.compactNote {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+}

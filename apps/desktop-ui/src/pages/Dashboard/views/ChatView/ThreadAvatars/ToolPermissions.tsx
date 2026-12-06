@@ -5,8 +5,8 @@ import { ToolAccessEditor } from '@desktop/components/ToolAccessEditor';
 import { toolAccessOf, useToolOptions } from '@desktop/hooks/useToolOptions';
 import { threadsApi, type ThreadParticipant } from '@desktop/utils/api';
 import { isToolAccessEqual } from '@desktop/utils/threadPaneUtils';
-import { useSaving } from './ModelChoice';
 import { OverrideTag } from './OverrideTag';
+import { useSaving } from './useSaving';
 import styles from './AgentSettingsPage.module.scss';
 
 const MODE_LABELS: Record<ToolAccessMode, string> = {

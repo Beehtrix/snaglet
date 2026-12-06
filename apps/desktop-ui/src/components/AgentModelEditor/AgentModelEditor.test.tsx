@@ -311,3 +311,74 @@ describe('AgentModelEditor — model labels and a fresh list', () => {
     expect(refreshModelData).toHaveBeenCalled();
   });
 });
+
+describe('AgentModelEditor — ids the loaded lists do not hold', () => {
+  it('keeps an unknown provider and model visible as options', () => {
+    render(
+      <AgentModelEditor
+        value={{ providerId: 'p-gone', modelId: 'm-gone', credentialId: null }}
+        onSave={vi.fn(async () => {})}
+      />
+    );
+
+    expect((screen.getByLabelText('Provider') as HTMLSelectElement).value).toBe('p-gone');
+    expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe('m-gone');
+  });
+
+  it("falls back to the provider's primary credential when the pinned one belongs to another provider", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => {});
+    render(
+      <AgentModelEditor
+        value={{ providerId: 'p1', modelId: 'm1', credentialId: 'cred-p2' }}
+        onSave={onSave}
+      />
+    );
+
+    expect((screen.getByLabelText('Credential') as HTMLSelectElement).value).toBe('cred-p1');
+    await user.selectOptions(screen.getByLabelText('Model'), 'm2');
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ credentialId: 'cred-p1' }))
+    );
+  });
+});
+
+describe('AgentModelEditor — compact layout', () => {
+  it('is a named group that offers a credential only where the provider has several', async () => {
+    const user = userEvent.setup();
+    render(
+      <AgentModelEditor
+        compact={{ label: 'Thread model' }}
+        value={baseValue}
+        onSave={vi.fn(async () => {})}
+      />
+    );
+
+    expect(screen.getByRole('group', { name: 'Thread model' })).toBeTruthy();
+    expect(screen.queryByLabelText('Credential')).toBeNull();
+
+    await user.selectOptions(screen.getByLabelText('Provider'), 'p2');
+
+    const credential = screen.getByLabelText('Credential') as HTMLSelectElement;
+    expect(credential.value).toBe('cred-p2');
+    expect(Array.from(credential.options, (o) => o.value)).toEqual([
+      'cred-p2',
+      'cred-p2-secondary',
+    ]);
+  });
+
+  it('locks the selects while the caller is saving', () => {
+    render(
+      <AgentModelEditor
+        compact={{ label: 'Thread model' }}
+        value={baseValue}
+        disabled
+        onSave={vi.fn(async () => {})}
+      />
+    );
+
+    expect(screen.getByLabelText('Provider')).toBeDisabled();
+    expect(screen.getByLabelText('Model')).toBeDisabled();
+  });
+});

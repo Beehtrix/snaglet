@@ -1,12 +1,13 @@
 import { useState, type FC } from 'react';
 import { Button } from '@desktop/components';
+import { AgentModelEditor, type AgentModelEditorValue } from '@desktop/components/AgentModelEditor';
 import { threadsApi, type ThreadParticipant } from '@desktop/utils/api';
 import type { AgentEntry } from '../settings/settings-types';
 import { ContextUse } from './ContextUse';
-import { ModelChoice, useSaving, type ModelRef } from './ModelChoice';
 import { MoreSettingsPage } from './MoreSettingsPage';
 import { SummaryModel } from './SummaryModel';
 import { useContextUsage } from './useContextUsage';
+import { useSaving } from './useSaving';
 import styles from './AgentSettingsPage.module.scss';
 
 interface AgentSettingsPageProps {
@@ -31,14 +32,12 @@ export const AgentSettingsPage: FC<AgentSettingsPageProps> = ({
   // `returned` is `main` with focus put back on the row that led away.
   const [page, setPage] = useState<'main' | 'more' | 'returned'>('main');
 
-  const model = useSaving(async (next: ModelRef | null) => {
+  const model = useSaving(async (next: AgentModelEditorValue | null) => {
     onParticipantUpdated(
       await threadsApi.setParticipantModel(
         threadId,
         agentId,
-        next
-          ? { ...next, disableFallback: participant.disableFallback }
-          : { providerId: null, modelId: null, credentialId: null, disableFallback: false }
+        next ?? { providerId: null, modelId: null, credentialId: null, disableFallback: false }
       )
     );
   });
@@ -82,15 +81,16 @@ export const AgentSettingsPage: FC<AgentSettingsPageProps> = ({
     <>
       <ContextUse threadId={threadId} agentId={agentId} usage={usage} compacting={compacting} />
       <div className={styles.block}>
-        <ModelChoice
-          label="Model"
+        <AgentModelEditor
+          compact={{ label: 'Model' }}
           value={{
             providerId,
             modelId,
             credentialId: participant.credentialId ?? agent.credentialId ?? null,
+            disableFallback: participant.disableFallback,
           }}
           disabled={model.saving}
-          onPick={(next) => void model.run(next)}
+          onSave={model.run}
         />
         <div className={styles.modelNote}>
           <span>{modelChanged ? 'Changed for this thread' : 'Agent default'}</span>
