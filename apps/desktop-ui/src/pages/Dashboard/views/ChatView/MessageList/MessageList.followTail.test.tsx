@@ -166,15 +166,14 @@ it.each(['older', 'newer'] as const)(
   'preserves a visible row while the %s page trims the opposite edge',
   (direction) => {
     contentHeight = 4000;
+    vi.spyOn(performance, 'now').mockReturnValue(0);
     const geometry = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockImplementation(function (this: HTMLElement) {
         const list = document.querySelector<HTMLElement>('[data-testid="message-list"]');
         const id = this.dataset.messageId;
-        const current = list
-          ? Array.from(list.querySelectorAll<HTMLElement>('[data-message-id]'))
-          : [];
-        const index = id ? current.indexOf(this) : -1;
+        const firstId = list?.querySelector<HTMLElement>('[data-message-id]')?.dataset.messageId;
+        const index = id && firstId ? Number(id.slice(1)) - Number(firstId.slice(1)) : -1;
         const top = index >= 0 ? index * 20 - (list?.scrollTop ?? 0) : 0;
         return {
           top,
