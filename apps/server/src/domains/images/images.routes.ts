@@ -53,6 +53,8 @@ interface ThumbnailPayload {
   mimeType: string;
 }
 
+const thumbnailInFlight = new Map<string, Promise<ThumbnailPayload>>();
+let sharpConfigured = false;
 const withThumbnailSlot = createSlotLimiter(2);
 const thumbnailCache = new LruByBytes<ThumbnailPayload>({
   maxBytes: THUMBNAIL_CACHE_MAX_BYTES,
@@ -71,7 +73,7 @@ function sendImagePayload(
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   if (options.sandboxSvg) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    if (mimeType.toLowerCase() === 'image/svg+xml') {
+    if (mimeType.split(';', 1)[0]?.trim().toLowerCase() === 'image/svg+xml') {
       res.setHeader(
         'Content-Security-Policy',
         "default-src 'none'; style-src 'unsafe-inline'; sandbox"
@@ -81,55 +83,75 @@ function sendImagePayload(
   res.send(payload);
 }
 
-/**
- * Downscale raster images to a chat-appropriate WebP thumbnail on demand.
- * `sharp` is imported lazily so server boot never loads the native addon, and
- * non-raster or unreadable images fall back safely to the stored payload.
- */
-async function buildThumbnail(
-  imageId: string,
-  updatedAt: string,
-  payload: Buffer,
-  mimeType: string
-): Promise<ThumbnailPayload> {
-  if (!RASTER_THUMBNAIL_MIME_TYPES.has(mimeType.toLowerCase())) {
-    return { data: payload, mimeType };
-  }
-
-  const cacheKey = `${imageId}:${updatedAt}:${payload.length}`;
+async function loadThumbnail(image: {
+  id: string;
+  createdAt: string;
+  sizeBytes: number;
+  mimeType: string;
+}): Promise<ThumbnailPayload> {
+  // Image bytes are immutable; editing names, tags or placement keeps this key stable.
+  const cacheKey = `${image.id}:${image.createdAt}:${image.sizeBytes}:${image.mimeType}`;
   const cached = thumbnailCache.get(cacheKey);
   if (cached) return cached;
+  const pending = thumbnailInFlight.get(cacheKey);
+  if (pending) return pending;
 
-  return withThumbnailSlot(async () => {
-    const secondCheck = thumbnailCache.get(cacheKey);
-    if (secondCheck) return secondCheck;
-
-    try {
-      const { default: sharp } = await import('sharp');
-      const resized = await sharp(payload, {
-        failOn: 'none',
-        limitInputPixels: THUMBNAIL_MAX_DECODE_PIXELS,
-        autoOrient: true,
-      })
-        .resize({
-          width: THUMBNAIL_MAX_SIDE_PX,
-          height: THUMBNAIL_MAX_SIDE_PX,
-          fit: 'inside',
-          withoutEnlargement: true,
-        })
-        .webp({ quality: THUMBNAIL_WEBP_QUALITY })
-        .toBuffer();
-
-      const entry: ThumbnailPayload = { data: resized, mimeType: 'image/webp' };
-      thumbnailCache.set(cacheKey, entry);
-      return entry;
-    } catch (err) {
-      logger.warn(
-        `[images] thumbnail resize failed for ${imageId} (${mimeType}), serving original: ${getErrorMessage(err)}`
-      );
-      return { data: payload, mimeType };
+  const work = withThumbnailSlot(async () => {
+    const row = await Images.findImageById(image.id);
+    if (!row || !row.data.length) {
+      throw new AppError('Image content not found', ErrorCode.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
+    const payload = Buffer.isBuffer(row.data) ? row.data : Buffer.from(row.data);
+    const mimeType = row.mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? row.mimeType;
+    let entry: ThumbnailPayload = { data: payload, mimeType: row.mimeType };
+    if (RASTER_THUMBNAIL_MIME_TYPES.has(mimeType)) {
+      try {
+        const { default: sharp } = await import('sharp');
+        if (!sharpConfigured) {
+          sharp.cache(false);
+          sharpConfigured = true;
+        }
+        const pipeline = sharp(payload, {
+          animated: true,
+          limitInputPixels: THUMBNAIL_MAX_DECODE_PIXELS,
+          autoOrient: true,
+        });
+        const metadata = await pipeline.metadata();
+        const pixels =
+          (metadata.width ?? 0) *
+          (metadata.pageHeight ?? metadata.height ?? 0) *
+          (metadata.pages ?? 1);
+        if (pixels > THUMBNAIL_MAX_DECODE_PIXELS) {
+          throw new Error('Image exceeds the thumbnail pixel limit');
+        }
+        const data = await pipeline
+          .resize({
+            width: THUMBNAIL_MAX_SIDE_PX,
+            height: THUMBNAIL_MAX_SIDE_PX,
+            fit: 'inside',
+            withoutEnlargement: true,
+          })
+          .webp({ quality: THUMBNAIL_WEBP_QUALITY })
+          .toBuffer();
+        entry = { data, mimeType: 'image/webp' };
+      } catch (err) {
+        logger.warn(`[images] thumbnail resize failed for ${image.id}: ${getErrorMessage(err)}`);
+        throw new AppError(
+          'Image thumbnail could not be generated',
+          ErrorCode.VALIDATION_ERROR,
+          422
+        );
+      }
+    }
+    thumbnailCache.set(cacheKey, entry);
+    return entry;
   });
+  thumbnailInFlight.set(cacheKey, work);
+  try {
+    return await work;
+  } finally {
+    thumbnailInFlight.delete(cacheKey);
+  }
 }
 
 function toImageDto(row: {
@@ -255,18 +277,12 @@ router.get(
 router.get(
   '/:id/thumbnail',
   asyncHandler(async (req, res) => {
-    const image = await Images.findImageById(req.params.id);
+    res.setHeader('Cache-Control', 'no-store');
+    const image = await Images.findMetaById(req.params.id);
     if (!image) {
       throw new AppError('Image not found', ErrorCode.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
-
-    const payload = Buffer.isBuffer(image.data) ? image.data : Buffer.from(image.data);
-    const thumbnail = await buildThumbnail(
-      image.id,
-      image.updatedAt ?? '',
-      payload,
-      image.mimeType
-    );
+    const thumbnail = await loadThumbnail(image);
     sendImagePayload(res, thumbnail.data, thumbnail.mimeType, { sandboxSvg: true });
   })
 );

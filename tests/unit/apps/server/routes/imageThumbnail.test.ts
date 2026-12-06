@@ -1,34 +1,29 @@
-/**
- * GET /api/images/:id/thumbnail: downscales raster images lazily via sharp to
- * chat-sized WebP thumbnails with immutable cache headers, caches bounded
- * results, serves SVG and unresizable inputs safely as-is, and keeps
- * GET /api/images/:id/content unchanged for full-resolution previews.
- */
-
 import express from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+const findMetaById = jest.fn<(id: string) => Promise<unknown>>();
 const findImageById = jest.fn<(id: string) => Promise<unknown>>();
 const loggerWarn = jest.fn();
 
 const mockSharp = { calls: 0, shouldFail: false };
 jest.mock('sharp', () => {
   const real = jest.requireActual<(input?: unknown, options?: unknown) => unknown>('sharp');
-  return (input?: unknown, options?: unknown) => {
+  const wrapped = (input?: unknown, options?: unknown) => {
     mockSharp.calls += 1;
     if (mockSharp.shouldFail) {
       throw new Error('decode failed');
     }
     return real(input, options);
   };
+  return Object.assign(wrapped, { cache: jest.fn() });
 });
 
 jest.mock('@snaglet/db/tables/images', () => ({
   Images: {
     findImageById: (id: string) => findImageById(id),
     listImages: jest.fn(),
-    findMetaById: jest.fn(),
+    findMetaById: (id: string) => findMetaById(id),
     createImage: jest.fn(),
     rename: jest.fn(),
     moveTo: jest.fn(),
@@ -80,6 +75,11 @@ function makeRow(over: Record<string, unknown> = {}) {
   };
 }
 
+function mockRow(row: ReturnType<typeof makeRow> | null) {
+  findImageById.mockResolvedValue(row);
+  findMetaById.mockResolvedValue(row);
+}
+
 describe('GET /api/images/:id/thumbnail', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -88,7 +88,7 @@ describe('GET /api/images/:id/thumbnail', () => {
   });
 
   it('returns 404 when the image does not exist', async () => {
-    findImageById.mockResolvedValue(null);
+    mockRow(null);
 
     const res = await request(app()).get('/api/images/image-missing/thumbnail');
 
@@ -108,7 +108,7 @@ describe('GET /api/images/:id/thumbnail', () => {
       .png()
       .toBuffer();
 
-    findImageById.mockResolvedValue(
+    mockRow(
       makeRow({
         id: 'image-1111111111111-largepng1',
         mimeType: 'image/png',
@@ -139,7 +139,7 @@ describe('GET /api/images/:id/thumbnail', () => {
       .jpeg()
       .toBuffer();
 
-    findImageById.mockResolvedValue(
+    mockRow(
       makeRow({
         id: 'image-1111111111111-smalljpg1',
         mimeType: 'image/jpeg',
@@ -158,7 +158,7 @@ describe('GET /api/images/:id/thumbnail', () => {
     expect(meta.height).toBe(120);
   });
 
-  it('caches generated thumbnails by image id, updatedAt, and byte length', async () => {
+  it('reuses cached bytes after metadata edits without reading the source', async () => {
     const wide = await sharp({
       create: { width: 1600, height: 800, channels: 3, background: '#224466' },
     })
@@ -172,7 +172,7 @@ describe('GET /api/images/:id/thumbnail', () => {
       data: wide,
       sizeBytes: wide.length,
     });
-    findImageById.mockResolvedValue(row);
+    mockRow(row);
 
     const first = await request(app()).get('/api/images/image-1111111111111-cached001/thumbnail');
     expect(first.status).toBe(200);
@@ -184,8 +184,8 @@ describe('GET /api/images/:id/thumbnail', () => {
     expect(second.body).toEqual(first.body);
     expect(mockSharp.calls).toBe(0);
 
-    // Updating updatedAt invalidates the cached thumbnail.
-    findImageById.mockResolvedValue({
+    // Metadata edits do not change the immutable image bytes.
+    mockRow({
       ...row,
       updatedAt: '2026-08-05T00:00:00.000Z',
     });
@@ -193,14 +193,15 @@ describe('GET /api/images/:id/thumbnail', () => {
       '/api/images/image-1111111111111-cached001/thumbnail'
     );
     expect(refreshed.status).toBe(200);
-    expect(mockSharp.calls).toBe(1);
+    expect(mockSharp.calls).toBe(0);
+    expect(findImageById).toHaveBeenCalledTimes(1);
   });
 
   it('serves image/svg+xml safely as-is without invoking sharp', async () => {
     const svg = Buffer.from(
       '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>'
     );
-    findImageById.mockResolvedValue(
+    mockRow(
       makeRow({
         id: 'image-1111111111111-svgfile01',
         mimeType: 'image/svg+xml',
@@ -221,10 +222,10 @@ describe('GET /api/images/:id/thumbnail', () => {
     expect(body).toEqual(svg);
   });
 
-  it('falls back safely to the original payload when sharp fails to resize', async () => {
+  it('rejects failed conversions without caching or serving the source', async () => {
     const raw = Buffer.from('not-a-valid-png');
     mockSharp.shouldFail = true;
-    findImageById.mockResolvedValue(
+    mockRow(
       makeRow({
         id: 'image-1111111111111-corrupt01',
         mimeType: 'image/png',
@@ -235,10 +236,98 @@ describe('GET /api/images/:id/thumbnail', () => {
 
     const res = await request(app()).get('/api/images/image-1111111111111-corrupt01/thumbnail');
 
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toBe('image/png');
-    expect(res.body).toEqual(raw);
+    expect(res.status).toBe(422);
+    expect(res.headers['cache-control']).toBe('no-store');
     expect(loggerWarn).toHaveBeenCalled();
+    await request(app()).get('/api/images/image-1111111111111-corrupt01/thumbnail').expect(422);
+    expect(findImageById).toHaveBeenCalledTimes(2);
+  });
+
+  it('coalesces concurrent misses before loading image bytes', async () => {
+    const data = await sharp({
+      create: { width: 20, height: 10, channels: 3, background: '#334455' },
+    })
+      .png()
+      .toBuffer();
+    const row = makeRow({ id: 'image-1111111111111-coalesced', data, sizeBytes: data.length });
+    findMetaById.mockResolvedValue(row);
+    findImageById.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return row;
+    });
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, () => request(app()).get(`/api/images/${row.id}/thumbnail`))
+    );
+    expect(responses.every((res) => res.status === 200)).toBe(true);
+    expect(findImageById).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads source bytes only after acquiring one of two slots', async () => {
+    let active = 0;
+    let maxActive = 0;
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
+    findMetaById.mockImplementation(async (id) =>
+      makeRow({ id, mimeType: 'image/svg+xml', sizeBytes: svg.length })
+    );
+    findImageById.mockImplementation(async (id) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      active -= 1;
+      return makeRow({ id, mimeType: 'image/svg+xml', data: svg, sizeBytes: svg.length });
+    });
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        request(app()).get(`/api/images/image-burst-${i}/thumbnail`)
+      )
+    );
+    expect(responses.every((res) => res.status === 200)).toBe(true);
+    expect(maxActive).toBe(2);
+  });
+
+  it('returns a noncacheable error for a missing blob and retries later', async () => {
+    mockRow(makeRow({ id: 'image-1111111111111-emptyblob' }));
+    const res = await request(app()).get('/api/images/image-1111111111111-emptyblob/thumbnail');
+    expect(res.status).toBe(404);
+    expect(res.headers['cache-control']).toBe('no-store');
+    await request(app()).get('/api/images/image-1111111111111-emptyblob/thumbnail').expect(404);
+    expect(findImageById).toHaveBeenCalledTimes(2);
+  });
+
+  it('sandboxes SVG MIME types with parameters', async () => {
+    mockRow(
+      makeRow({
+        id: 'image-1111111111111-svgparams',
+        mimeType: 'image/svg+xml; charset=utf-8',
+        data: Buffer.from('<svg/>'),
+      })
+    );
+    const res = await request(app()).get('/api/images/image-1111111111111-svgparams/thumbnail');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-security-policy']).toContain('sandbox');
+  });
+
+  it.each(['gif', 'webp'] as const)('preserves animation in %s thumbnails', async (format) => {
+    const frames = Buffer.alloc(20 * 40 * 4, 255);
+    frames.fill(80, 20 * 20 * 4);
+    const data = await sharp(frames, {
+      raw: { width: 20, height: 40, channels: 4, pageHeight: 20 },
+    })
+      .toFormat(format, { loop: 0, delay: [100, 200] })
+      .toBuffer();
+    mockRow(
+      makeRow({
+        id: `image-animation-${format}`,
+        mimeType: `image/${format}`,
+        data,
+        sizeBytes: data.length,
+      })
+    );
+    const res = await request(app()).get(`/api/images/image-animation-${format}/thumbnail`);
+    expect(res.status).toBe(200);
+    const metadata = await sharp(res.body, { animated: true }).metadata();
+    expect(metadata.pages).toBe(2);
+    expect(metadata.delay).toEqual([100, 200]);
   });
 
   it('keeps GET /api/images/:id/content returning full-resolution bytes unchanged', async () => {
@@ -249,7 +338,7 @@ describe('GET /api/images/:id/thumbnail', () => {
       .toBuffer();
     mockSharp.calls = 0;
 
-    findImageById.mockResolvedValue(
+    mockRow(
       makeRow({
         id: 'image-1111111111111-fullres01',
         mimeType: 'image/png',

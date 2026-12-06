@@ -19,7 +19,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   unloads them when idle, skips automatic embedding backfill at startup, and streams model
   checksum checks instead of buffering the whole file.
 - Inline images in chat and Markdown load resized thumbnails while full-resolution previews open in
-  the image modal and viewer.
+  the image modal and viewer. Editor image cards use the same thumbnails, preserve animation,
+  and share bounded image reads and conversions across concurrent requests.
 - Long threads keep a bounded window of recent messages in memory, load tool run details only when
   an activity row is expanded, and batch streaming text updates; the status bar and approval popups
   poll only while work or pending prompts are active.
