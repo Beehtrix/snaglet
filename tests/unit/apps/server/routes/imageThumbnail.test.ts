@@ -243,6 +243,21 @@ describe('GET /api/images/:id/thumbnail', () => {
     expect(findImageById).toHaveBeenCalledTimes(2);
   });
 
+  it('rejects oversized decode dimensions instead of sending the full image to the renderer', async () => {
+    const data = await sharp({
+      create: { width: 10, height: 10, channels: 3, background: '#ffffff' },
+    })
+      .png()
+      .toBuffer();
+    data.writeUInt32BE(20000, 16);
+    data.writeUInt32BE(20000, 20);
+    mockRow(makeRow({ id: 'image-1111111111111-pixellimit', data, sizeBytes: data.length }));
+    const res = await request(app()).get('/api/images/image-1111111111111-pixellimit/thumbnail');
+    expect(res.status).toBe(422);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['content-type']).toContain('application/json');
+  });
+
   it('coalesces concurrent misses before loading image bytes', async () => {
     const data = await sharp({
       create: { width: 20, height: 10, channels: 3, background: '#334455' },
