@@ -118,6 +118,7 @@ function makeInput(reply: string, cutOffAtTokens?: number | null, conversationRo
     passedAgents: new Set<string>(),
     passKinds: new Map(),
     stagnationStrikes: new Map<string, number>(),
+    agentDispatchCount: new Map<string, number>(),
     currentWaveResults: [],
     conversationRound,
   } as unknown as RunAgentTurnSharedState;

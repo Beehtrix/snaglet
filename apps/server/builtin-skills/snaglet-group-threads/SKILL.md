@@ -68,7 +68,7 @@ Note who is here (their role and identity tell you who to ask for what) and the 
 
 ## The posting gate
 
-Post only to carry a finding, a decision, a challenge, a request, a blocker or a link to finished work. If you were addressed and have nothing to add, say so in one short line ("Nothing from me.") and stop. Don't open with `[PASS]`: it only ends your turn silently from the thread's second wave on; in the first wave it is posted as text.
+Post only to carry a finding, a decision, a challenge, a request, a blocker or a link to finished work. If you were addressed and have nothing to add, say so in one short line ("Nothing from me.") and stop. Don't open with `[PASS]`: your first reply to a message is posted as text, token and all; it only ends your turn silently once you are woken again after that reply.
 
 ## Learn each other's ways
 

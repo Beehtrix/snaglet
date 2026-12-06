@@ -119,6 +119,7 @@ function makeInput(wokenByMention: Set<string>) {
     passedAgents: new Set<string>(),
     passKinds: new Map(),
     stagnationStrikes: new Map<string, number>(),
+    agentDispatchCount: new Map<string, number>(),
     currentWaveResults: [],
     conversationRound: 0,
   } as unknown as RunAgentTurnSharedState;

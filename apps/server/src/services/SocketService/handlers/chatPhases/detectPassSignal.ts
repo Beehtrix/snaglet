@@ -15,8 +15,9 @@
  * "final handoff note + [PASS]" neither loses the note nor keeps the agent
  * live.
  *
- * Gated on `isContinuationRound` — the first round can never pass (there is
- * nothing to yield to yet).
+ * Gated on `isContinuationRound` — an agent's first run in a dispatch can never
+ * pass (there is nothing to yield to yet). A later wave, or a second run in the
+ * same wave, is a continuation.
  *
  * Repetition (stagnation) detection lives separately in `detectStagnation.ts`
  * (semantic, async, strike policy — owned by finalReply.ts).

@@ -367,7 +367,10 @@ Thread overrides are columns on `threads`, resolved in `services/ConfigResolverS
 
 An agent passes when it ends a reply with `[PASS]` or `[DONE]`, replies and is not mentioned again
 in that wave, repeats itself, reaches its dispatch ceiling, or is stopped or fails on its own
-(`ConversationPassKind`); a one-agent thread ends `all-passed` after its reply. The chat shows the
+(`ConversationPassKind`); a one-agent thread ends `all-passed` after its reply. The pass token and
+the repetition check apply from an agent's second run for a message, whether a later wave or a
+wake by a peer's reply in the same wave; its first reply always posts as written. A reply that is
+only the token is not saved and wakes no one. The chat shows the
 ending as `[conversation ended · <reason copy> · waves: N · output tokens: N]`
 (`emitConversationEndedEvent` in `SocketService/threadEvents.ts`, copy in
 `CONVERSATION_STOP_REASON_COPY`). `dispatch/dispatchRunTeardown.ts` skips that line when no agent

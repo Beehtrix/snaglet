@@ -74,6 +74,8 @@ describe('routeAllModeMidRunMessage', () => {
       dispatchSet,
       passedAgents,
       wokenByMention,
+      agentSoftThresholdNotified: new Set(),
+      softDispatchThreshold: 2,
       hardDispatchCeiling: 3,
       effectiveParallelDispatch: true,
       content: 'new user message',
@@ -107,6 +109,8 @@ describe('routeAllModeMidRunMessage', () => {
       dispatchSet: new Set(),
       passedAgents: new Set(),
       wokenByMention: new Set(),
+      agentSoftThresholdNotified: new Set(),
+      softDispatchThreshold: 2,
       hardDispatchCeiling: 3,
       effectiveParallelDispatch: true,
       content: '@venus send a fruit emoji',
@@ -134,6 +138,8 @@ describe('routeAllModeMidRunMessage', () => {
       dispatchSet: new Set(),
       passedAgents: new Set(['agent-b']),
       wokenByMention: new Set(),
+      agentSoftThresholdNotified: new Set(),
+      softDispatchThreshold: 2,
       hardDispatchCeiling: 3,
       effectiveParallelDispatch: true,
       content: 'new user message',
@@ -146,5 +152,30 @@ describe('routeAllModeMidRunMessage', () => {
       limitedAgentIds: ['agent-b'],
     });
     expect(startAgent).not.toHaveBeenCalled();
+  });
+
+  it('marks a woken peer at the soft dispatch threshold for the discernment note', () => {
+    const agentSoftThresholdNotified = new Set<string>();
+    const result = routeAllModeMidRunMessage({
+      replyAgentId: 'agent-a',
+      participantAgentIds: ['agent-a', 'agent-b', 'agent-c'],
+      runningAgents: new Set(['agent-a']),
+      agentDispatchCount: new Map([
+        ['agent-b', 2],
+        ['agent-c', 1],
+      ]),
+      agentSoftThresholdNotified,
+      dispatchSet: new Set(),
+      passedAgents: new Set(),
+      wokenByMention: new Set(),
+      softDispatchThreshold: 2,
+      hardDispatchCeiling: 4,
+      effectiveParallelDispatch: true,
+      content: 'a peer reply',
+      startAgent: jest.fn(),
+    });
+
+    expect(result.wokenAgentIds).toEqual(['agent-b', 'agent-c']);
+    expect([...agentSoftThresholdNotified]).toEqual(['agent-b']);
   });
 });
