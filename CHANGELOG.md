@@ -10,7 +10,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Each agent in a thread shows as an avatar above the composer, ringed by how much of its context
-  window is in use (a warning colour from 80%). Clicking one opens that agent's settings, memories
+  window is in use (a warning color from 80%). Clicking one opens that agent's settings, memories
   and summaries for the thread, and **Remove from thread**; a **+** chip beside them adds an agent.
 - An agent's **Summaries** in a thread are a timeline, newest first, with a short preview of each
   and **Open full summary** to read one whole.

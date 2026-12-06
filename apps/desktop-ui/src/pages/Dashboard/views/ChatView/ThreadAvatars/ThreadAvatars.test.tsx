@@ -139,7 +139,7 @@ describe('the avatar row', () => {
     expect(api.threads.getContextUsage).toHaveBeenCalledWith(THREAD_ID, 'a1');
     expect(api.threads.getContextUsage).toHaveBeenCalledWith(THREAD_ID, 'a2');
 
-    // The ring sweeps the used share; from 80% it takes the warning colour.
+    // The ring sweeps the used share; from 80% it takes the warning color.
     expect(alpha.style.getPropertyValue('--ring-deg')).toBe(`${41.6 * 3.6}deg`);
     expect(alpha).not.toHaveAttribute('data-warning');
     expect(beta.style.getPropertyValue('--ring-deg')).toBe('288deg');

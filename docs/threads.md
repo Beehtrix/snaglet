@@ -50,7 +50,7 @@ A subagent helper's thread shows **History** with **Trim…** only.
 ### Agents in a thread
 
 - Each agent in the thread has an avatar above the composer. The ring around it shows how much of
-  the agent's context window is in use, and changes colour from 80%.
+  the agent's context window is in use, and changes color from 80%.
 - While an agent is compacting, its ring shows a moving arc and a "compacting" bubble sits above
   the avatar.
 - Click an avatar for the agent's settings in this thread, its memories and its summaries (see

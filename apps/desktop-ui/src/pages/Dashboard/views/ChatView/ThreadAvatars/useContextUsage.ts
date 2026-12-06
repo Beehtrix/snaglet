@@ -3,7 +3,7 @@ import type { WsMessage } from '@snaglet/shared/types';
 import { threadsApi, type ThreadContextUsage } from '@desktop/utils/api';
 import { useWs } from '@desktop/ws/useWs';
 
-/** At this share of the context window the ring and the bar turn to the warning colour. */
+/** At this share of the context window the ring and the bar turn to the warning color. */
 export const CONTEXT_WARNING_PERCENT = 80;
 
 const THREAD_EVENTS: ReadonlySet<string> = new Set([

@@ -125,7 +125,7 @@ describe('ThreadFolderPicker', () => {
     expect(screen.getByRole('button', { name: 'Save folder' })).toBeEnabled();
   });
 
-  it('a cancelled pick leaves the field alone', async () => {
+  it('a canceled pick leaves the field alone', async () => {
     api.pick.mockResolvedValue(null);
     render(<ThreadFolderPicker threadId={THREAD} />);
     await open();
