@@ -212,7 +212,7 @@ export function applySystemCacheTtl(system: unknown, cacheTtl: CacheTtl): unknow
  * more of the 4-breakpoint budget elsewhere). Pure: returns a new array.
  *   1. Durable prefix: the last message before the per-turn ephemeral tail.
  *   2. Tail: the very last message, for within-run tool-loop iterations.
- * The turn-context tail is never persisted or replayed, and cache entries
+ * The current turn-context tail changes between runs, and cache entries
  * match only an exact leading byte sequence, so an entry spanning the tail
  * never matches next run. The durable breakpoint sits on replayed history,
  * which stays byte-identical as the thread grows.

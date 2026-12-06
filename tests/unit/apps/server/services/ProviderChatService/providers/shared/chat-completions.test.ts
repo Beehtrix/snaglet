@@ -1,4 +1,9 @@
+jest.mock('@server/config/logger', () => ({
+  logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
+}));
+
 import type { SnagletAgent } from '@server/services/AgentService';
+import { logger } from '@server/config/logger';
 import type { ToolRow } from '@snaglet/db/tables/tools';
 import {
   isValidToolName,
@@ -7,6 +12,7 @@ import {
 import {
   buildOpenAICompatibleChatCompletionBody,
   collectOpenAICompatibleChatCompletionSSE,
+  callOpenAICompatibleChatCompletions,
 } from '@server/services/ProviderChatService/providers/shared/chat-completions';
 import type { ProviderMessage } from '@server/services/ProviderChatService/types';
 
@@ -197,6 +203,56 @@ describe('buildOpenAICompatibleChatCompletionBody — function-name grammar', ()
   });
 });
 
+describe('chat-completions cache metrics', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    (logger.info as jest.Mock).mockClear();
+  });
+
+  it.each([0, 800, undefined])(
+    'logs reported cache reads of %s without inventing telemetry',
+    async (cached) => {
+      jest.spyOn(global, 'fetch').mockResolvedValue(
+        new Response(
+          sseStream([
+            JSON.stringify({
+              choices: [],
+              usage: {
+                prompt_tokens: 1000,
+                completion_tokens: 20,
+                ...(cached !== undefined
+                  ? { prompt_tokens_details: { cached_tokens: cached } }
+                  : {}),
+              },
+            }),
+            '[DONE]',
+          ])
+        )
+      );
+      await callOpenAICompatibleChatCompletions({
+        url: 'https://provider.example/v1/chat/completions',
+        providerLabel: 'test',
+        errorLabel: 'Test',
+        agent: { ...agent, id: 'test-agent', name: 'Test Agent' },
+        headers: {},
+        messages: [],
+        options: { threadId: 'test-thread' },
+      });
+      const lines = (logger.info as jest.Mock).mock.calls
+        .map(([line]) => String(line))
+        .filter((line) => line.includes('[cache_metrics]'));
+      if (cached === undefined) {
+        expect(lines).toHaveLength(0);
+      } else {
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('thread_id=test-thread');
+        expect(lines[0]).toContain(`input=${1000 - cached} cache_read=${cached}`);
+        expect(lines[0]).toContain(`hit_ratio=${(cached / 1000).toFixed(3)}`);
+      }
+    }
+  );
+});
+
 describe('collectOpenAICompatibleChatCompletionSSE — inbound name resolution', () => {
   it('maps the sanitized name the model echoes back to the real tool id', async () => {
     const { sanitizer } = buildOpenAICompatibleChatCompletionBody({
@@ -321,7 +377,7 @@ describe('collectOpenAICompatibleChatCompletionSSE — cache-read usage parsing'
     expect(result.usage?.cacheReadTokens).toBeUndefined();
   });
 
-  it('reports cached_tokens: 0 as undefined (cold cache, indistinguishable from unreported)', async () => {
+  it('preserves a reported cold cache as zero', async () => {
     const stream = sseStream([
       JSON.stringify({
         choices: [],
@@ -334,7 +390,7 @@ describe('collectOpenAICompatibleChatCompletionSSE — cache-read usage parsing'
       '[DONE]',
     ]);
     const result = await collectOpenAICompatibleChatCompletionSSE(stream);
-    expect(result.usage?.cacheReadTokens).toBeUndefined();
+    expect(result.usage?.cacheReadTokens).toBe(0);
   });
 });
 

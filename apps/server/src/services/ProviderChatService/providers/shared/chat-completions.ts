@@ -299,9 +299,7 @@ export async function collectOpenAICompatibleChatCompletionSSE(
         const promptDetails = usage.prompt_tokens_details as Record<string, unknown> | undefined;
         const cachedRaw = promptDetails?.cached_tokens ?? usage.prompt_cache_hit_tokens;
         cacheReadTokens =
-          cachedRaw === undefined || cachedRaw === null
-            ? cacheReadTokens
-            : Number(cachedRaw) || undefined;
+          cachedRaw === undefined || cachedRaw === null ? cacheReadTokens : Number(cachedRaw);
         onUsage?.({ inputTokens, outputTokens, cacheReadTokens });
       }
     }
@@ -386,14 +384,9 @@ export async function callOpenAICompatibleChatCompletions({
     options?.onStreamActivity
   );
 
-  // Same line shape as the anthropic/gemini providers so log tooling parses
-  // all of them. `input=` is fresh-only there; `prompt_tokens` here is
-  // INCLUSIVE of cached reads, so subtract to match. Only log when the
-  // provider actually reported cache activity — an all-zero line for
-  // providers that never report caching (Together, Ollama…) would be noise
-  // implying "0% hit rate" where the truth is "not reported".
-  const read = result.usage?.cacheReadTokens ?? 0;
-  if (read > 0) {
+  // Preserve reported misses while keeping providers without cache telemetry silent.
+  const read = result.usage?.cacheReadTokens;
+  if (read !== undefined) {
     const totalIn = result.usage?.inputTokens ?? 0;
     const fresh = Math.max(0, totalIn - read);
     const hitRatio = totalIn > 0 ? read / totalIn : 0;

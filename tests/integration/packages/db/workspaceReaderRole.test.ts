@@ -220,6 +220,7 @@ describe('snaglet_workspace_reader provisioning (shared managed test cluster)', 
     expect(hidden.tables).toEqual([
       'mcp_api_keys',
       'provider_fallback_credentials',
+      'run_provider_replays',
       'socket_sessions',
       'user_provider_credentials',
     ]);

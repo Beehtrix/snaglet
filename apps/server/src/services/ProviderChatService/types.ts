@@ -1,13 +1,29 @@
 import type { ToolRow } from '@snaglet/db/tables/tools';
 
+export interface ResponsesOutputItem {
+  type: string;
+  [key: string]: unknown;
+}
+
+/** Opaque provider state; only the matching Responses endpoint may consume it. */
+export interface ResponsesTurnState {
+  provider: string;
+  model: string;
+  credentialId: string | null;
+  contentHash: string;
+  reasoningTokens: number;
+  items: ResponsesOutputItem[];
+}
+
 export interface TextMessage {
   role: 'user' | 'assistant';
   content: string;
+  responses?: ResponsesTurnState;
   /**
    * Structural marker for the per-turn ephemeral tail (the turn-context
-   * block). These messages are rebuilt every wake and never
-   * persisted/replayed, so a prompt-cache entry that spans them can never match
-   * next run; the durable cache breakpoint must land before them.
+   * block). Each wake appends a fresh note. Completed run snapshots store their
+   * private copy with this flag cleared, so only the current run's note moves
+   * the durable cache breakpoint before it.
    *
    * This flag is the authoritative signal for that placement
    * (applyMessageCacheBreakpoints); sniffing content for sentinel substrings
@@ -132,6 +148,7 @@ export type AssistantTurnBlock =
 interface AssistantToolMessage {
   role: 'assistant';
   content: AssistantTurnBlock[];
+  responses?: ResponsesTurnState;
 }
 
 interface ToolResultMessage {
@@ -153,6 +170,7 @@ export interface ToolCall {
 
 export interface ProviderChatResult {
   reply: string;
+  responses?: ResponsesTurnState;
   toolCalls?: ToolCall[];
   stopReason?: 'end_turn' | 'tool_use' | 'stop' | string;
   /**

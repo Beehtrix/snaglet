@@ -15,6 +15,9 @@ jest.mock('@server/services/ProviderChatService/providers/shared/chat-completion
     usage: {},
   })),
 }));
+jest.mock('@server/services/ProviderChatService/providers/shared/responses-api', () => ({
+  callResponsesEndpoint: jest.fn(async () => ({ reply: 'ok', stopReason: 'end_turn', usage: {} })),
+}));
 
 // Stub secret resolution — pickSecret reaches the credential store (DB).
 jest.mock('@server/services/ProviderChatService/shared', () => ({
@@ -31,6 +34,7 @@ jest.mock('@snaglet/db/tables/providers', () => ({
 
 import type { SnagletAgent } from '@server/services/AgentService';
 import { callOpenAICompatibleChatCompletions } from '@server/services/ProviderChatService/providers/shared/chat-completions';
+import { callResponsesEndpoint } from '@server/services/ProviderChatService/providers/shared/responses-api';
 import { chatMistral } from '@server/services/ProviderChatService/providers/mistral';
 import { chatDeepseek } from '@server/services/ProviderChatService/providers/deepseek';
 import { chatXai } from '@server/services/ProviderChatService/providers/xai';
@@ -87,10 +91,10 @@ describe('OpenAI-compatible provider labels', () => {
   });
 
   it('canonical openai keeps its own labels', async () => {
-    await chatOpenAI(agent, []);
-    const req = lastRequest();
+    await chatOpenAI({ ...agent, provider: 'openai' }, []);
+    expect(callHelper).not.toHaveBeenCalled();
+    const req = (callResponsesEndpoint as jest.Mock).mock.calls[0][0];
     expect(req.providerLabel).toBe('openai');
-    expect(req.errorLabel).toBe('OpenAI');
-    expect(req.url).toBe('https://api.openai.com/v1/chat/completions');
+    expect(req.url).toBe('https://api.openai.com/v1/responses');
   });
 });

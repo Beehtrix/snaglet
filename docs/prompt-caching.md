@@ -34,7 +34,8 @@ Paths below are relative to `apps/server/src/services/` unless they start with `
 - Replay (`SocketService/handlers/chatPhases/replayAssembly.ts`) places each message by when it was
   written, so nothing lands mid-history.
 - The turn-context message (`SystemPromptComposer/composeTurnContextTail.ts`) carries coordinates,
-  project scope, recalled memories and similar per-turn notes. It is never stored or replayed.
+  project scope, recalled memories and similar per-turn notes. Completed run snapshots retain
+  their private copy alongside the original tool exchanges for replay on every provider.
 
 ## Where the cache breakpoints go
 
@@ -56,7 +57,18 @@ Anthropic (`ProviderChatService/providers/anthropic.ts`, `anthropicMessagePrep.t
   line (`ProviderChatService/shared.ts`).
 
 OpenAI (`ProviderChatService/providers/shared/promptCacheKey.ts`): the key is a hash of the agent
-id, so an agent's threads share one warm cache.
+id, shared across its threads. The API provider uses implicit caching without explicit
+breakpoints. Codex sign-in uses a hash of the agent and thread as both `prompt_cache_key` and
+the `session-id` header, keeping that conversation together.
+
+Both official OpenAI paths use Responses with `store: false` and request encrypted reasoning.
+They preserve complete output items, including reasoning, assistant phase, tool-call IDs and
+argument text. `run_provider_replays` stores each run's private context and exact tool results;
+completed runs replay that snapshot while it fits the replay budget. The table is unavailable
+to agent SQL and ordinary activity views. Encrypted content is redacted from provider payload logs.
+Other providers save the same private run snapshots without opaque thinking or Gemini signatures.
+Structured message content is encoded as text inside the snapshot so JSONB key ordering cannot
+change tool argument strings after a reload. Existing snapshots remain readable.
 
 ## What breaks the cache
 
@@ -70,8 +82,15 @@ Each of these rewrites the prompt from the changed part onward:
 - A history fold or an in-run compaction ([Memories](./memories.md#summaries-and-compaction)). The
   summary replaces the front of the history or run. Tools and system stay cached.
 - Tool-result condensing (`SocketService/handlers/chatHelpers/toolResultCondense.ts`). A re-read of
-  the same target turns the earlier result into a pointer, and under pressure the oldest results
-  are trimmed.
+  the same target turns an earlier result from the current run into a pointer. Earlier runs stay
+  unchanged during duplicate-read cleanup; under memory pressure, their oldest results can still
+  be trimmed.
+- Older runs and runs without a saved snapshot use activity reconstruction: their turn-context note
+  is absent, and reconstructed tool calls and results can differ from their live form. Reuse
+  stops at the first changed part of that run.
+- Native reasoning is dropped after context rewriting or compaction, or when its provider,
+  model or credential differs. An over-budget snapshot falls back to bounded activity
+  reconstruction, so it cannot bypass compaction limits.
 - A model switch or fallback. The new model starts with no cache.
 - Switching an Anthropic agent between an API key and a Claude Code login.
 - A gap between turns longer than the TTL.
@@ -110,7 +129,8 @@ The app has no cache readout. Look here instead:
 
 - The server log (`~/.snaglet/logs/server.log` by default) has a `[cache_metrics]` line per call
   with `input` (uncached), `cache_read`, `cache_creation` and `hit_ratio`. Anthropic and Gemini log
-  every call, chat-completions providers only calls that hit the cache, Responses API calls none.
+  every call. Chat-completions providers log calls with reported cache counts, including zero;
+  providers without cache telemetry stay silent. Responses API calls log every call.
 - A fallback logs `[fallback_cost]` with `est_wasted_cache_tokens`.
 - `runs.cache_read_tokens` and `runs.cache_creation_tokens` hold each run's totals. Only Anthropic
   reports cache writes.
