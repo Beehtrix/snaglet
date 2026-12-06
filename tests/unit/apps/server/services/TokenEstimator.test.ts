@@ -23,15 +23,22 @@ const UNICODE_SAMPLE = 'Tokenization differs across vocabularies — émojis �
 beforeEach(() => {
   resetTokenEstimatorForTests();
   delete process.env.SNAGLET_TIKTOKEN_IDLE_UNLOAD_MS;
+  delete process.env.SNAGLET_BUNDLED;
 });
 
 afterEach(() => {
   jest.useRealTimers();
   resetTokenEstimatorForTests();
   delete process.env.SNAGLET_TIKTOKEN_IDLE_UNLOAD_MS;
+  delete process.env.SNAGLET_BUNDLED;
 });
 
 describe('estimateTokens — strategy selection', () => {
+  test('a runtime bundled flag does not require a bundle-only loader in source execution', () => {
+    process.env.SNAGLET_BUNDLED = '1';
+    expect(estimateTokens('hello world', 'openai', 'gpt-4o')).toBe(2);
+  });
+
   test('openai uses tiktoken o200k_base (exact golden counts)', () => {
     expect(estimateTokens('hello world', 'openai', 'gpt-4o')).toBe(2);
     expect(estimateTokens('The quick brown fox jumps over the lazy dog.', 'openai', 'gpt-4o')).toBe(

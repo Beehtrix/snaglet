@@ -13,7 +13,7 @@
  *     (resolveContextBudget) shaves the declared window further.
  *
  * Tiktoken instances are built lazily and cached — constructing one parses a
- * multi-MB rank table, so it must happen at most once per encoding.
+ * multi-MB rank table, so each encoding stays cached until its idle deadline.
  */
 
 import { createRequire } from 'node:module';
@@ -22,7 +22,8 @@ import { logger } from '@server/config/logger';
 import { IdleUnloader } from './localModels/idleUnload';
 import type { ProviderMessage } from './ProviderChatService';
 
-// Provided by esbuild's CJS-interop banner inside the bundled server.mjs.
+// esbuild folds these literal require calls into lazy rank-table module thunks.
+declare const __SNAGLET_BUNDLED_TOKENIZER__: boolean;
 declare const require: (id: string) => TiktokenBPE;
 
 interface TokenStrategy {
@@ -49,8 +50,8 @@ const tiktokenCache = new Map<TiktokenEncoding, Tiktoken>();
 /**
  * Idle-unload threshold (env `SNAGLET_TIKTOKEN_IDLE_UNLOAD_MS`, default 10 min):
  * after this long without an OpenAI-tokenized estimate, `unloadTiktoken` drops
- * `tiktokenCache` so V8 can GC the ~170-250 MB parsed rank tables. Read
- * per-call so tests can override it without restarting the process.
+ * the parsed encoder maps. Bundled raw rank-table exports remain in their
+ * module thunks. Read per-call so tests can override the threshold.
  */
 const TIKTOKEN_IDLE_UNLOAD_DEFAULT_MS = 10 * 60_000;
 function tiktokenIdleUnloadMs(): number {
@@ -71,7 +72,7 @@ function loadRankTable(encoding: TiktokenEncoding): TiktokenBPE {
   // `require(...)` (__commonJS wrappers) because there is no external
   // node_modules copy of `js-tiktoken`. Outside the bundle, use `createRequire`
   // so rank tables never load at startup and synchronous calls stay synchronous.
-  if (process.env.SNAGLET_BUNDLED === '1') {
+  if (typeof __SNAGLET_BUNDLED_TOKENIZER__ !== 'undefined' && __SNAGLET_BUNDLED_TOKENIZER__) {
     return encoding === 'o200k_base'
       ? require('js-tiktoken/ranks/o200k_base')
       : require('js-tiktoken/ranks/cl100k_base');
