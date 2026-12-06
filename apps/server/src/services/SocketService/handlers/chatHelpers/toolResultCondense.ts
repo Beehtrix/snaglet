@@ -22,6 +22,8 @@ import {
 } from '../chatPhases/toolCallTargeting';
 
 export interface CondenseOptions {
+  /** Earlier runs keep their cached prefix during supersede dedup; pressure shedding still applies. */
+  currentRunBoundary?: number;
   /** Per-result floor: results at/below this length are never condensed. */
   minChars?: number;
   /**
@@ -40,8 +42,8 @@ export interface CondenseOptions {
  * Iteration-level tool-result retention for the next API call. Only rewrites
  * tool_result content in a copy; never summarizes or reorders turns (that is
  * ContextWindowService.compressMessages). Tier 1 lives in toolDispatch.
- *  - Tier 2, supersede dedup (always on, lossless): when a later read covers an
- *    earlier read of the same target, the earlier copy becomes a one-line pointer.
+ *  - Tier 2, supersede dedup: when a later read covers an earlier read of the same
+ *    target in the current run, the earlier copy becomes a one-line pointer.
  *    A read after a write of that target never supersedes the pre-write copy.
  *  - Tier 3, pressure shedding: only above `toolBulkBudget`, head+tail the oldest
  *    unique results, sparing each target's newest copy and the latest tool_result.
@@ -164,8 +166,9 @@ export function condenseProcessedToolResults(
           (subject !== null && w.scope.scope === 'subject' && w.scope.subject === subject))
     );
 
-  // Tier 2: supersede dedup (always on).
+  // Earlier runs must stay unchanged for later iterations to reuse their cached prefix.
   for (const a of copies) {
+    if (a.msgIdx < (options.currentRunBoundary ?? 0)) continue;
     if (a.isError || !a.processed || a.msgIdx === lastToolResultIdx) continue;
     const supersededBy = copies.find(
       (b) =>

@@ -53,6 +53,7 @@ import { estimateSessionTokens } from '@server/services/TokenEstimator';
 import { drainToolLoopMidRunMessages } from './midRunMessages';
 import { isOutputLimitStop, OUTPUT_LIMIT_CONTINUE_PROMPT } from './outputLimit';
 import { requestMaxOutputTokens } from '@server/services/ContextWindowService';
+import { buildProviderReplaySnapshot } from './providerReplaySnapshot';
 import {
   buildAssistantContentBlocks,
   buildCutOffTurnBlocks,
@@ -286,6 +287,7 @@ export async function runAgentTurnLoop(
         const modelCandidate = modelCandidates[attemptIndex]!;
         let runId: string | null = null;
         let latestThinking = '';
+        let providerReplaySaved = false;
         // Accumulators hoisted so the catch handler can record partial usage on failure.
         // `totalInputTokens` is deliberately the last call's prompt size (see the
         // assignment below); the run's billed input lives on the token meter.
@@ -888,6 +890,20 @@ export async function runAgentTurnLoop(
                 result.toolCalls.length === 0 ||
                 result.stopReason !== 'tool_use');
 
+            const responseMessage: ProviderMessage = {
+              role: 'assistant',
+              content: buildAssistantContentBlocks(result),
+              ...(result.responses ? { responses: result.responses } : {}),
+            };
+            const saveProviderReplay = async (tail: ProviderMessage[]): Promise<void> => {
+              if (!runId) return;
+              const replay = buildProviderReplaySnapshot(messagesForAgent, tail);
+              if (replay || providerReplaySaved) {
+                await Runs.saveProviderReplay(runId, replay ?? []);
+                providerReplaySaved = Boolean(replay);
+              }
+            };
+
             // Persist this iteration's spoken text as a first-class assistant
             // message row. A mention that appears only in private reasoning
             // summons no one — agents must say the summon out loud. The
@@ -972,8 +988,14 @@ export async function runAgentTurnLoop(
                 maxOutputTokens: requestMaxOutputTokens(budget),
               });
               const cutOffTurn = keepThinking(buildCutOffTurnBlocks(result));
-              if (cutOffTurn.length > 0) {
-                agentMessages.push({ role: 'assistant', content: cutOffTurn } as Message);
+              if (cutOffTurn.length > 0 || (result.responses && !result.toolCalls?.length)) {
+                agentMessages.push({
+                  role: 'assistant',
+                  content: cutOffTurn,
+                  ...(!result.toolCalls?.length && result.responses
+                    ? { responses: result.responses }
+                    : {}),
+                } as Message);
               }
               agentMessages.push({
                 role: 'user',
@@ -990,6 +1012,7 @@ export async function runAgentTurnLoop(
 
             // If no tool calls, we're done
             if (isTerminalIteration) {
+              await saveProviderReplay([responseMessage]);
               await handleFinalReply({
                 deps,
                 shared,
@@ -1037,7 +1060,11 @@ export async function runAgentTurnLoop(
 
             // Model requested tool use — build assistant message with content blocks
             const assistantContent = keepThinking(buildAssistantContentBlocks(result));
-            agentMessages.push({ role: 'assistant', content: assistantContent } as Message);
+            agentMessages.push({
+              role: 'assistant',
+              content: assistantContent,
+              ...(result.responses ? { responses: result.responses } : {}),
+            } as Message);
 
             // Dropping into silent tool execution: release the floor immediately
             // so a parked peer may generate while this agent works —
@@ -1075,6 +1102,7 @@ export async function runAgentTurnLoop(
               contextBudget: promptBudget,
             });
             latestThinking = toolDispatchResult.latestThinking;
+            await saveProviderReplay([responseMessage, agentMessages[agentMessages.length - 1]]);
             // The advertised tools never change mid-run: a tool fetched with
             // tool(op:schema) arrives as that call's result and is invoked
             // through the `action` gateway, so the cached prefix (tools,

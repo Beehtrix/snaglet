@@ -36,6 +36,15 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Failed voice downloads keep their error message and Retry button visible.
 - File preview errors explain unavailable, inaccessible and oversized files, and failed clipboard copies show a message.
+- Completed runs on every provider retain their private context note and original tool exchanges
+  across messages and reloads, preserving prompt-cache reuse at the start of the next run.
+- Streaming voice replies keep their message ID association when persistence finishes before
+  the first audio frame, so playback and interruption tracking resolve the saved message.
+- Re-reading a file in a later message preserves earlier runs during duplicate-read cleanup,
+  improving prompt cache reuse.
+- Codex sign-in and OpenAI API keys preserve native reasoning between tool calls and across
+  reloads. OpenAI API keys use Responses, supporting reasoning models with tools. Private run
+  snapshots preserve context and tool IDs for cache reuse; compaction drops incompatible state.
 - Canceling a project-folder backfill stops the job promptly, skips remaining chunks and files,
   and keeps completed file embeddings.
 - Project-folder embedding backfills activate the status bar indicator through scanning and embedding,
@@ -54,6 +63,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A long thread no longer gets stuck when the model rejects a message as too long. Snaglet now
   compacts the thread's history and sends the message again, once. If it still does not fit, the
   error says the thread is too large and what you can do.
+- A Backups pane left open now comes back as Backups when the app reloads. It used to reopen as
+  Embeddings.
 
 ## [1.0.1] - 2026-12-01
 

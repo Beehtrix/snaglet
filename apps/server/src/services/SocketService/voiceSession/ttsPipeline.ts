@@ -99,6 +99,8 @@ function wake(job: StreamingJob): void {
 function enqueueIfReady(job: StreamingJob): void {
   if (job.enqueued || job.pending.length === 0) return;
   job.enqueued = true;
+  // Persistence can reconcile this id before asynchronous synthesis produces its first frame.
+  addSynthesizedMs(job.syntheticId, 0);
   enqueueUtterance(job.threadId, {
     utteranceId: job.syntheticId,
     agentId: job.agentId,
