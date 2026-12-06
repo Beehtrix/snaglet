@@ -889,15 +889,6 @@ export const threadsApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ agentId }),
     }),
-  /**
-   * Server-side in-flight check for the per-agent compact endpoint. Used by
-   * ContextWindowPanel on remount so the button still shows "Compacting…"
-   * if the user navigated away while a click was in progress.
-   */
-  getCompactStatus: (threadId: string, agentId: string) =>
-    fetchData<{ compacting: boolean; since: string | null }>(
-      getApiUrl(`/threads/${threadId}/compact-status?agentId=${encodeURIComponent(agentId)}`)
-    ),
 
   /** Update a message's content (e.g. checkbox toggle autosave). */
   updateMessageContent: (threadId: string, messageId: string, content: string) =>

@@ -87,7 +87,7 @@ const STATUS_CLASS: Record<CompactAgentStatus, string> = {
  * "Compress all" panel for the thread settings → Context tab.
  *
  * Reuses the existing per-agent compaction op (`threadsApi.compactAgent`,
- * the same call `ContextWindowPanel`'s per-agent Compact button fires) and
+ * the same call the Compact button in an agent's popover fires) and
  * fans it out across every agent participant in the thread — sequentially,
  * with a small per-agent progress list. A confirmation dialog fronts the
  * sweep because it rewrites every agent's context; the trigger is disabled

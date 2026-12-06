@@ -21,6 +21,11 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- An agent's popover above the composer opens on its context use (click it for the token
+  breakdown) with **Compact**, then **Provider** and **Model** dropdowns that save as soon as a
+  model is picked, then one line for the summary model. Instructions, budget, tool access and
+  **Remove from thread** are under **More settings**. A compacting agent's avatar shows a moving
+  ring and a "compacting" bubble.
 - A thread's project, its working folder and **Clear** are on the right of the thread's top bar. Thread settings no longer has a Folder tab, a project picker in General, or a Clear control in Maintenance.
 - Thread settings no longer has an **Agents** tab, and a home thread no longer has a **Settings**
   button: per-agent settings are on the agent's avatar above the composer.

@@ -7,7 +7,6 @@ import type { ThreadParticipant } from '@desktop/utils/api';
 import { AgentDetail } from './AgentDetail';
 
 const api = vi.hoisted(() => ({
-  setParticipantModel: vi.fn(),
   removeParticipant: vi.fn(),
   updateParticipantOverrides: vi.fn(),
 }));
@@ -27,15 +26,6 @@ vi.mock('@desktop/features/rich-markdown/workspace-editor/index.js', () => ({
 }));
 vi.mock('@desktop/components/ToolAccessEditor/index.js', () => ({
   ToolAccessEditor: () => null,
-}));
-vi.mock('@desktop/components/AgentModelEditor/index.js', () => ({
-  AgentModelEditor: () => null,
-}));
-vi.mock('@desktop/components/AgentConfigCard/index.js', () => ({
-  ContextWindowPanel: () => null,
-}));
-vi.mock('./ThreadUtilityModelOverride', () => ({
-  ThreadUtilityModelOverride: () => null,
 }));
 
 const AGENT: SnagletAgent = {

@@ -1,6 +1,7 @@
 /**
  * The avatar row above the composer: one avatar per agent with its context
- * ring, the popover each opens, the add chip and "Remove from thread".
+ * ring and compacting sign, the popover each opens, the add chip and
+ * "Remove from thread".
  */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -57,16 +58,12 @@ vi.mock('@desktop/components/BudgetControl/BudgetControl.js', () => ({
 vi.mock('@desktop/components/ToolAccessEditor/index.js', () => ({
   ToolAccessEditor: () => null,
 }));
-vi.mock('@desktop/components/AgentConfigCard/index.js', () => ({
-  ContextWindowPanel: () => null,
-}));
-vi.mock('@desktop/components/AgentModelEditor/index.js', () => ({
-  AgentModelEditor: () => <button type="button">Model control</button>,
-}));
 vi.mock('@desktop/components/ExportButton', () => ({ ExportButton: () => null }));
-vi.mock('../settings/ThreadUtilityModelOverride', () => ({
-  ThreadUtilityModelOverride: () => null,
+vi.mock('@desktop/components/ModelSelector/ModelSelector', () => ({
+  refreshModelData: vi.fn(),
+  useModelData: () => ({ providers: [], models: [], credentials: [], loading: false }),
 }));
+vi.mock('./SummaryModel', () => ({ SummaryModel: () => null }));
 vi.mock('../settings/AgentThreadMemoriesPanel', () => ({
   AgentThreadMemoriesPanel: ({ agentId }: { agentId: string }) => (
     <div data-testid="context-list">{`memories:${agentId}`}</div>
@@ -173,6 +170,51 @@ describe('the avatar row', () => {
     expect(screen.getByRole('button', { name: 'Beta, 80% of context used' })).toBeInTheDocument();
   });
 
+  it('counts a new summary at once when a compaction ends', async () => {
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+    await screen.findByRole('button', { name: 'Alpha, 42% of context used' });
+
+    api.threads.getContextUsage.mockResolvedValue({ percent: 12 });
+    act(() => {
+      for (const listener of ws.listeners) {
+        listener({
+          type: 'socket:thread:compact:complete',
+          payload: { threadId: THREAD_ID, agentId: 'a1' },
+        });
+      }
+    });
+
+    expect(await screen.findByRole('button', { name: 'Alpha, 12% of context used' })).toBeVisible();
+    expect(api.threads.getContextUsage).toHaveBeenLastCalledWith(THREAD_ID, 'a1', {
+      applySummary: 'force',
+    });
+    expect(screen.getByRole('button', { name: 'Beta, 80% of context used' })).toBeInTheDocument();
+  });
+
+  it('marks the avatar of an agent that is compacting, and its Compact button', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <ThreadAvatars threadId={THREAD_ID} agentStatuses={new Map([['a2', 'compacting']])} />
+    );
+    const alpha = await avatar('Alpha');
+    const beta = await avatar('Beta');
+
+    expect(beta).toHaveAttribute('data-compacting', 'true');
+    expect(alpha).not.toHaveAttribute('data-compacting');
+    const sign = screen.getByRole('status');
+    expect(sign).toHaveTextContent('compacting');
+    expect(beta.parentElement).toContainElement(sign);
+
+    await user.click(beta);
+    expect(screen.getByRole('button', { name: 'Compacting…' })).toBeDisabled();
+
+    // Another status is not a compaction.
+    rerender(<ThreadAvatars threadId={THREAD_ID} agentStatuses={new Map([['a2', 'typing']])} />);
+    expect(beta).not.toHaveAttribute('data-compacting');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Compact' })).toBeEnabled();
+  });
+
   it('reloads when the thread’s agents change, keeping an open popover', async () => {
     const { rerender } = render(
       <ThreadAvatars threadId={THREAD_ID} participantAgentIds={['a1', 'a2']} />
@@ -205,7 +247,7 @@ describe('an agent’s popover', () => {
     expect(alpha).toHaveAttribute('aria-expanded', 'true');
     expect(within(dialog).getByRole('heading', { name: 'Alpha' })).toBeInTheDocument();
     expect(within(dialog).getByText('Researcher')).toBeInTheDocument();
-    expect(within(dialog).getByRole('heading', { name: 'Model' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('group', { name: 'Model' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Settings' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -232,7 +274,7 @@ describe('an agent’s popover', () => {
 
     await user.click(alpha);
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Model control' }));
+    await user.click(within(dialog).getByRole('button', { name: 'More settings' }));
     await user.keyboard('{Escape}');
     expect(popover('Alpha')).toBeNull();
     expect(alpha).toHaveFocus();
@@ -270,13 +312,13 @@ describe('an agent’s popover', () => {
     expect(screen.getByTestId('context-list')).toHaveTextContent('summaries:a2:');
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     expect(screen.queryByTestId('context-list')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Model' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Model' })).toBeInTheDocument();
   });
 
   it('opens for a deep-linked agent, on the list a memory or summary link names', async () => {
     const { rerender } = render(<ThreadAvatars threadId={THREAD_ID} focusAgentId="a2" />);
     expect(await screen.findByRole('dialog', { name: 'Beta in this thread' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Model' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Model' })).toBeInTheDocument();
 
     rerender(<ThreadAvatars threadId={THREAD_ID} focusAgentId="a1" focusSummaryId="s1" />);
     expect(await screen.findByRole('dialog', { name: 'Alpha in this thread' })).toBeInTheDocument();
@@ -404,6 +446,7 @@ describe('"Remove from thread"', () => {
       />
     );
     await user.click(await avatar('Alpha'));
+    await user.click(screen.getByRole('button', { name: 'More settings' }));
 
     await user.click(screen.getByRole('button', { name: 'Remove from thread' }));
     expect(api.threads.removeParticipant).not.toHaveBeenCalled();
@@ -428,6 +471,7 @@ describe('"Remove from thread"', () => {
     api.threads.removeParticipant.mockResolvedValue(undefined);
     render(<ThreadAvatars threadId={THREAD_ID} />);
     await user.click(await avatar('Alpha'));
+    await user.click(screen.getByRole('button', { name: 'More settings' }));
     await user.click(screen.getByRole('button', { name: 'Remove from thread' }));
     await user.click(screen.getByRole('button', { name: 'Confirm remove' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Alpha,/ })).toBeNull());
@@ -438,7 +482,8 @@ describe('"Remove from thread"', () => {
     const user = userEvent.setup();
     render(<ThreadAvatars threadId={THREAD_ID} canAdd={false} canRemove={false} />);
     await user.click(await avatar('Alpha'));
-    await screen.findByRole('heading', { name: 'Model' });
+    await user.click(screen.getByRole('button', { name: 'More settings' }));
+    expect(screen.getByRole('heading', { name: 'Budget' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove from thread' })).toBeNull();
   });
 });

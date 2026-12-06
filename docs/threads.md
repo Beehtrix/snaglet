@@ -43,8 +43,16 @@ confirm.
 
 - Each agent in the thread has an avatar above the composer. The ring around it shows how much of
   the agent's context window is in use, and changes colour from 80%.
-- Click an avatar for the agent's model, tools and instructions in this thread, its memories and
-  summaries (see [Memories](./memories.md)), and **Remove from thread**.
+- While an agent is compacting, its ring shows a moving arc and a "compacting" bubble sits above
+  the avatar.
+- Click an avatar for the agent's settings in this thread, its memories and its summaries (see
+  [Memories](./memories.md)). The settings page shows, in order:
+  - the share of the context window in use (click it for the token breakdown) and **Compact**,
+    which summarizes the agent's older messages now;
+  - **Provider** and **Model** for this thread. Picking a model saves it. A note says **Agent
+    default** or **Changed for this thread**, with **Back to default**;
+  - one line naming the model that writes its summaries, with **Change**;
+  - **More settings**: instructions, budget, tool access, skills and **Remove from thread**.
 - The **+** chip beside the avatars adds an agent. A DM shows its agent's avatar, with no way to add
   or remove one.
 

@@ -2,11 +2,10 @@
  * The avatar popover in a subagent helper's thread. `GET /api/agents` leaves
  * helpers out, so the helper is read by id and gets the popover a regular
  * agent gets (Model with its start model as the default, Summary model,
- * Thread instructions, the Settings/Memories/Summaries switch), labeled as
- * its orchestrator's subagent. Its thread offers no add chip, and the
+ * its instructions under "More settings", the Settings/Memories/Summaries
+ * switch), labeled as its orchestrator's subagent. Its thread offers no add chip, and the
  * helper has no "Remove from thread".
  */
-import type { ReactNode } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,54 +79,27 @@ vi.mock('@desktop/components/BudgetControl/BudgetControl.js', () => ({
 vi.mock('@desktop/components/ToolAccessEditor/index.js', () => ({
   ToolAccessEditor: () => <div data-testid="tool-access-editor">Tool access</div>,
 }));
-vi.mock('@desktop/components/AgentConfigCard/index.js', () => ({
-  ContextWindowPanel: () => null,
+vi.mock('@desktop/components/ModelSelector/ModelSelector', () => ({
+  refreshModelData: vi.fn(),
+  useModelData: () => ({
+    providers: [{ id: 'provider-a', name: 'Provider A', primaryCredentialId: 'cred-a' }],
+    models: [
+      { id: 'm1', providerId: 'provider-a', modelId: 'model-a' },
+      { id: 'm2', providerId: 'provider-a', modelId: 'model-b' },
+    ],
+    credentials: [{ id: 'cred-a', providerId: 'provider-a', label: 'Key' }],
+    loading: false,
+  }),
 }));
-
-interface EditorValue {
-  providerId: string | null;
-  modelId: string | null;
-  credentialId: string | null;
-}
-
-vi.mock('@desktop/components/AgentModelEditor/index.js', () => ({
-  AgentModelEditor: ({
-    value,
-    fallback,
-    onSave,
-  }: {
-    value: EditorValue;
-    fallback: EditorValue;
-    onSave: (next: EditorValue) => Promise<void>;
-    headerSlot?: ReactNode;
-  }) => (
-    <div>
-      <span data-testid="model-value">{`${value.providerId}/${value.modelId}`}</span>
-      <span data-testid="model-default">{`${fallback.providerId}/${fallback.modelId}`}</span>
-      <button
-        type="button"
-        onClick={() =>
-          void onSave({ providerId: 'provider-a', modelId: 'model-b', credentialId: null })
-        }
-      >
-        Save
-      </button>
-    </div>
-  ),
-}));
-
-vi.mock('../settings/ThreadUtilityModelOverride', () => ({
-  ThreadUtilityModelOverride: ({
+vi.mock('./SummaryModel', () => ({
+  SummaryModel: ({
     agentId,
-    agentModel,
+    chatModel,
   }: {
     agentId: string;
-    agentModel: { providerId: string | null; modelId: string | null };
+    chatModel: { providerId: string | null; modelId: string | null };
   }) => (
-    <section>
-      <h4>Summary model</h4>
-      <span data-testid="summary-model">{`${agentId}: ${agentModel.providerId}/${agentModel.modelId}`}</span>
-    </section>
+    <span data-testid="summary-model">{`${agentId}: ${chatModel.providerId}/${chatModel.modelId}`}</span>
   ),
 }));
 
@@ -169,13 +141,6 @@ const HELPER = agent({
   parentAgentId: ORCH_ID,
 });
 
-/** The Model section, whose tag says `default` or `overridden`. */
-function modelSection(): HTMLElement {
-  const section = screen.getByRole('heading', { name: 'Model' }).closest('section');
-  if (!section) throw new Error('Model section not found');
-  return section;
-}
-
 function participant(agentId: string): ThreadParticipant {
   return {
     id: `participant-${agentId}`,
@@ -214,6 +179,15 @@ async function openPopover(name: string, props: { canAdd?: boolean } = {}): Prom
   await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name},`) }));
   await screen.findByRole('dialog', { name: `${name} in this thread` });
 }
+
+/** The same, with the rest of the agent's thread settings shown. */
+async function openMoreSettings(name: string, props: { canAdd?: boolean } = {}): Promise<void> {
+  await openPopover(name, props);
+  await userEvent.click(screen.getByRole('button', { name: 'More settings' }));
+}
+
+const modelSelect = () =>
+  within(screen.getByRole('group', { name: 'Model' })).getByRole('combobox', { name: 'Model' });
 
 describe('the Memories tab', () => {
   it('counts the proposals waiting in this thread in its accessible name', async () => {
@@ -258,22 +232,22 @@ describe("the avatar popover in a subagent's thread", () => {
     expect(screen.getByText("Test Agent A's subagent")).toBeInTheDocument();
 
     // Model: no override yet, and its default is the model it was started on.
-    expect(within(modelSection()).getByText('default')).toBeInTheDocument();
-    expect(screen.getByTestId('model-value')).toHaveTextContent('null/null');
-    expect(screen.getByTestId('model-default')).toHaveTextContent('provider-a/model-a');
+    expect(screen.getByText('Agent default')).toBeInTheDocument();
+    expect(modelSelect()).toHaveValue('model-a');
     // Summary model, for this helper on its effective model.
-    expect(screen.getByRole('heading', { name: 'Summary model' })).toBeInTheDocument();
     expect(screen.getByTestId('summary-model')).toHaveTextContent(
       `${HELPER_ID}: provider-a/model-a`
     );
-    // Its instructions: the helper's only thread, so not "Thread instructions".
-    expect(screen.getByRole('button', { name: 'Instructions, None' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /thread instructions/i })).toBeNull();
     for (const tab of ['Settings', 'Memories', 'Summaries']) {
       expect(screen.getByRole('button', { name: tab })).toBeInTheDocument();
     }
     // Proposals live at the top of the Memories list: no tab of their own.
     expect(screen.queryByRole('button', { name: /^Proposed/ })).toBeNull();
+
+    // Its instructions: the helper's only thread, so not "Thread instructions".
+    await userEvent.click(screen.getByRole('button', { name: 'More settings' }));
+    expect(screen.getByRole('button', { name: 'Instructions, None' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /thread instructions/i })).toBeNull();
 
     // Nothing that would orphan the helper or crowd its thread.
     expect(screen.queryByRole('button', { name: 'Remove from thread' })).toBeNull();
@@ -285,21 +259,22 @@ describe("the avatar popover in a subagent's thread", () => {
     api.threads.listParticipants.mockResolvedValue([participant(HELPER_ID)]);
     api.agents.get.mockResolvedValue(HELPER);
     api.threads.setParticipantModel.mockImplementation(
-      async (_threadId: string, agentId: string, next: EditorValue) => ({
+      async (_threadId: string, agentId: string, next: Partial<ThreadParticipant>) => ({
         ...participant(agentId),
         ...next,
       })
     );
 
     await openPopover('Test Helper', { canAdd: false });
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.selectOptions(modelSelect(), 'model-b');
 
     expect(api.threads.setParticipantModel).toHaveBeenCalledWith(THREAD_ID, HELPER_ID, {
       providerId: 'provider-a',
       modelId: 'model-b',
-      credentialId: null,
+      credentialId: 'cred-a',
+      disableFallback: false,
     });
-    await waitFor(() => expect(within(modelSection()).getByText('overridden')).toBeInTheDocument());
+    expect(await screen.findByText('Changed for this thread')).toBeInTheDocument();
     expect(screen.getByTestId('summary-model')).toHaveTextContent(
       `${HELPER_ID}: provider-a/model-b`
     );
@@ -313,7 +288,7 @@ describe("a subagent's instructions in its popover", () => {
       { ...participant(HELPER_ID), systemPromptAddendum: 'Original instructions.' },
     ]);
     api.agents.get.mockResolvedValue(HELPER);
-    await openPopover('Test Helper', { canAdd: false });
+    await openMoreSettings('Test Helper', { canAdd: false });
     expect(await screen.findByTestId('editor-value')).toHaveTextContent('Original instructions.');
     expect(screen.queryByTestId('tool-access-editor')).not.toBeInTheDocument();
 
@@ -344,7 +319,7 @@ describe("a subagent's instructions in its popover", () => {
     ]);
     api.agents.get.mockResolvedValue(HELPER);
     api.threads.updateParticipantOverrides.mockRejectedValue(new Error('Instructions changed'));
-    await openPopover('Test Helper', { canAdd: false });
+    await openMoreSettings('Test Helper', { canAdd: false });
     await user.click(await screen.findByRole('button', { name: 'Instructions, None' }));
     await screen.findByTestId('editor-value');
     await user.click(screen.getByRole('button', { name: 'Save instructions' }));
@@ -373,7 +348,7 @@ describe("a subagent's instructions in its popover", () => {
       })
     );
 
-    await openPopover('Test Helper', { canAdd: false });
+    await openMoreSettings('Test Helper', { canAdd: false });
 
     const toggle = screen.getByRole('button', { name: 'Instructions, Custom instructions' });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -397,7 +372,7 @@ describe('the avatar popover in a regular thread', () => {
   it('keeps the add chip and "Remove from thread", and reads no agent by id', async () => {
     api.threads.listParticipants.mockResolvedValue([participant(ORCH_ID)]);
 
-    await openPopover('Test Agent A');
+    await openMoreSettings('Test Agent A');
 
     expect(screen.getByRole('heading', { name: 'Test Agent A' })).toBeInTheDocument();
     expect(screen.getByText('Test role')).toBeInTheDocument();

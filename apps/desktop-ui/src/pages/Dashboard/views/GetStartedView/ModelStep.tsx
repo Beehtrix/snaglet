@@ -252,7 +252,6 @@ export const ModelStep: FC<ModelStepProps> = ({
                   credentialId: lead.credentialId ?? null,
                 }}
                 onSave={pick}
-                autosave
               />
             </div>
           </>

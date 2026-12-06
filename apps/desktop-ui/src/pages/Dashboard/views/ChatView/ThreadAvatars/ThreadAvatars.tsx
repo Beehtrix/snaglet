@@ -2,21 +2,22 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type FC }
 import { DmAvatar } from '@desktop/features/dms';
 import type { ThreadParticipant } from '@desktop/utils/api';
 import { getErrorMessage } from '@snaglet/shared/utils';
+import type { AgentStatus } from '../hooks/types';
 import type { AgentEntry } from '../settings/settings-types';
 import { agentEntries, loadThreadAgents } from '../settings/threadAgents';
 import { AddAgentMenu } from './AddAgentMenu';
 import { AgentPopover, agentEntryName, type AgentPopoverView } from './AgentPopover';
-import { useContextPercent } from './useContextPercent';
+import { CONTEXT_WARNING_PERCENT, useContextUsage } from './useContextUsage';
 import styles from './ThreadAvatars.module.scss';
 
-/** At this share of the context window the ring turns to the warning colour. */
-const CONTEXT_WARNING_PERCENT = 80;
 const ADD_MENU = 'add';
 
 interface ThreadAvatarsProps {
   threadId: string;
   /** The thread's agents as the chat stream knows them; a change reloads the row. */
   participantAgentIds?: readonly string[];
+  /** What each agent is doing, as the chat stream reports it; a compacting one says so. */
+  agentStatuses?: ReadonlyMap<string, AgentStatus>;
   /** False in a subagent's thread and in a DM: no agent can join either. */
   canAdd?: boolean;
   /** False in a DM, whose two parties are fixed. */
@@ -38,6 +39,7 @@ interface ThreadAvatarsProps {
 interface AgentAvatarButtonProps {
   threadId: string;
   entry: AgentEntry;
+  compacting: boolean;
   open: boolean;
   onToggle: (agentId: string) => void;
   anchorRef: (agentId: string, element: HTMLButtonElement | null) => void;
@@ -46,6 +48,7 @@ interface AgentAvatarButtonProps {
 const AgentAvatarButton: FC<AgentAvatarButtonProps> = ({
   threadId,
   entry,
+  compacting,
   open,
   onToggle,
   anchorRef,
@@ -53,7 +56,7 @@ const AgentAvatarButton: FC<AgentAvatarButtonProps> = ({
   const { participant, agent } = entry;
   const agentId = participant.agentId;
   const modelKey = `${participant.providerId ?? agent?.provider ?? ''}/${participant.modelId ?? agent?.modelId ?? ''}`;
-  const percent = useContextPercent(threadId, agentId, modelKey);
+  const percent = useContextUsage(threadId, agentId, modelKey)?.percent ?? null;
   const name = agentEntryName(entry);
   const label =
     percent === null
@@ -64,30 +67,43 @@ const AgentAvatarButton: FC<AgentAvatarButtonProps> = ({
   } as CSSProperties;
 
   return (
-    <button
-      ref={(element) => anchorRef(agentId, element)}
-      type="button"
-      className={styles.avatarButton}
-      style={ringStyle}
-      data-warning={percent !== null && percent >= CONTEXT_WARNING_PERCENT ? 'true' : undefined}
-      aria-label={label}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      title={label}
-      onClick={() => onToggle(agentId)}
-    >
-      <span className={styles.avatarFace}>
-        <DmAvatar
-          size={34}
-          party={{
-            kind: 'agent',
-            agentId,
-            cursorSpec: agent?.cursorSpec ?? null,
-            avatarUrl: agent?.avatarUrl ?? null,
-          }}
-        />
-      </span>
-    </button>
+    <span className={styles.avatarSlot}>
+      {compacting && (
+        <span className={styles.thought} role="status">
+          compacting
+          <span className={styles.thoughtDots} aria-hidden>
+            <span />
+            <span />
+            <span />
+          </span>
+        </span>
+      )}
+      <button
+        ref={(element) => anchorRef(agentId, element)}
+        type="button"
+        className={styles.avatarButton}
+        style={ringStyle}
+        data-warning={percent !== null && percent >= CONTEXT_WARNING_PERCENT ? 'true' : undefined}
+        data-compacting={compacting ? 'true' : undefined}
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={label}
+        onClick={() => onToggle(agentId)}
+      >
+        <span className={styles.avatarFace}>
+          <DmAvatar
+            size={34}
+            party={{
+              kind: 'agent',
+              agentId,
+              cursorSpec: agent?.cursorSpec ?? null,
+              avatarUrl: agent?.avatarUrl ?? null,
+            }}
+          />
+        </span>
+      </button>
+    </span>
   );
 };
 
@@ -95,6 +111,7 @@ const AgentAvatarButton: FC<AgentAvatarButtonProps> = ({
 export const ThreadAvatars: FC<ThreadAvatarsProps> = ({
   threadId,
   participantAgentIds,
+  agentStatuses,
   canAdd = true,
   canRemove = true,
   focusAgentId = null,
@@ -247,6 +264,7 @@ export const ThreadAvatars: FC<ThreadAvatarsProps> = ({
           key={entry.participant.agentId}
           threadId={threadId}
           entry={entry}
+          compacting={agentStatuses?.get(entry.participant.agentId) === 'compacting'}
           open={openId === entry.participant.agentId}
           onToggle={toggleAgent}
           anchorRef={setAvatarButton}
@@ -277,6 +295,7 @@ export const ThreadAvatars: FC<ThreadAvatarsProps> = ({
           entry={openEntry}
           view={view}
           onViewChange={setView}
+          compacting={agentStatuses?.get(openEntry.participant.agentId) === 'compacting'}
           canRemove={canRemove}
           focusMemoryId={focusMemoryId}
           focusSummaryId={focusSummaryId}
