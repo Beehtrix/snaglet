@@ -31,6 +31,11 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Workspace embedding backfills appear across open tabs and can be canceled from the Workers
+  controls. Cancel errors stay visible while the job runs.
+- Paging long threads preserves scroll position and restores activity details for messages brought
+  back into view. Trim jumps keep their direction, and completed or interrupted runs retain their
+  final activity steps.
 - Agents on Google Gemini models failed on every run with "Invalid JSON payload received.
   Unknown name "additionalProperties"". Snaglet now sends Gemini tool definitions in the format
   Gemini accepts.

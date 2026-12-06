@@ -28,6 +28,8 @@ pricing" can find a doc that never uses those words.
   is close.
 - **Settings → Embeddings** shows how much is indexed, and lists each table with its
   [**Search by meaning**](./tables.md#search-by-meaning) switch.
+- Workspace backfill progress appears in the Embeddings view and status bar across open tabs.
+  Use **Cancel backfill** in Embeddings or **Cancel** in the Workers popover to stop it.
 - Keyword search uses English word stemming.
 
 ## How it's built
