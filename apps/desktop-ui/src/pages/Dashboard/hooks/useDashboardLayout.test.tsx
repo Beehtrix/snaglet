@@ -746,6 +746,8 @@ describe('useDashboardLayout threads and automations by id', () => {
 
 describe('project settings navigation', () => {
   const projectId = 'container-1111111111111-aaaaaaaaa';
+  const activeSelection = (current: ReturnType<typeof useDashboardLayout>) =>
+    current.activeLeafId ? findLeaf(current.layout, current.activeLeafId)?.selection : null;
   it('opens the project properties with a fresh request on every click and preserves an open project', () => {
     const project: ContainerTreeNode = {
       kind: 'container',
@@ -763,7 +765,7 @@ describe('project settings navigation', () => {
     const { result } = renderHook(() => useDashboardLayout());
     act(() => result.current.openWorkspaceNode(project));
     act(() => result.current.openProjectSettings(projectId));
-    const first = findLeaf(result.current.layout, result.current.activeLeafId!)!.selection;
+    const first = activeSelection(result.current);
     expect(first).toMatchObject({
       kind: 'container',
       container_id: projectId,
@@ -772,7 +774,7 @@ describe('project settings navigation', () => {
       focusRequestId: expect.any(Number),
     });
     act(() => result.current.openProjectSettings(projectId));
-    const second = findLeaf(result.current.layout, result.current.activeLeafId!)!.selection;
+    const second = activeSelection(result.current);
     if (first?.kind !== 'container' || second?.kind !== 'container')
       throw new Error('Expected project selections');
     expect(second.focusRequestId).not.toBe(first.focusRequestId);
@@ -783,7 +785,7 @@ describe('project settings navigation', () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => useDashboardLayout());
     act(() => result.current.openProjectSettings(projectId));
-    expect(findLeaf(result.current.layout, result.current.activeLeafId!)!.selection).toMatchObject({
+    expect(activeSelection(result.current)).toMatchObject({
       kind: 'container',
       container_id: projectId,
       focusTab: 'properties',

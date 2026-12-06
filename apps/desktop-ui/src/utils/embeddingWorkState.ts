@@ -81,7 +81,9 @@ export const embeddingWorkState = {
     if (!item?.canCancel || item.canceling || item.cancelRequested) return;
     const key = `project:${nodeId}`;
     const token = workTokens.get(key);
-    const update = (patch: Partial<EmbedWorkItem>) => {
+    const update = (
+      patch: Partial<Pick<EmbedWorkItem, 'canceling' | 'cancelRequested' | 'cancelError'>>
+    ) => {
       if (workTokens.get(key) !== token) return;
       state = {
         ...state,
@@ -123,7 +125,7 @@ export const embeddingWorkState = {
         setMaintenance(maintenance);
       return maintenance;
     } catch (err) {
-      console.debug('[embeddingWorkState] refreshMaintenance failed', err);
+      console.debug('[embeddingWorkState] refreshMaintenance failed', getErrorMessage(err));
       return null;
     }
   },
