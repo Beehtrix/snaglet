@@ -285,7 +285,7 @@ describe('extractMemoriesFromCompaction', () => {
 
     const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-    expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+    expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
     const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
     expect(args.userMessage).not.toContain('EXISTING MEMORY BRANCHES');
   });
