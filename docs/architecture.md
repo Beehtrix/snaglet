@@ -68,6 +68,10 @@ Node server on a loopback port with session tokens. It strips inherited database
 the environment can never point a user's app at other data. When `/health` answers, it opens the
 UI with the API address and token.
 
+A kernel-held exclusive lock on `<SNAGLET_HOME>/data.lock` prevents concurrent ownership.
+The PID stored in that file is diagnostic metadata; an unlocked record is safe to replace,
+even when its PID belongs to a live process. The kernel releases the lock if the shell crashes.
+
 The shell never kills a slow server, because a large database upgrade can take minutes. On quit
 it asks the server to shut down, waits for Node to exit, then stops the PostgreSQL cluster it owns
 and releases the lock. Server logs are in `<SNAGLET_HOME>/logs/server.log`; the server's raw console

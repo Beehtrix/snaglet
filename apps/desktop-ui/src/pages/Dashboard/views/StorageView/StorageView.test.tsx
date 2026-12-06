@@ -6,10 +6,10 @@
  * tests pin the exact method names, so a call to a missing method fails
  * loudly instead of leaving a dead button.
  */
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageView } from './StorageView';
-import { snagletHomeApi } from '@desktop/utils/api';
+import { snagletHomeApi, type VoiceModelState } from '@desktop/utils/api';
 import { socketClient } from '@desktop/socket';
 
 const featureFlagState = vi.hoisted(() => ({ enabled: true }));
@@ -582,6 +582,47 @@ describe('StorageView — storage categories and voice models', () => {
       expect(screen.getByRole('button', { name: 'Retry download' })).toBeTruthy()
     );
     expect(screen.getByText('checksum mismatch')).toBeTruthy();
+  });
+
+  it('keeps a download failure when an earlier status read resolves', async () => {
+    let finishStatus: (state: VoiceModelState) => void = () => undefined;
+    voiceGet.mockReturnValueOnce(new Promise((resolve) => (finishStatus = resolve)));
+    voiceInstall.mockRejectedValueOnce(new Error('checksum mismatch'));
+    await renderSettled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download voice models' }));
+    await screen.findByRole('button', { name: 'Retry download' });
+    await act(async () => finishStatus({ state: 'not-installed' }));
+
+    expect(screen.getByRole('button', { name: 'Retry download' })).toBeVisible();
+    expect(screen.getByText('checksum mismatch')).toBeVisible();
+  });
+
+  it('keeps a download failure when an in-flight status poll resolves', async () => {
+    vi.useFakeTimers();
+    let finishPoll: (state: VoiceModelState) => void = () => undefined;
+    let failInstall: (error: Error) => void = () => undefined;
+    voiceGet
+      .mockResolvedValueOnce({ state: 'not-installed' })
+      .mockReturnValueOnce(new Promise((resolve) => (finishPoll = resolve)));
+    voiceInstall.mockReturnValueOnce(new Promise((_resolve, reject) => (failInstall = reject)));
+    try {
+      await act(async () => render(<StorageView />));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Download voice models' }));
+      });
+      await act(async () => vi.advanceTimersByTime(1_000));
+      expect(voiceGet).toHaveBeenCalledTimes(2);
+      await act(async () => failInstall(new Error('checksum mismatch')));
+      expect(screen.getByRole('button', { name: 'Retry download' })).toBeVisible();
+
+      await act(async () => finishPoll({ state: 'not-installed' }));
+
+      expect(screen.getByRole('button', { name: 'Retry download' })).toBeVisible();
+      expect(screen.getByText('checksum mismatch')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

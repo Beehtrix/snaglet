@@ -1,13 +1,5 @@
-// Composer: a chip-aware chat input (`ChipEditableInput`) with send/stop
-// actions and image attachments. Image `<image id="…"/>` markers are
-// appended to the outgoing text at submit time.
-//
-// File drops use plain HTML5 DnD in the browser and in Tauri on macOS and
-// Linux (main.rs disables Tauri's native drag-drop handler there). Chip
-// drags carry a custom mime type, so the editor handles chips and the wrap
-// handles files. A dropped non-image file is inserted as its absolute path,
-// which the File API never exposes: its bytes are hashed and the Tauri shell
-// finds the matching file on disk (`@desktop/utils/dropPathRecovery`).
+// The browser File API omits absolute paths, so the desktop shell matches
+// dropped files by name, size and sampled content before inserting a file chip.
 
 import { ChipEditableInput } from '@desktop/features/rich-markdown/editor';
 import type { EditorPopoverAnchor } from '@desktop/features/rich-markdown/editor/EditorPopover';
@@ -15,7 +7,9 @@ import { Button } from '@desktop/components';
 import { ComposerNotice, ComposerShell, composerInputClassName } from '@desktop/features/composer';
 import { PaperclipIcon } from '@desktop/components/Icons';
 import { imagesApi } from '@desktop/utils/api';
-import { expandTransclusions } from '@desktop/utils/nodeChip';
+import { pickFileChip } from '@desktop/utils/oneOffFile';
+import { isTauriEnv } from '@desktop/utils/tauriEnv';
+import { expandTransclusions, nodeToChipMarkdown } from '@desktop/utils/nodeChip';
 import { resolveDroppedFilePath } from '@desktop/utils/dropPathRecovery';
 import { normalizeChatComposerMarkdown } from '../chatMarkdown';
 import {
@@ -419,6 +413,15 @@ export const Composer: FC<ComposerProps> = ({
     [setValue]
   );
 
+  const linkSelectedFile = useCallback(async () => {
+    try {
+      const chip = await pickFileChip();
+      if (chip) insertTextIntoComposer(chip);
+    } catch (error) {
+      setFileNotice(getErrorMessage(error));
+    }
+  }, [insertTextIntoComposer]);
+
   // Resolve to the chosen path, or `null` if the user dismissed the picker.
   // Settles from `pendingPathPicker`'s `resolve`, so the caller's loop
   // prompts for one ambiguous file at a time.
@@ -433,19 +436,26 @@ export const Composer: FC<ComposerProps> = ({
   }, []);
 
   // Dropped non-image files: hash each, ask the Tauri shell to recover its
-  // absolute path via Spotlight, and insert it. Sequential, so prompts and
+  // absolute path via Spotlight, and insert it as a file or folder chip. Sequential, so prompts and
   // insertions follow drop order.
   const resolveAndInsertPaths = useCallback(
     async (files: File[], directories: ReadonlySet<File> = new Set()) => {
       for (const file of files) {
-        const result = await resolveDroppedFilePath(file, {
-          isDirectory: directories.has(file),
-        });
+        const isDirectory = directories.has(file);
+        const insertChip = (path: string) =>
+          insertTextIntoComposer(
+            nodeToChipMarkdown({
+              kind: isDirectory ? 'folder' : 'file',
+              id: path,
+              title: file.name,
+            })
+          );
+        const result = await resolveDroppedFilePath(file, { isDirectory });
         if (result.status === 'unique') {
-          insertTextIntoComposer(result.path);
+          insertChip(result.path);
         } else if (result.status === 'ambiguous') {
           const chosen = await promptForPath(result.candidates);
-          if (chosen) insertTextIntoComposer(chosen);
+          if (chosen) insertChip(chosen);
         } else {
           setFileNotice(`Couldn't locate the path for "${file.name}".`);
         }
@@ -625,6 +635,16 @@ export const Composer: FC<ComposerProps> = ({
         actionsTestId="composer-primary-actions"
         leadingActions={
           <>
+            {isTauriEnv() && (
+              <Button
+                variant="ghost"
+                size="md"
+                onClick={() => void linkSelectedFile()}
+                disabled={disabled}
+              >
+                Link file
+              </Button>
+            )}
             <input
               ref={fileInputRef}
               type="file"

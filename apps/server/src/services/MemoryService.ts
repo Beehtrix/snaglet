@@ -405,6 +405,10 @@ export const memoryService = {
     return { status: 'updated', id: existing.id, key: existing.key, content: applied.content };
   },
 
+  async listKeyed(owner: OwnerRef) {
+    return Memories.listKeyed(owner);
+  },
+
   async list(agentId: string, opts?: { limit?: number; offset?: number; threadId?: string }) {
     return Memories.listByAgent(agentId, opts);
   },

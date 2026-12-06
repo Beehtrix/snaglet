@@ -3,9 +3,11 @@ import memoryRecall from '@server/services/ToolService/handlers/memory/memoryRec
 import memoryStore from '@server/services/ToolService/handlers/memory/memoryStore';
 import memoryEdit from '@server/services/ToolService/handlers/memory/memoryEdit';
 import memoryForget from '@server/services/ToolService/handlers/memory/memoryForget';
+import memoryBrowse from '@server/services/ToolService/handlers/memory/memoryBrowse';
 
 const OPS: Record<string, ToolHandler> = {
   search: memoryRecall,
+  browse: memoryBrowse,
   create: memoryStore,
   update: memoryEdit,
   delete: memoryForget,

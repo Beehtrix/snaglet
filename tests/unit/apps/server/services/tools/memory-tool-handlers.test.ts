@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 const storeMemory = jest.fn();
 const recallMemory = jest.fn();
 const forgetMemory = jest.fn();
+const listKeyed = jest.fn();
 const resolveCurrentActorMemberId = jest.fn();
 
 jest.mock('@server/services/MemoryService.js', () => ({
@@ -10,6 +11,7 @@ jest.mock('@server/services/MemoryService.js', () => ({
     store: (...args: unknown[]) => storeMemory(...args),
     recall: (...args: unknown[]) => recallMemory(...args),
     forget: (...args: unknown[]) => forgetMemory(...args),
+    listKeyed: (...args: unknown[]) => listKeyed(...args),
   },
 }));
 
@@ -24,12 +26,14 @@ jest.mock('@server/realtime/actorMember.js', () => ({
 import memoryStoreTool from '@server/services/ToolService/handlers/memory/memoryStore';
 import memoryRecallTool from '@server/services/ToolService/handlers/memory/memoryRecall';
 import memoryForgetTool from '@server/services/ToolService/handlers/memory/memoryForget';
+import memoryBrowseTool from '@server/services/ToolService/handlers/memory/memoryBrowse';
 import { runWithActor } from '@server/realtime/actorContext';
 
 describe('memory_store tool', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     storeMemory.mockResolvedValue({ id: 'memory-1', key: 'project-plan', isDuplicate: false });
+    listKeyed.mockResolvedValue([]);
   });
 
   it('auto-generates a key from content when key is omitted', async () => {
@@ -58,6 +62,56 @@ describe('memory_store tool', () => {
     );
     expect(resolveCurrentActorMemberId).not.toHaveBeenCalled();
     expect(result).toContain("Memory stored: 'ship-provenance-wiring'");
+  });
+
+  it('stores a dotted key in its normalized form', async () => {
+    const result = await memoryStoreTool(
+      { key: 'User.Preferences.Reply Tone', content: 'Plain and short.' },
+      {},
+      { agentId: 'agent-1', threadId: 'thread-1' }
+    );
+
+    expect(storeMemory).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'user.preferences.reply-tone' })
+    );
+    expect(result).toContain("'user.preferences.reply-tone'");
+  });
+
+  it('lists sibling branches of the parent, leaving out the saved key', async () => {
+    listKeyed.mockResolvedValue([
+      { id: 'm1', key: 'user.preferences', content: 'a' },
+      { id: 'm2', key: 'user.interests.music', content: 'b' },
+      { id: 'm3', key: 'user.prefs', content: 'c' },
+    ]);
+
+    const result = await memoryStoreTool(
+      { key: 'user.prefs', content: 'Something.' },
+      {},
+      { agentId: 'agent-1' }
+    );
+
+    expect(result).toBe(
+      "Memory stored: 'user.prefs' (id: memory-1). Also under 'user': user.interests (1), user.preferences (1)."
+    );
+  });
+
+  it('still reports the save when the branch list cannot be read', async () => {
+    listKeyed.mockRejectedValue(new Error('db down'));
+
+    const result = await memoryStoreTool(
+      { key: 'user.prefs', content: 'Something.' },
+      {},
+      { agentId: 'agent-1' }
+    );
+
+    expect(result).toBe("Memory stored: 'user.prefs' (id: memory-1).");
+  });
+
+  it('rejects a key with nothing usable in it, naming the format', async () => {
+    await expect(
+      memoryStoreTool({ key: '!!!', content: 'c' }, {}, { agentId: 'agent-1' })
+    ).rejects.toThrow(/dot-separated path/);
+    expect(storeMemory).not.toHaveBeenCalled();
   });
 
   it('requires agent context when there is no actor at all', async () => {
@@ -97,6 +151,60 @@ describe('memory_store tool', () => {
       )
     ).rejects.toThrow('memory (create) requires agent context');
     expect(storeMemory).not.toHaveBeenCalled();
+  });
+});
+
+describe('memory browse', () => {
+  const memories = [
+    { id: 'm1', key: 'user.preferences.reply-tone', content: 'Plain and short.' },
+    { id: 'm2', key: 'user.preferences.formatting', content: 'No tables in issues.' },
+    { id: 'm3', key: 'user.interests.music', content: 'Ambient while working.' },
+    { id: 'm4', key: 'tools.error', content: 'Shell jobs stop at two hours.' },
+  ];
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    listKeyed.mockResolvedValue(memories);
+  });
+
+  it('lists the top level, showing a lone memory in full and a group as a branch', async () => {
+    const result = await memoryBrowseTool({}, {}, { agentId: 'agent-1' });
+
+    expect(listKeyed).toHaveBeenCalledWith({ agentId: 'agent-1' });
+    expect(result).toBe(['Top level:', 'user  (3 memories)', 'tools  (1 memories)'].join('\n'));
+  });
+
+  it('lists one level under a path', async () => {
+    const result = await memoryBrowseTool({ path: 'User' }, {}, { agentId: 'agent-1' });
+
+    expect(result).toBe(
+      ["Under 'user':", 'user.preferences  (2 memories)', 'user.interests  (1 memories)'].join('\n')
+    );
+  });
+
+  it('shows the memories once a path reaches them', async () => {
+    const result = await memoryBrowseTool({ path: 'user.preferences' }, {}, { agentId: 'agent-1' });
+
+    expect(result).toBe(
+      [
+        "Under 'user.preferences':",
+        '[user.preferences.formatting] No tables in issues.',
+        '[user.preferences.reply-tone] Plain and short.',
+      ].join('\n')
+    );
+  });
+
+  it('says so, with the top level, when nothing is under the path', async () => {
+    const result = await memoryBrowseTool({ path: 'travel' }, {}, { agentId: 'agent-1' });
+
+    expect(result).toBe("Nothing under 'travel'. Top level: user, tools.");
+  });
+
+  it('requires agent context when there is no actor at all', async () => {
+    await expect(memoryBrowseTool({}, {}, {})).rejects.toThrow(
+      'memory (browse) requires agent context'
+    );
+    expect(listKeyed).not.toHaveBeenCalled();
   });
 });
 
