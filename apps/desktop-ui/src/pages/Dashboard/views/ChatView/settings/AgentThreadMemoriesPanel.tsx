@@ -282,7 +282,7 @@ export const AgentThreadMemoriesPanel: FC<AgentThreadMemoriesPanelProps> = ({
           <Modal.Body>
             <pre className={styles.agentsMemoryPreviewContent}>{preview.content}</pre>
             <div className={styles.agentsMemoryPreviewMeta}>
-              Updated {new Date(preview.updatedAt).toLocaleString()}
+              Updated {formatDateTime(preview.updatedAt)}
             </div>
           </Modal.Body>
         </Modal>
