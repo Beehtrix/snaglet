@@ -19,7 +19,7 @@ import { PaperclipIcon } from '@desktop/components/Icons';
 import { imagesApi } from '@desktop/utils/api';
 import { pickFileChip } from '@desktop/utils/oneOffFile';
 import { isTauriEnv } from '@desktop/utils/tauriEnv';
-import { expandTransclusions } from '@desktop/utils/nodeChip';
+import { expandTransclusions, nodeToChipMarkdown } from '@desktop/utils/nodeChip';
 import { resolveDroppedFilePath } from '@desktop/utils/dropPathRecovery';
 import { normalizeChatComposerMarkdown } from '../chatMarkdown';
 import {
@@ -446,19 +446,26 @@ export const Composer: FC<ComposerProps> = ({
   }, []);
 
   // Dropped non-image files: hash each, ask the Tauri shell to recover its
-  // absolute path via Spotlight, and insert it. Sequential, so prompts and
+  // absolute path via Spotlight, and insert it as a file or folder chip. Sequential, so prompts and
   // insertions follow drop order.
   const resolveAndInsertPaths = useCallback(
     async (files: File[], directories: ReadonlySet<File> = new Set()) => {
       for (const file of files) {
-        const result = await resolveDroppedFilePath(file, {
-          isDirectory: directories.has(file),
-        });
+        const isDirectory = directories.has(file);
+        const insertChip = (path: string) =>
+          insertTextIntoComposer(
+            nodeToChipMarkdown({
+              kind: isDirectory ? 'folder' : 'file',
+              id: path,
+              title: file.name,
+            })
+          );
+        const result = await resolveDroppedFilePath(file, { isDirectory });
         if (result.status === 'unique') {
-          insertTextIntoComposer(result.path);
+          insertChip(result.path);
         } else if (result.status === 'ambiguous') {
           const chosen = await promptForPath(result.candidates);
-          if (chosen) insertTextIntoComposer(chosen);
+          if (chosen) insertChip(chosen);
         } else {
           setFileNotice(`Couldn't locate the path for "${file.name}".`);
         }

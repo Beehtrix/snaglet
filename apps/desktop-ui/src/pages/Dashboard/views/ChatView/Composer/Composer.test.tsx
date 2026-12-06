@@ -433,7 +433,7 @@ describe('Composer — image drop', () => {
 });
 
 describe('Composer — non-image drop (Spotlight path-recovery)', () => {
-  it('unique resolution: inserts the absolute path into the composer', async () => {
+  it('unique resolution: inserts a file chip for the absolute path', async () => {
     resolveMock.mockResolvedValue({ status: 'unique', path: '/Users/user/notes.txt' });
     render(<Composer onSubmit={vi.fn()} />);
 
@@ -444,7 +444,9 @@ describe('Composer — non-image drop (Spotlight path-recovery)', () => {
     expect(passedFile.name).toBe('notes.txt');
 
     await waitFor(() =>
-      expect(screen.getByTestId('mock-rich-value').textContent).toBe('/Users/user/notes.txt')
+      expect(screen.getByTestId('mock-rich-value').textContent).toBe(
+        '[notes.txt](file:/Users/user/notes.txt)'
+      )
     );
     expect(uploadMock).not.toHaveBeenCalled();
   });
@@ -464,7 +466,9 @@ describe('Composer — non-image drop (Spotlight path-recovery)', () => {
     fireEvent.mouseDown(optionA);
 
     await waitFor(() =>
-      expect(screen.getByTestId('mock-rich-value').textContent).toBe('/a/notes.txt')
+      expect(screen.getByTestId('mock-rich-value').textContent).toBe(
+        '[notes.txt](file:/a/notes.txt)'
+      )
     );
     expect(screen.queryByRole('option', { name: '/b/notes.txt' })).not.toBeInTheDocument();
   });
@@ -508,12 +512,12 @@ describe('Composer — non-image drop (Spotlight path-recovery)', () => {
     dropFiles([makeFile('it.txt', 'text/plain')]);
 
     await waitFor(() =>
-      expect(screen.getByTestId('mock-rich-value').textContent).toBe('/found/it.txt')
+      expect(screen.getByTestId('mock-rich-value').textContent).toBe('[it.txt](file:/found/it.txt)')
     );
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('a dropped folder is tagged isDirectory and its path is inserted', async () => {
+  it('a dropped folder is tagged isDirectory and inserted as a folder chip', async () => {
     resolveMock.mockResolvedValue({ status: 'unique', path: '/Users/user/Projects/overlay-lab' });
     render(<Composer onSubmit={vi.fn()} />);
 
@@ -525,7 +529,7 @@ describe('Composer — non-image drop (Spotlight path-recovery)', () => {
     expect(options).toEqual({ isDirectory: true });
     await waitFor(() =>
       expect(screen.getByTestId('mock-rich-value').textContent).toBe(
-        '/Users/user/Projects/overlay-lab'
+        '[overlay-lab](folder:/Users/user/Projects/overlay-lab)'
       )
     );
     expect(uploadMock).not.toHaveBeenCalled();
@@ -550,7 +554,7 @@ describe('Composer — non-image drop (Spotlight path-recovery)', () => {
 
     await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(1));
     await waitFor(() =>
-      expect(screen.getByTestId('mock-rich-value').textContent).toBe('/x/doc.pdf')
+      expect(screen.getByTestId('mock-rich-value').textContent).toBe('[doc.pdf](file:/x/doc.pdf)')
     );
   });
 });
