@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FC } from 'react';
+import { useCallback, useEffect, useState, type FC } from 'react';
 import { threadsApi } from '@desktop/utils/api';
-import { emitLibraryEvent, onLibraryEvent } from '@desktop/utils/workspaceEvents';
-import { Button, Select, Stack, Section } from '@desktop/components';
-import { projectOptionLabel, useProjectList } from '@desktop/features/database';
+import { Button, Stack } from '@desktop/components';
 import styles from './ChatSettings.module.scss';
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { CompactAllAgentsPanel } from './CompactAllAgentsPanel';
@@ -17,17 +15,10 @@ interface ContextSectionProps {
   onOpenTrim?: () => void;
 }
 
-/** The thread's project scope as the picker holds it; `null` until the thread has loaded. */
-interface ProjectScope {
-  projectId: string | null;
-}
-
 /**
- * General section (section id `context`): the thread's project, its text
- * size on this device, its system prompt, run-ended notifications, and the
- * conversation limits. The project is re-read whenever the tree is reshaped,
- * so the picker follows the thread; a change applies optimistically and rolls
- * back on failure. The prompt editor saves explicitly (autosave would adopt
+ * General section (section id `context`): the thread's text size on this
+ * device, its system prompt, run-ended notifications, and the conversation
+ * limits. The prompt editor saves explicitly (autosave would adopt
  * the trimmed server value mid-word); an unsaved draft is kept per thread in
  * localStorage.
  */
@@ -35,86 +26,6 @@ export const ContextSection: FC<ContextSectionProps> = ({ threadId, onOpenTrim }
   const [savedValue, setSavedValue] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [nearTrimThreshold, setNearTrimThreshold] = useState(false);
-  const { projects, error: projectsError } = useProjectList();
-  const [scope, setScope] = useState<ProjectScope | null>(null);
-  const [projectSaving, setProjectSaving] = useState(false);
-  const [projectError, setProjectError] = useState<string | null>(null);
-  // The thread this section currently shows; a save that outlives a thread
-  // switch must not write its outcome into the next thread's picker.
-  const threadIdRef = useRef(threadId);
-  threadIdRef.current = threadId;
-
-  useEffect(() => {
-    let canceled = false;
-    let sequence = 0;
-    // A save still pending for the previous thread settles into that
-    // thread's guard (see handleProjectChange), so this thread starts clean.
-    setScope(null);
-    setProjectSaving(false);
-    setProjectError(null);
-
-    const load = () => {
-      const request = ++sequence;
-      threadsApi
-        .get(threadId)
-        .then((thread) => {
-          if (canceled || request !== sequence) return;
-          setScope({ projectId: thread.projectId });
-        })
-        .catch((err: unknown) => {
-          if (canceled || request !== sequence) return;
-          setProjectError(getErrorMessage(err, 'Failed to load thread'));
-        });
-    };
-
-    const unsubscribe = onLibraryEvent((event) => {
-      if (
-        event.type === 'node-moved' ||
-        event.type === 'tree-invalidated' ||
-        event.type === 'renamed' ||
-        event.type === 'archive-changed'
-      ) {
-        load();
-      }
-    });
-    load();
-    return () => {
-      canceled = true;
-      unsubscribe();
-    };
-  }, [threadId]);
-
-  const handleProjectChange = useCallback(
-    async (e: ChangeEvent<HTMLSelectElement>) => {
-      if (!scope) return;
-      const target = threadId;
-      const next = e.target.value || null;
-      const previous = scope.projectId;
-      if (next === previous) return;
-      setScope({ projectId: next });
-      setProjectSaving(true);
-      setProjectError(null);
-      try {
-        await threadsApi.setProject(target, next);
-        // The sidebar and any open project pane re-read the tree; the
-        // server's realtime patch covers other windows.
-        emitLibraryEvent({
-          type: 'tree-invalidated',
-          ids: [target, previous, next].filter((id): id is string => id !== null),
-        });
-      } catch (err: unknown) {
-        // The section may have moved on to another thread meanwhile; its
-        // picker must not inherit this thread's rollback or error.
-        if (threadIdRef.current !== target) return;
-        setScope({ projectId: previous });
-        setProjectError(getErrorMessage(err, 'Failed to move thread'));
-      } finally {
-        if (threadIdRef.current === target) setProjectSaving(false);
-      }
-    },
-    [scope, threadId]
-  );
-
   // Until this settles the editor shows "Loading…"; a failed load shows its
   // error there instead of leaving "Loading…" up for good.
   useEffect(() => {
@@ -184,38 +95,6 @@ export const ContextSection: FC<ContextSectionProps> = ({ threadId, onOpenTrim }
 
   return (
     <Stack gap={4} className={styles.pane}>
-      <Section
-        label={
-          <span className={styles.labelWithHint}>
-            Project
-            <InfoHint
-              topic="the thread's project"
-              text="A thread belongs to one project or to none. Its project sets the agents' location and scopes search; moving it here is the same as dragging it onto a project in the sidebar."
-            />
-          </span>
-        }
-      >
-        <Select
-          size="sm"
-          aria-label="Thread project"
-          value={scope?.projectId ?? ''}
-          disabled={projects === null || scope === null || projectSaving}
-          onChange={(e) => void handleProjectChange(e)}
-        >
-          <option value="">No project</option>
-          {projects?.map((project) => (
-            <option key={project.id} value={project.id}>
-              {projectOptionLabel(project)}
-            </option>
-          ))}
-        </Select>
-        {(projectError ?? projectsError) && (
-          <div className={styles.error} role="alert">
-            {projectError ?? projectsError}
-          </div>
-        )}
-      </Section>
-
       <TextSizeSection threadId={threadId} />
 
       <PromptEditorSection

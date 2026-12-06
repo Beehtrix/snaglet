@@ -156,11 +156,6 @@
   color: var(--color-success);
 }
 
-.dangerZone {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-error-border, var(--color-border));
-}
-
 .contextTrimNotice {
   display: flex;
   align-items: center;

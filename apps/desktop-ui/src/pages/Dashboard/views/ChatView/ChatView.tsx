@@ -13,6 +13,7 @@ import { AgentStatusBubbles } from './AgentStatusBubbles/AgentStatusBubbles';
 import { ClearThreadModal } from './ClearThreadModal/ClearThreadModal';
 import { DispatchHint } from './DispatchHint/DispatchHint';
 import { ChatSettings } from './settings/ChatSettings';
+import { ThreadTopBarControls } from './ThreadTopBar';
 import { TrimPanel, useThreadTrim, useTrimOverlay, useTrimTotalsLabel } from './TrimPanel';
 import { useChatStream } from './hooks/useChatStream';
 import { useAgentNames } from './hooks/useAgentNames';
@@ -315,7 +316,6 @@ export const ChatView: FC<ChatViewProps> = ({
           }}
         />
       }
-      onClear={() => setShowClear(true)}
       participantAgentIds={participantAgentIds}
       focusAgentId={noticeFocus?.agentId ?? focusAgentId}
       focusMemoryId={focusMemoryId}
@@ -371,6 +371,13 @@ export const ChatView: FC<ChatViewProps> = ({
               working && currentWave !== null
                 ? `wave ${currentWave} · ${activeAgentCount} active`
                 : null
+            }
+            controls={
+              <ThreadTopBarControls
+                threadId={threadId}
+                showLocation={helper === null}
+                onClear={() => setShowClear(true)}
+              />
             }
           />
           {helper && (

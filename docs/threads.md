@@ -26,14 +26,20 @@ Every agent in a thread adds to the cost of each message, so agents keep the roo
 - An agent you set up for the thread (model, tools, instructions, skills, limits, or auto-respond
   off) stays until you remove it.
 
+### Top bar
+
+The right side of a thread's top bar holds its **Project** (a thread belongs to one project or to
+none), the folder its agents start in (click it to point the thread at a folder inside the project,
+or to go back to the default), and **Clear**, which deletes the thread's messages after you
+confirm.
+
 ### Thread settings
 
-- **General**: project, text size, thread instructions, notifications, limits, **Compress all
-  contexts**.
-- **Routing**: who answers. **Folder**: the folder agents start in.
+- **General**: text size, thread instructions, notifications, limits, **Compress all contexts**.
+- **Routing**: who answers.
 - **Agents**: each agent's model, tools and instructions in this thread, its memories and summaries
   (see [Memories](./memories.md)).
-- **Maintenance**: trimming and clearing.
+- **Maintenance**: trimming.
 
 ### Images
 

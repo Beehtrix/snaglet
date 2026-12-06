@@ -1,4 +1,4 @@
-import { type FC } from 'react';
+import { type FC, type ReactNode } from 'react';
 import type { RenderMode } from '../ChatView';
 import { MarkdownTextToggle } from '@desktop/components/MarkdownTextToggle/MarkdownTextToggle';
 import { LeafToggle } from '@desktop/components/Icons';
@@ -16,6 +16,7 @@ interface StatusStripProps {
    * multi-wave dispatches so the strip stays quiet in normal chat.
    */
   waveLabel?: string | null;
+  controls?: ReactNode;
 }
 
 /**
@@ -31,6 +32,7 @@ export const StatusStrip: FC<StatusStripProps> = ({
   settingsOpen,
   onToggleSettings,
   waveLabel = null,
+  controls,
 }) => {
   return (
     <div className={styles.strip}>
@@ -40,6 +42,7 @@ export const StatusStrip: FC<StatusStripProps> = ({
         </span>
       )}
       <span className={styles.spacer} />
+      {controls}
       <MarkdownTextToggle
         activeSide={renderMode === 'md' ? 'left' : 'right'}
         leftLabel="md"
