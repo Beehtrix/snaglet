@@ -145,13 +145,18 @@ async fn save_download(request: tauri::ipc::Request<'_>) -> Result<Option<String
 // content hash. This is a thin wrapper around `drop_path_recovery.rs`, which
 // holds the filtering logic and its tests.
 #[tauri::command]
-fn resolve_dropped_file_path(
+async fn resolve_dropped_file_path(
     name: String,
     size: u64,
     content_hash: String,
     is_directory: Option<bool>,
 ) -> drop_path_recovery::DropPathResolution {
-    drop_path_recovery::resolve(&name, size, &content_hash, is_directory.unwrap_or(false))
+    // Off the main thread: Spotlight and disk reads must not freeze the window.
+    tauri::async_runtime::spawn_blocking(move || {
+        drop_path_recovery::resolve(&name, size, &content_hash, is_directory.unwrap_or(false))
+    })
+    .await
+    .unwrap_or(drop_path_recovery::DropPathResolution::NotFound)
 }
 
 /// Only one restart / move may run at a time, and a crash prompt must not
