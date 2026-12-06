@@ -35,6 +35,15 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A stale desktop lock file whose PID belongs to an unrelated process no longer blocks launch.
 
+- Completed runs on every provider retain their private context note and original tool exchanges
+  across messages and reloads, preserving prompt-cache reuse at the start of the next run.
+- Streaming voice replies keep their message ID association when persistence finishes before
+  the first audio frame, so playback and interruption tracking resolve the saved message.
+- Re-reading a file in a later message preserves earlier runs during duplicate-read cleanup,
+  improving prompt cache reuse.
+- Codex sign-in and OpenAI API keys preserve native reasoning between tool calls and across
+  reloads. OpenAI API keys use Responses, supporting reasoning models with tools. Private run
+  snapshots preserve context and tool IDs for cache reuse; compaction drops incompatible state.
 - Canceling a project-folder backfill stops the job promptly, skips remaining chunks and files,
   and keeps completed file embeddings.
 - Project-folder embedding backfills activate the status bar indicator through scanning and embedding,

@@ -20,6 +20,7 @@ import { readOriginalAgentName } from '@snaglet/shared/constants/systemAgents';
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { logger } from '@server/config/logger';
 import type { ProviderMessage } from '@server/services/ProviderChatService/types';
+import { readProviderReplay } from '@server/services/ProviderChatService/responsesReplay';
 import type { ContextBudget } from '@server/services/contextWindow/budget';
 import {
   replayRunCapCeiling,
@@ -349,6 +350,7 @@ function normalizeReplaySource(
     }));
 
   const runs: ReplayRun[] = runRows.map((r) => ({
+    providerReplay: readProviderReplay(r.providerReplay),
     id: r.id,
     agentId: r.agentId,
     startedAt: r.startedAt,

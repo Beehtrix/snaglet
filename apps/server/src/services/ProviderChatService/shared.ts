@@ -256,6 +256,19 @@ function summarizeProviderBody(body: Record<string, unknown>): Record<string, un
   return summarized;
 }
 
+function redactEncryptedReasoning(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactEncryptedReasoning);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, nested]) => [
+        key,
+        key === 'encrypted_content' ? '[REDACTED]' : redactEncryptedReasoning(nested),
+      ])
+    );
+  }
+  return value;
+}
+
 export function logProviderPayload(
   provider: string,
   agent: SnagletAgent,
@@ -276,7 +289,7 @@ export function logProviderPayload(
     agentName: agent.name,
     model: agent.modelId ?? null,
     headers: safeHeaders,
-    body: summarizeProviderBody(body),
+    body: summarizeProviderBody(redactEncryptedReasoning(body) as Record<string, unknown>),
   };
 
   logger.info(

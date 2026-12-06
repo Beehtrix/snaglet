@@ -346,6 +346,7 @@ export function estimateReplayTokens(messages: ProviderMessage[]): number {
   for (const m of messages) {
     tokens +=
       Math.ceil(providerMessageChars(m) / REPLAY_CHARS_PER_TOKEN) + REPLAY_MESSAGE_OVERHEAD_TOKENS;
+    if (m.role === 'assistant' && m.responses) tokens += m.responses.reasoningTokens;
   }
   return tokens;
 }
@@ -369,6 +370,7 @@ function replayHeadTail(text: string, kept: number): string {
  *  - Deterministic: same rows → byte-identical output (cache-safe).
  */
 function renderActorRun(args: {
+  providerReplay?: ProviderMessage[];
   runId: string;
   runMessages: ReplayMessageRow[];
   runActivity: ReplayActivityRow[];
@@ -376,6 +378,13 @@ function renderActorRun(args: {
   error?: string | null;
   runTokenCap: number;
 }): ProviderMessage[] {
+  if (
+    args.status === 'completed' &&
+    args.providerReplay &&
+    estimateReplayTokens(args.providerReplay) <= args.runTokenCap
+  ) {
+    return structuredClone(args.providerReplay);
+  }
   // An in-run compaction record is not a tool call the agent made: it never
   // replays as a tool cycle or spends the tool replay budget. Its summary stands in for
   // the folded work when the run is too big to replay in full (below).
@@ -504,6 +513,7 @@ export function renderRunForAgent(
   runMessages: ReplayMessageRow[],
   runActivity: ReplayActivityRow[],
   opts?: {
+    providerReplay?: ProviderMessage[];
     runId?: string;
     status?: string;
     error?: string | null;
@@ -513,6 +523,7 @@ export function renderRunForAgent(
 ): ProviderMessage[] {
   if (runOwnerAgentId && runOwnerAgentId === perceivingAgentId) {
     return renderActorRun({
+      providerReplay: opts?.providerReplay,
       runId: opts?.runId ?? '',
       runMessages,
       runActivity,
@@ -526,6 +537,7 @@ export function renderRunForAgent(
 
 /** A run row, normalized — supplies the per-agent run window for ordering. */
 export interface ReplayRun {
+  providerReplay?: ProviderMessage[];
   id: string;
   agentId: string | null;
   startedAt: string;
@@ -693,6 +705,7 @@ export function assembleAgentPayload(args: {
       sortId: key,
       render: () =>
         renderRunForAgent(perceivingAgentId, ownerAgentId, msgs, activity, {
+          providerReplay: run?.providerReplay,
           runId: key,
           status: run?.status,
           error: run?.error ?? null,
