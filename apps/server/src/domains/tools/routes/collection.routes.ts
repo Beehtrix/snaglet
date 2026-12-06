@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '@server/middleware';
 import { sendOk, sendCreated } from '@server/utils/http';
+import { liveToolRows } from '@server/services/ToolService/lib/liveToolRows';
 import { Tools } from '@snaglet/db/tables/tools';
 import { toolRegistry } from '@server/services/ToolService/ToolRegistry';
 import { logger } from '@server/config/logger';
@@ -25,7 +26,9 @@ router.get(
   asyncHandler(async (req, res) => {
     const activeOnly = req.query.active === 'true';
     const includeMcp = req.query.includeMcp === 'true';
-    const persisted = activeOnly ? await Tools.listResolvable() : await Tools.listAll();
+    const persisted = liveToolRows(
+      activeOnly ? await Tools.listResolvable() : await Tools.listAll()
+    );
     // Two read-time decorations per row: credential/provider availability, then
     // static execution metadata (contextRequirement / destructive /
     // dispatchOnly from definition.ts) that drives the panel's act-as picker,

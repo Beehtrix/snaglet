@@ -1,3 +1,4 @@
+import { liveToolRows } from '@server/services/ToolService/lib/liveToolRows';
 import { helperAgentExclusionSql } from '@snaglet/db/tables/agents/visibility';
 import { visibleThreadRowSql } from '@snaglet/db/tables/threads/visibility';
 import { getDb } from '@snaglet/db';
@@ -324,7 +325,7 @@ export async function hydratePaletteHits(
         [ids]
       );
       const byId = new Map(
-        rows.map((row) => [
+        liveToolRows(rows).map((row) => [
           row.id,
           {
             name: row.name,
