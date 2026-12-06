@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SnagletAgent } from '@snaglet/shared/types';
 import type { ThreadParticipant } from '@desktop/utils/api';
 import { MoreSettingsPage } from './MoreSettingsPage';
+import { testAgent, testParticipant } from './testFixtures';
 
 const api = vi.hoisted(() => ({ updateParticipantOverrides: vi.fn() }));
 
@@ -33,50 +34,8 @@ vi.mock('@desktop/features/skills', () => ({
   ThreadSkillsSection: ({ agentName }: { agentName: string }) => <div>Skills for {agentName}</div>,
 }));
 
-const AGENT: SnagletAgent = {
-  id: 'test-agent-a',
-  name: 'Test Agent',
-  provider: 'provider-a',
-  modelId: 'model-a',
-  credentialId: null,
-  systemPrompt: '',
-  rawSystemPrompt: null,
-  toolAccessMode: null,
-  toolAccessAllowList: null,
-  toolAccessDenyList: null,
-  mcpServers: null,
-  toolOverrides: null,
-  maxToolCallsPerTurn: null,
-  maxDurationSeconds: null,
-  fallbacks: null,
-  disableModelFallback: false,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  archived: false,
-  archivedAt: null,
-};
-
-const PARTICIPANT: ThreadParticipant = {
-  id: 'participant-1',
-  threadId: 'thread-1',
-  memberId: 'member-1',
-  kind: 'agent',
-  agentId: 'test-agent-a',
-  role: 'assistant',
-  credentialId: null,
-  providerId: null,
-  modelId: null,
-  addedAt: '2026-01-01T00:00:00.000Z',
-  systemPromptAddendum: null,
-  toolAccessMode: null,
-  toolAccessAllowList: null,
-  toolAccessDenyList: null,
-  toolOverrides: null,
-  maxToolCallsPerTurn: null,
-  maxDurationSeconds: null,
-  autoRespond: true,
-  disableFallback: false,
-};
+const AGENT = testAgent({ id: 'test-agent-a', name: 'Test Agent' });
+const PARTICIPANT = testParticipant(AGENT.id);
 
 function Page({
   agent = AGENT,

@@ -1,15 +1,12 @@
 /**
  * The avatar popover in a subagent helper's thread. `GET /api/agents` leaves
  * helpers out, so the helper is read by id and gets the popover a regular
- * agent gets (Model with its start model as the default, Summary model,
- * its instructions on the "More settings" page, the Settings/Memories/Summaries
- * switch), labeled as its orchestrator's subagent. Its thread offers no add chip, and the
- * helper has no "Remove from thread".
+ * agent gets, labeled as its orchestrator's subagent. Its thread offers no
+ * add chip, and the helper has no "Remove from thread".
  */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SnagletAgent } from '@snaglet/shared/types';
 import type { ThreadParticipant } from '@desktop/utils/api';
 
 vi.hoisted(() => {
@@ -104,66 +101,23 @@ vi.mock('./SummaryModel', () => ({
 }));
 
 import { ThreadAvatars } from './ThreadAvatars';
+import { THREAD_ID, testAgent, testParticipant } from './testFixtures';
 
-const THREAD_ID = 'thread-1111111111111-aaaaaaaaa';
 const ORCH_ID = 'test-agent-a';
 const HELPER_ID = 'subagent-11111111-1111-4111-8111-111111111111';
 
-function agent(over: Partial<SnagletAgent> & Pick<SnagletAgent, 'id' | 'name'>): SnagletAgent {
-  return {
-    provider: 'provider-a',
-    modelId: 'model-a',
-    credentialId: null,
-    systemPrompt: '',
-    rawSystemPrompt: null,
-    toolAccessMode: null,
-    toolAccessAllowList: null,
-    toolAccessDenyList: null,
-    mcpServers: null,
-    toolOverrides: null,
-    maxToolCallsPerTurn: null,
-    maxDurationSeconds: null,
-    fallbacks: null,
-    disableModelFallback: false,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    archived: false,
-    archivedAt: null,
-    ...over,
-  };
-}
-
-const ORCH = agent({ id: ORCH_ID, name: 'Test Agent A', role: 'Test role', modelId: 'model-c' });
-const HELPER = agent({
+const ORCH = testAgent({
+  id: ORCH_ID,
+  name: 'Test Agent A',
+  role: 'Test role',
+  modelId: 'model-c',
+});
+const HELPER = testAgent({
   id: HELPER_ID,
   name: 'Test Helper',
   role: 'subagent',
   parentAgentId: ORCH_ID,
 });
-
-function participant(agentId: string): ThreadParticipant {
-  return {
-    id: `participant-${agentId}`,
-    threadId: THREAD_ID,
-    memberId: `member-${agentId}`,
-    kind: 'agent',
-    agentId,
-    role: 'assistant',
-    credentialId: null,
-    providerId: null,
-    modelId: null,
-    addedAt: '2026-01-01T00:00:00.000Z',
-    systemPromptAddendum: null,
-    toolAccessMode: null,
-    toolAccessAllowList: null,
-    toolAccessDenyList: null,
-    toolOverrides: null,
-    maxToolCallsPerTurn: null,
-    maxDurationSeconds: null,
-    autoRespond: true,
-    disableFallback: false,
-  };
-}
 
 beforeEach(() => {
   editorErrors.length = 0;
@@ -191,7 +145,7 @@ const modelSelect = () =>
 
 describe('the Memories tab', () => {
   it('counts the proposals waiting in this thread in its accessible name', async () => {
-    api.threads.listParticipants.mockResolvedValue([participant(ORCH_ID)]);
+    api.threads.listParticipants.mockResolvedValue([testParticipant(ORCH_ID)]);
     const proposal = (id: string) => ({
       id,
       agentId: null,
@@ -212,7 +166,7 @@ describe('the Memories tab', () => {
   });
 
   it('is plain "Memories" when nothing is proposed', async () => {
-    api.threads.listParticipants.mockResolvedValue([participant(ORCH_ID)]);
+    api.threads.listParticipants.mockResolvedValue([testParticipant(ORCH_ID)]);
     await openPopover('Test Agent A');
     expect(await screen.findByRole('button', { name: 'Memories' })).toBeInTheDocument();
   });
@@ -220,7 +174,7 @@ describe('the Memories tab', () => {
 
 describe("the avatar popover in a subagent's thread", () => {
   it('reads the helper by id and shows the popover a regular agent gets', async () => {
-    api.threads.listParticipants.mockResolvedValue([participant(HELPER_ID)]);
+    api.threads.listParticipants.mockResolvedValue([testParticipant(HELPER_ID)]);
     api.agents.get.mockResolvedValue(HELPER);
 
     await openPopover('Test Helper', { canAdd: false });
@@ -244,9 +198,9 @@ describe("the avatar popover in a subagent's thread", () => {
     // Proposals live at the top of the Memories list: no tab of their own.
     expect(screen.queryByRole('button', { name: /^Proposed/ })).toBeNull();
 
-    // Its instructions: the helper's only thread, so not "Thread instructions".
     // Nothing that would orphan the helper or crowd its thread.
     expect(screen.queryByRole('button', { name: 'Remove from thread' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add an agent' })).toBeNull();
 
     // Its instructions: the helper's only thread, so not "Thread instructions".
     const more = screen.getByRole('button', { name: /^More settings/ });
@@ -256,17 +210,15 @@ describe("the avatar popover in a subagent's thread", () => {
     expect(screen.queryByRole('button', { name: /thread instructions/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Tool permissions/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^Budget/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Remove from thread' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add an agent' })).toBeNull();
   });
 
   it('saves a model override for the helper in its thread', async () => {
     const user = userEvent.setup();
-    api.threads.listParticipants.mockResolvedValue([participant(HELPER_ID)]);
+    api.threads.listParticipants.mockResolvedValue([testParticipant(HELPER_ID)]);
     api.agents.get.mockResolvedValue(HELPER);
     api.threads.setParticipantModel.mockImplementation(
       async (_threadId: string, agentId: string, next: Partial<ThreadParticipant>) => ({
-        ...participant(agentId),
+        ...testParticipant(agentId),
         ...next,
       })
     );
@@ -291,7 +243,7 @@ describe("a subagent's instructions in its popover", () => {
   it('refuses stale instructions and shows the orchestrator’s current version', async () => {
     const user = userEvent.setup();
     api.threads.listParticipants.mockResolvedValue([
-      { ...participant(HELPER_ID), systemPromptAddendum: 'Original instructions.' },
+      { ...testParticipant(HELPER_ID), systemPromptAddendum: 'Original instructions.' },
     ]);
     api.agents.get.mockResolvedValue(HELPER);
     await openMoreSettings('Test Helper', { canAdd: false });
@@ -299,7 +251,7 @@ describe("a subagent's instructions in its popover", () => {
     expect(screen.queryByRole('button', { name: /^Tool permissions/ })).toBeNull();
 
     api.threads.listParticipants.mockResolvedValue([
-      { ...participant(HELPER_ID), systemPromptAddendum: 'New orchestrator instructions.' },
+      { ...testParticipant(HELPER_ID), systemPromptAddendum: 'New orchestrator instructions.' },
     ]);
     await user.click(screen.getByRole('button', { name: 'Save instructions' }));
     await waitFor(() => expect(editorErrors).toHaveLength(1));
@@ -311,7 +263,7 @@ describe("a subagent's instructions in its popover", () => {
     expect(screen.getByTestId('editor-value')).toHaveTextContent('New orchestrator instructions.');
 
     api.threads.updateParticipantOverrides.mockResolvedValue({
-      ...participant(HELPER_ID),
+      ...testParticipant(HELPER_ID),
       systemPromptAddendum: 'Edited by a person.',
     });
     await user.click(screen.getByRole('button', { name: 'Save instructions' }));
@@ -321,7 +273,7 @@ describe("a subagent's instructions in its popover", () => {
   it('guards an empty baseline with null and surfaces a server conflict without accepting the draft', async () => {
     const user = userEvent.setup();
     api.threads.listParticipants.mockResolvedValue([
-      { ...participant(HELPER_ID), systemPromptAddendum: '' },
+      { ...testParticipant(HELPER_ID), systemPromptAddendum: '' },
     ]);
     api.agents.get.mockResolvedValue(HELPER);
     api.threads.updateParticipantOverrides.mockRejectedValue(new Error('Instructions changed'));
@@ -340,7 +292,7 @@ describe("a subagent's instructions in its popover", () => {
   it('shows the instructions its orchestrator set, open, and saves a person’s edit', async () => {
     const user = userEvent.setup();
     api.threads.listParticipants.mockResolvedValue([
-      { ...participant(HELPER_ID), systemPromptAddendum: 'Cite a source for every finding.' },
+      { ...testParticipant(HELPER_ID), systemPromptAddendum: 'Cite a source for every finding.' },
     ]);
     api.agents.get.mockResolvedValue(HELPER);
     api.threads.updateParticipantOverrides.mockImplementation(
@@ -349,7 +301,7 @@ describe("a subagent's instructions in its popover", () => {
         agentId: string,
         patch: { systemPromptAddendum: string | null }
       ) => ({
-        ...participant(agentId),
+        ...testParticipant(agentId),
         ...patch,
       })
     );
@@ -376,7 +328,7 @@ describe("a subagent's instructions in its popover", () => {
 
 describe('the avatar popover in a regular thread', () => {
   it('keeps the add chip and "Remove from thread", and reads no agent by id', async () => {
-    api.threads.listParticipants.mockResolvedValue([participant(ORCH_ID)]);
+    api.threads.listParticipants.mockResolvedValue([testParticipant(ORCH_ID)]);
 
     await openPopover('Test Agent A');
 
@@ -394,7 +346,7 @@ describe('the avatar popover in a regular thread', () => {
   });
 
   it('still reports a participant whose agent is gone, and lets it be removed', async () => {
-    api.threads.listParticipants.mockResolvedValue([participant('test-agent-b')]);
+    api.threads.listParticipants.mockResolvedValue([testParticipant('test-agent-b')]);
     api.agents.get.mockRejectedValue(new Error('Agent not found'));
 
     await openPopover('test-age');

@@ -58,28 +58,11 @@ vi.mock('./ThreadBudget', () => ({ ThreadBudget: () => <div>budget</div> }));
 vi.mock('@desktop/features/skills', () => ({ ThreadSkillsSection: () => <div>skills</div> }));
 
 import { AgentSettingsPage } from './AgentSettingsPage';
+import { THREAD_ID, testAgent, testParticipant } from './testFixtures';
 
-const THREAD_ID = 'thread-1111111111111-aaaaaaaaa';
 const AGENT_ID = 'test-agent-a';
-
-const AGENT = {
-  id: AGENT_ID,
-  name: 'Test Agent',
-  provider: 'provider-a',
-  modelId: 'model-a',
-  credentialId: null,
-} as unknown as SnagletAgent;
-
-const PARTICIPANT = {
-  id: 'participant-1',
-  threadId: THREAD_ID,
-  kind: 'agent',
-  agentId: AGENT_ID,
-  providerId: null,
-  modelId: null,
-  credentialId: null,
-  disableFallback: false,
-} as unknown as ThreadParticipant;
+const AGENT = testAgent({ id: AGENT_ID, name: 'Test Agent' });
+const PARTICIPANT = testParticipant(AGENT_ID);
 
 const USAGE: ThreadContextUsage = {
   threadId: THREAD_ID,
@@ -460,7 +443,7 @@ describe('"More settings"', () => {
 
   it('leaves tool permissions out for a subagent helper', async () => {
     const user = userEvent.setup();
-    render(<Page agent={{ ...AGENT, parentAgentId: 'test-agent-b' } as SnagletAgent} />);
+    render(<Page agent={{ ...AGENT, parentAgentId: 'test-agent-b' }} />);
     expect(moreRow()).toHaveTextContent('Instructions, budget');
 
     await user.click(moreRow());

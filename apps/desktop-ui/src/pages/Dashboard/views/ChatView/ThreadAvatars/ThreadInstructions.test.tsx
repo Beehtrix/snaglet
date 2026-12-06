@@ -61,66 +61,19 @@ vi.mock('./SummaryModel', () => ({ SummaryModel: () => null }));
 
 import { ThreadInstructions } from './ThreadInstructions';
 import { ThreadAvatars } from './ThreadAvatars';
+import { THREAD_ID, testAgent, testParticipant } from './testFixtures';
 
-const THREAD_ID = 'thread-1111111111111-aaaaaaaaa';
 const DOC: NodeChipData = { id: 'doc-1111111111111-aaaaaaaaa', kind: 'doc', title: 'Doc A' };
 /** Longer than the autosave debounce, so an autosaving editor would have sent by then. */
 const PAST_AUTOSAVE_MS = 900;
 
-function agent(over: Partial<SnagletAgent> & Pick<SnagletAgent, 'id' | 'name'>): SnagletAgent {
-  return {
-    provider: 'provider-a',
-    modelId: 'model-a',
-    credentialId: null,
-    systemPrompt: '',
-    rawSystemPrompt: null,
-    toolAccessMode: null,
-    toolAccessAllowList: null,
-    toolAccessDenyList: null,
-    mcpServers: null,
-    toolOverrides: null,
-    maxToolCallsPerTurn: null,
-    maxDurationSeconds: null,
-    fallbacks: null,
-    disableModelFallback: false,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    archived: false,
-    archivedAt: null,
-    ...over,
-  };
+function participant(agentId: string, systemPromptAddendum: string | null = null) {
+  return testParticipant(agentId, { systemPromptAddendum });
 }
 
-function participant(
-  agentId: string,
-  systemPromptAddendum: string | null = null
-): ThreadParticipant {
-  return {
-    id: `participant-${agentId}`,
-    threadId: THREAD_ID,
-    memberId: `member-${agentId}`,
-    kind: 'agent',
-    agentId,
-    role: 'assistant',
-    credentialId: null,
-    providerId: null,
-    modelId: null,
-    addedAt: '2026-01-01T00:00:00.000Z',
-    systemPromptAddendum,
-    toolAccessMode: null,
-    toolAccessAllowList: null,
-    toolAccessDenyList: null,
-    toolOverrides: null,
-    maxToolCallsPerTurn: null,
-    maxDurationSeconds: null,
-    autoRespond: true,
-    disableFallback: false,
-  };
-}
-
-const AGENT_A = agent({ id: 'test-agent-a', name: 'Test Agent A' });
-const AGENT_B = agent({ id: 'test-agent-b', name: 'Test Agent B' });
-const HELPER = agent({
+const AGENT_A = testAgent({ id: 'test-agent-a', name: 'Test Agent A' });
+const AGENT_B = testAgent({ id: 'test-agent-b', name: 'Test Agent B' });
+const HELPER = testAgent({
   id: 'subagent-11111111-1111-4111-8111-111111111111',
   name: 'Test Helper',
   role: 'subagent',

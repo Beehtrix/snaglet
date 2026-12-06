@@ -6,8 +6,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SnagletAgent } from '@snaglet/shared/types';
-import type { ThreadParticipant } from '@desktop/utils/api';
 
 vi.hoisted(() => {
   vi.stubEnv('VITE_API_BASE_URL', '/api');
@@ -80,40 +78,11 @@ vi.mock('./SummaryTimeline', () => ({
 }));
 
 import { ThreadAvatars } from './ThreadAvatars';
+import { THREAD_ID, testAgent, testParticipant } from './testFixtures';
 
-const THREAD_ID = 'thread-1111111111111-aaaaaaaaa';
-
-function agent(id: string, name: string, role?: string): SnagletAgent {
-  return { id, name, role, provider: 'provider-a', modelId: 'model-a' } as unknown as SnagletAgent;
-}
-
-function participant(agentId: string): ThreadParticipant {
-  return {
-    id: `participant-${agentId}`,
-    threadId: THREAD_ID,
-    memberId: `member-${agentId}`,
-    kind: 'agent',
-    agentId,
-    role: 'participant',
-    credentialId: null,
-    providerId: null,
-    modelId: null,
-    addedAt: '',
-    systemPromptAddendum: null,
-    toolAccessMode: null,
-    toolAccessAllowList: null,
-    toolAccessDenyList: null,
-    toolOverrides: null,
-    maxToolCallsPerTurn: null,
-    maxDurationSeconds: null,
-    autoRespond: true,
-    disableFallback: false,
-  } as ThreadParticipant;
-}
-
-const ALPHA = agent('a1', 'Alpha', 'Researcher');
-const BETA = agent('a2', 'Beta', 'Builder');
-const GAMMA = agent('a3', 'Gamma', 'Reviewer');
+const ALPHA = testAgent({ id: 'a1', name: 'Alpha', role: 'Researcher' });
+const BETA = testAgent({ id: 'a2', name: 'Beta', role: 'Builder' });
+const GAMMA = testAgent({ id: 'a3', name: 'Gamma', role: 'Reviewer' });
 
 const avatar = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name},`) });
 const popover = (name: string) => screen.queryByRole('dialog', { name: `${name} in this thread` });
@@ -123,7 +92,7 @@ beforeEach(() => {
   for (const fn of [...Object.values(api.threads), ...Object.values(api.agents)]) fn.mockReset();
   api.listProposed.mockReset().mockResolvedValue([]);
   api.agents.list.mockResolvedValue([ALPHA, BETA, GAMMA]);
-  api.threads.listParticipants.mockResolvedValue([participant('a1'), participant('a2')]);
+  api.threads.listParticipants.mockResolvedValue([testParticipant('a1'), testParticipant('a2')]);
   api.threads.getContextUsage.mockImplementation(async (_threadId: string, agentId: string) => ({
     percent: agentId === 'a1' ? 41.6 : 80,
   }));
@@ -223,9 +192,9 @@ describe('the avatar row', () => {
     expect(popover('Beta')).toBeInTheDocument();
 
     api.threads.listParticipants.mockResolvedValue([
-      participant('a1'),
-      participant('a2'),
-      participant('a3'),
+      testParticipant('a1'),
+      testParticipant('a2'),
+      testParticipant('a3'),
     ]);
     rerender(<ThreadAvatars threadId={THREAD_ID} participantAgentIds={['a1', 'a2', 'a3']} />);
 
@@ -380,8 +349,13 @@ describe('the add chip', () => {
   it('lists the agents not in the thread, filters them, and adds the one picked', async () => {
     const user = userEvent.setup();
     const onAgentAdded = vi.fn();
-    api.agents.list.mockResolvedValue([ALPHA, BETA, GAMMA, agent('a4', 'Delta', 'Writer')]);
-    api.threads.addParticipant.mockResolvedValue(participant('a3'));
+    api.agents.list.mockResolvedValue([
+      ALPHA,
+      BETA,
+      GAMMA,
+      testAgent({ id: 'a4', name: 'Delta', role: 'Writer' }),
+    ]);
+    api.threads.addParticipant.mockResolvedValue(testParticipant('a3'));
     render(<ThreadAvatars threadId={THREAD_ID} onAgentAdded={onAgentAdded} />);
 
     const chip = await screen.findByRole('button', { name: 'Add an agent' });
@@ -399,9 +373,9 @@ describe('the add chip', () => {
     expect(within(menu).queryByRole('button', { name: 'Add Delta' })).toBeNull();
 
     api.threads.listParticipants.mockResolvedValue([
-      participant('a1'),
-      participant('a2'),
-      participant('a3'),
+      testParticipant('a1'),
+      testParticipant('a2'),
+      testParticipant('a3'),
     ]);
     await user.click(within(menu).getByRole('button', { name: 'Add Gamma' }));
 
@@ -444,7 +418,7 @@ describe('the add chip', () => {
     expect(await screen.findByRole('button', { name: 'Add an agent' })).toBeInTheDocument();
     unmount();
 
-    api.threads.listParticipants.mockResolvedValue([participant('a1')]);
+    api.threads.listParticipants.mockResolvedValue([testParticipant('a1')]);
     render(<ThreadAvatars threadId={THREAD_ID} canAdd={false} />);
     await avatar('Alpha');
     expect(screen.queryByRole('button', { name: 'Add an agent' })).toBeNull();
@@ -487,7 +461,7 @@ describe('"Remove from thread"', () => {
 
   it('is offered for the last agent too: a thread may be left with none', async () => {
     const user = userEvent.setup();
-    api.threads.listParticipants.mockResolvedValue([participant('a1')]);
+    api.threads.listParticipants.mockResolvedValue([testParticipant('a1')]);
     api.threads.removeParticipant.mockResolvedValue(undefined);
     render(<ThreadAvatars threadId={THREAD_ID} />);
     await user.click(await avatar('Alpha'));
