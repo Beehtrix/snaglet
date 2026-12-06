@@ -9,6 +9,8 @@ mod home_move;
 mod install_location;
 mod links;
 mod notifications;
+mod one_off;
+
 mod sidecar;
 mod splash;
 mod theme;
@@ -143,13 +145,25 @@ async fn save_download(request: tauri::ipc::Request<'_>) -> Result<Option<String
 // content hash. This is a thin wrapper around `drop_path_recovery.rs`, which
 // holds the filtering logic and its tests.
 #[tauri::command]
-fn resolve_dropped_file_path(
+async fn resolve_dropped_file_path(
     name: String,
     size: u64,
     content_hash: String,
+    sample_bytes: u64,
     is_directory: Option<bool>,
 ) -> drop_path_recovery::DropPathResolution {
-    drop_path_recovery::resolve(&name, size, &content_hash, is_directory.unwrap_or(false))
+    // Off the main thread: Spotlight and disk reads must not freeze the window.
+    tauri::async_runtime::spawn_blocking(move || {
+        drop_path_recovery::resolve(
+            &name,
+            size,
+            &content_hash,
+            sample_bytes,
+            is_directory.unwrap_or(false),
+        )
+    })
+    .await
+    .unwrap_or(drop_path_recovery::DropPathResolution::NotFound)
 }
 
 /// Only one restart / move may run at a time, and a crash prompt must not
@@ -768,9 +782,23 @@ fn main() {
                 .body(splash::page(app_name))
                 .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
         })
+        .register_asynchronous_uri_scheme_protocol(
+            one_off::MEDIA_SCHEME,
+            |_context, request, responder| {
+                tauri::async_runtime::spawn_blocking(move || {
+                    responder.respond(one_off::serve_media(&request))
+                });
+            },
+        )
         .invoke_handler(tauri::generate_handler![
             open_url,
+            links::open_browser_file_url,
             pick_folder,
+            one_off::approve_one_off_file,
+            one_off::pick_one_off_file,
+            one_off::one_off_file_path,
+            one_off::read_one_off_file,
+            one_off::read_one_off_raw,
             pick_save_file,
             restart_app,
             install_app_update,
