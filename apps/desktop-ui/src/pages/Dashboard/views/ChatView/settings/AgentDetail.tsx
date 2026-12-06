@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react';
-import { AgentModelEditor } from '@desktop/components/AgentModelEditor';
-import { ContextWindowPanel } from '@desktop/components/AgentConfigCard';
 import { ToolAccessEditor } from '@desktop/components/ToolAccessEditor';
 import { BudgetControl, type BudgetValues } from '@desktop/components/BudgetControl/BudgetControl';
 import { Button, Section, Stack } from '@desktop/components';
@@ -14,7 +12,6 @@ import { isToolAccessEqual } from '@desktop/utils/threadPaneUtils';
 import type { AgentEntry } from './settings-types';
 import { InfoHint } from './InfoHint';
 import { PromptEditorSection } from './PromptEditorSection';
-import { ThreadUtilityModelOverride } from './ThreadUtilityModelOverride';
 import styles from './ChatSettings.module.scss';
 
 function compactValues<T extends object>(values: T): Partial<T> {
@@ -118,19 +115,6 @@ export const AgentDetail: FC<AgentDetailProps> = ({
     setBudgetError(null);
   }, [participant.agentId, threadId, agent?.id]);
 
-  const handleSaveModel = useCallback(
-    async (next: {
-      providerId: string | null;
-      modelId: string | null;
-      credentialId: string | null;
-      disableFallback?: boolean;
-    }) => {
-      const updated = await threadsApi.setParticipantModel(threadId, participant.agentId, next);
-      if (updated) onParticipantUpdated(updated as ThreadParticipant);
-    },
-    [threadId, participant.agentId, onParticipantUpdated]
-  );
-
   const agentToolAccess = useMemo<ToolAccessConfig>(
     () => (agent ? toolAccessOf(agent) : { mode: 'all', allowList: [], denyList: [] }),
     [agent?.toolAccessMode, agent?.toolAccessAllowList, agent?.toolAccessDenyList]
@@ -140,12 +124,6 @@ export const AgentDetail: FC<AgentDetailProps> = ({
     () => participantToToolAccess(participant),
     [participant]
   );
-
-  const effectiveModel = useMemo(() => {
-    const providerId = participant.providerId ?? agent?.provider ?? null;
-    const modelId = participant.modelId ?? agent?.modelId ?? null;
-    return providerId && modelId ? { providerId, modelId } : null;
-  }, [participant.providerId, participant.modelId, agent?.provider, agent?.modelId]);
 
   const effectiveToolAccess = threadToolOverride ?? agentToolAccess;
   const hasToolOverride = threadToolOverride !== null;
@@ -326,42 +304,6 @@ export const AgentDetail: FC<AgentDetailProps> = ({
       </PromptEditorSection>
 
       <Section
-        label="Model"
-        actions={
-          <span className={styles.agentsDetailOverrideTag}>
-            {!participant.providerId && !participant.modelId ? 'default' : 'overridden'}
-          </span>
-        }
-      >
-        <AgentModelEditor
-          value={{
-            providerId: participant.providerId ?? null,
-            modelId: participant.modelId ?? null,
-            credentialId: participant.credentialId ?? null,
-            disableFallback: participant.disableFallback,
-          }}
-          fallback={{
-            providerId: agent.provider ?? null,
-            modelId: agent.modelId ?? null,
-            credentialId: agent.credentialId ?? null,
-            disableFallback: agent.disableModelFallback ?? false,
-          }}
-          onSave={handleSaveModel}
-          allowNull
-        />
-      </Section>
-
-      <ThreadUtilityModelOverride
-        threadId={threadId}
-        agentId={participant.agentId}
-        agentName={agent.name || 'this agent'}
-        agentModel={{
-          providerId: participant.providerId ?? agent.provider ?? null,
-          modelId: participant.modelId ?? agent.modelId ?? null,
-        }}
-      />
-
-      <Section
         label="Budget"
         actions={
           <span className={styles.agentsDetailOverrideTag}>
@@ -409,19 +351,6 @@ export const AgentDetail: FC<AgentDetailProps> = ({
         threadId={threadId}
         agentId={participant.agentId}
         agentName={agent.name}
-      />
-
-      <ContextWindowPanel
-        threadId={threadId}
-        agentId={participant.agentId}
-        agentName={agent.name}
-        effectiveModel={effectiveModel}
-        headerHint={
-          <InfoHint
-            topic="context window estimates"
-            text="A live estimate of system prompt, tool schemas, and recent messages after compression. Token counts use a character-based estimate with a 15–20% margin; the compaction threshold and output reserve come from the model's runtime budget."
-          />
-        }
       />
 
       {!isSubagent && canRemove && removeControl}

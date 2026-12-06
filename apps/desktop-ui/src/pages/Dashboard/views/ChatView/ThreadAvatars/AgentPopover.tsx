@@ -2,11 +2,11 @@ import { useEffect, useRef, type FC } from 'react';
 import { Button } from '@desktop/components';
 import { ExportButton } from '@desktop/components/ExportButton';
 import type { ThreadParticipant } from '@desktop/utils/api';
-import { AgentDetail } from '../settings/AgentDetail';
 import { AgentThreadMemoriesPanel } from '../settings/AgentThreadMemoriesPanel';
 import type { AgentEntry } from '../settings/settings-types';
 import { agentEntryRole } from '../settings/threadAgents';
 import { useProposedMemories } from '../settings/useProposedMemories';
+import { AgentSettingsPage } from './AgentSettingsPage';
 import { AvatarSurface } from './AvatarSurface';
 import { SummaryTimeline } from './SummaryTimeline';
 import styles from './ThreadAvatars.module.scss';
@@ -24,6 +24,7 @@ interface AgentPopoverProps {
   entry: AgentEntry;
   view: AgentPopoverView;
   onViewChange: (view: AgentPopoverView) => void;
+  compacting: boolean;
   /** False hides "Remove from thread" (a DM's membership is fixed). */
   canRemove: boolean;
   focusMemoryId: string | null;
@@ -42,6 +43,7 @@ export const AgentPopover: FC<AgentPopoverProps> = ({
   entry,
   view,
   onViewChange,
+  compacting,
   canRemove,
   focusMemoryId,
   focusSummaryId,
@@ -81,7 +83,7 @@ export const AgentPopover: FC<AgentPopoverProps> = ({
           size="sm"
           className={styles.viewNavBtn}
           aria-pressed={view === null}
-          title="Model, budget, tool access and thread prompt"
+          title="Context use, model and the rest of this agent's thread settings"
           onClick={() => onViewChange(null)}
         >
           Settings
@@ -151,12 +153,13 @@ export const AgentPopover: FC<AgentPopoverProps> = ({
           />
         ) : (
           <div className={styles.detail}>
-            <AgentDetail
-              entry={entry}
+            <AgentSettingsPage
               threadId={threadId}
+              entry={entry}
+              compacting={compacting}
+              canRemove={canRemove}
               onParticipantUpdated={onParticipantUpdated}
               onParticipantRemoved={onParticipantRemoved}
-              canRemove={canRemove}
             />
           </div>
         )}

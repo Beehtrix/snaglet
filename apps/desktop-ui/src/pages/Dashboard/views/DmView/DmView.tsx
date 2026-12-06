@@ -110,6 +110,7 @@ export const DmView: FC<DmViewProps> = ({ threadId, title = null, onClosePane })
     loadNewer,
     lastSendError,
     clearSendError,
+    agentStatuses,
   } = useChatStream(threadId);
 
   const [participants, setParticipants] = useState<ThreadParticipant[] | null>(null);
@@ -436,6 +437,7 @@ export const DmView: FC<DmViewProps> = ({ threadId, title = null, onClosePane })
           <ThreadAvatars
             threadId={threadId}
             participantAgentIds={agentIds}
+            agentStatuses={agentStatuses}
             canAdd={false}
             canRemove={false}
           />

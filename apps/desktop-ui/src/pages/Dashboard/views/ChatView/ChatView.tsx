@@ -483,6 +483,7 @@ export const ChatView: FC<ChatViewProps> = ({
                 <ThreadAvatars
                   threadId={threadId}
                   participantAgentIds={participantAgentIds}
+                  agentStatuses={agentStatuses}
                   canAdd={helper === null}
                   focusAgentId={focusAgentId}
                   focusMemoryId={focusMemoryId}

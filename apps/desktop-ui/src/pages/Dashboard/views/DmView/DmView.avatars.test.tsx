@@ -75,11 +75,11 @@ vi.mock('@desktop/features/rich-markdown/workspace-editor', () => ({
   }),
 }));
 vi.mock('@desktop/components/ToolAccessEditor', () => ({ ToolAccessEditor: () => null }));
-vi.mock('@desktop/components/AgentModelEditor', () => ({ AgentModelEditor: () => null }));
-vi.mock('@desktop/components/AgentConfigCard', () => ({ ContextWindowPanel: () => null }));
-vi.mock('../ChatView/settings/ThreadUtilityModelOverride', () => ({
-  ThreadUtilityModelOverride: () => null,
+vi.mock('@desktop/components/ModelSelector/ModelSelector', () => ({
+  refreshModelData: vi.fn(),
+  useModelData: () => ({ providers: [], models: [], credentials: [], loading: false }),
 }));
+vi.mock('../ChatView/ThreadAvatars/SummaryModel', () => ({ SummaryModel: () => null }));
 vi.mock('@desktop/features/skills', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@desktop/features/skills')>()),
   ThreadSkillsSection: () => null,
@@ -204,6 +204,7 @@ describe('DmView — the agent avatar above the composer', () => {
 
     const popover = await screen.findByRole('dialog', { name: 'Test Agent A in this thread' });
     expect(within(popover).getByRole('heading', { name: 'Test Agent A' })).toBeInTheDocument();
+    await user.click(within(popover).getByRole('button', { name: 'More settings' }));
     expect(within(popover).queryByRole('button', { name: 'Remove from thread' })).toBeNull();
 
     await user.click(within(popover).getByRole('radio', { name: 'Limited' }));

@@ -18,7 +18,6 @@ import { NODE_CHIP_MIME, type NodeChipData } from '@desktop/utils/nodeChip/paylo
 const api = vi.hoisted(() => ({
   threads: {
     listParticipants: vi.fn(),
-    setParticipantModel: vi.fn(),
     removeParticipant: vi.fn(),
     updateParticipantOverrides: vi.fn(),
     getContextUsage: vi.fn(),
@@ -48,21 +47,17 @@ vi.mock('@desktop/components/BudgetControl/BudgetControl.js', () => ({
 vi.mock('@desktop/components/ToolAccessEditor/index.js', () => ({
   ToolAccessEditor: () => null,
 }));
-vi.mock('@desktop/components/AgentModelEditor/index.js', () => ({
-  AgentModelEditor: () => null,
-}));
-vi.mock('@desktop/components/AgentConfigCard/index.js', () => ({
-  ContextWindowPanel: () => null,
-}));
 vi.mock('@desktop/features/skills/index.js', () => ({
   ThreadSkillsSection: () => null,
 }));
 vi.mock('@desktop/ws/useWs', () => ({
   useWs: () => ({ addMessageListener: () => () => undefined }),
 }));
-vi.mock('./ThreadUtilityModelOverride', () => ({
-  ThreadUtilityModelOverride: () => null,
+vi.mock('@desktop/components/ModelSelector/ModelSelector', () => ({
+  refreshModelData: vi.fn(),
+  useModelData: () => ({ providers: [], models: [], credentials: [], loading: false }),
 }));
+vi.mock('../ThreadAvatars/SummaryModel', () => ({ SummaryModel: () => null }));
 
 import { AgentDetail } from './AgentDetail';
 import { ThreadAvatars } from '../ThreadAvatars/ThreadAvatars';
@@ -324,6 +319,7 @@ describe('switching agent popovers while a save is in flight', () => {
     render(<ThreadAvatars threadId={THREAD_ID} />);
     await userEvent.click(await screen.findByRole('button', { name: /^Test Agent A,/ }));
     await screen.findByRole('heading', { name: 'Test Agent A' });
+    await userEvent.click(screen.getByRole('button', { name: 'More settings' }));
 
     typeAtEnd(await openInstructions(), 'Only for agent A.');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -331,6 +327,7 @@ describe('switching agent popovers while a save is in flight', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /^Test Agent B,/ }));
     await screen.findByRole('heading', { name: 'Test Agent B' });
+    await userEvent.click(screen.getByRole('button', { name: 'More settings' }));
     const inputB = await openInstructions();
     await waitFor(() => expect(editorOf(inputB).getText()).toBe('Agent B rules.'));
 
