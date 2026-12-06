@@ -2,7 +2,7 @@
 //!
 //! Responsibilities:
 //!   - data-dir resolution (`~/.snaglet`, overridable via SNAGLET_HOME)
-//!   - product-level lockfile with PID + staleness check (one desktop app per
+//!   - kernel-held exclusive data lock (one desktop app per
 //!     Snaglet home; external PostgreSQL still permits deliberate server sharing)
 //!   - random free loopback port + per-session auth token (never a fixed
 //!     port, never unauthenticated)
@@ -384,45 +384,6 @@ impl Drop for LockGuard {
 }
 
 #[cfg(unix)]
-fn pid_alive(pid: u32) -> bool {
-    // kill() treats 0 and negative ids as process groups, which always
-    // "exist"; no recorded Snaglet pid is ever one of those.
-    let Ok(pid) = i32::try_from(pid) else {
-        return false;
-    };
-    if pid <= 0 {
-        return false;
-    }
-    // Signal 0 — liveness probe only.
-    unsafe { libc::kill(pid, 0) == 0 }
-}
-
-#[cfg(target_os = "windows")]
-fn pid_alive(pid: u32) -> bool {
-    use windows_sys::Win32::Foundation::{CloseHandle, STILL_ACTIVE};
-    use windows_sys::Win32::System::Threading::{
-        GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-    };
-
-    unsafe {
-        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-        if handle.is_null() {
-            return false;
-        }
-        let mut exit_code = 0;
-        let alive =
-            GetExitCodeProcess(handle, &mut exit_code) != 0 && exit_code == STILL_ACTIVE as u32;
-        let _ = CloseHandle(handle);
-        alive
-    }
-}
-
-#[cfg(all(not(unix), not(target_os = "windows")))]
-fn pid_alive(_pid: u32) -> bool {
-    false
-}
-
-#[cfg(unix)]
 fn try_lock_file(file: &File) -> std::io::Result<()> {
     use std::os::fd::AsRawFd;
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
@@ -490,9 +451,8 @@ fn unlock_file(_file: &File) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Acquire `<data_dir>/data.lock` with a kernel-held exclusive lock. Windows
-/// treats an unlocked PID-only record as stale; Unix retains its live-PID
-/// refusal while old PID-only shells may still be installed.
+/// Acquire `<data_dir>/data.lock` with a kernel-held exclusive lock.
+/// The recorded PID is diagnostic metadata, not proof of ownership.
 fn acquire_lock(dir: &Path) -> Result<LockGuard, String> {
     fs::create_dir_all(dir).map_err(|e| format!("cannot create data dir: {e}"))?;
     let path = dir.join("data.lock");
@@ -508,34 +468,6 @@ fn acquire_lock(dir: &Path) -> Result<LockGuard, String> {
             "another Snaglet process already holds {}: {error}",
             path.display()
         ));
-    }
-    let mut existing_contents = String::new();
-    file.read_to_string(&mut existing_contents)
-        .map_err(|e| format!("cannot read lockfile {}: {e}", path.display()))?;
-    file.seek(SeekFrom::Start(0))
-        .map_err(|e| format!("cannot rewind lockfile {}: {e}", path.display()))?;
-    if let Ok(pid) = existing_contents.trim().parse::<u32>() {
-        if pid != std::process::id() && pid_alive(pid) {
-            #[cfg(target_os = "windows")]
-            {
-                // Windows has no earlier packaged shell with an advisory lock,
-                // so an unlocked PID-only record can only be stale and may have
-                // been reused by an unrelated process.
-                eprintln!(
-                    "[shell] recovering unlocked Snaglet lock {} with a live recorded pid {pid}",
-                    path.display()
-                );
-            }
-            #[cfg(unix)]
-            {
-                return Err(format!(
-                    "another Snaglet process (pid {pid}) may hold legacy lock {}",
-                    path.display()
-                ));
-            }
-        }
-        // Windows replaces the record under its kernel-held lock. Unix reaches
-        // here only for a dead legacy PID record or a current shell record.
     }
     file.set_len(0)
         .and_then(|_| file.seek(SeekFrom::Start(0)))
@@ -1433,11 +1365,17 @@ mod tests {
         fs::remove_dir_all(&dir).expect("remove disposable lock test directory");
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(any(unix, target_os = "windows"))]
     #[test]
     fn lock_recovers_a_pid_record_reused_by_an_unrelated_live_process() {
         let dir = temporary_lock_dir();
         fs::create_dir_all(&dir).expect("create disposable lock test directory");
+        #[cfg(unix)]
+        let mut unrelated = Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .expect("start unrelated process");
+        #[cfg(target_os = "windows")]
         let mut unrelated = Command::new("cmd")
             .args(["/C", "ping -n 5 127.0.0.1 >nul"])
             .spawn()
@@ -1445,10 +1383,16 @@ mod tests {
         fs::write(dir.join("data.lock"), unrelated.id().to_string())
             .expect("write compatible stale pid record");
 
-        let recovered = acquire_lock(&dir).expect("kernel lock permits recovery despite live pid");
-        drop(recovered);
+        let recovered = acquire_lock(&dir);
         let _ = unrelated.kill();
         let _ = unrelated.wait();
+        let recovered = recovered.expect("kernel lock permits recovery despite live pid");
+        assert_eq!(
+            fs::read_to_string(dir.join("data.lock")).expect("read recovered record"),
+            std::process::id().to_string()
+        );
+        assert!(acquire_lock(&dir).is_err());
+        drop(recovered);
         fs::remove_dir_all(&dir).expect("remove disposable lock test directory");
     }
 

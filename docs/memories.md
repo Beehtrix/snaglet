@@ -59,8 +59,10 @@ Paths are relative to `apps/server/src/services/` unless they start with `apps/`
 
 - After a summary or fold, a second utility-model call reads the same span and saves at most three
   memories (`summary/memoryExtraction.ts`). Facts about the person become proposals.
-- Keys are stable and kind-prefixed, and saves upsert by owner and key, so repeat compactions
-  refresh rather than duplicate.
+- Keys are dotted paths from general to specific, kebab-case inside a segment
+  (`user.preferences.reply-tone`), at any depth; the `memory` tool and extraction share the rule
+  in `memoryKey.ts`. An extracted key with no dot gets its kind as the first segment. Saves upsert
+  by owner and key, so repeat compactions refresh rather than duplicate.
 - Every compacting path calls the schedulers in `summary/scheduleCompactionMemoryExtraction.ts`,
   never the extractor. They run it in the background, only for a written summary, once each.
 

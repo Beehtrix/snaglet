@@ -280,6 +280,7 @@ export async function chatCodex(
     options,
     onChunk,
     providerLabel: 'codex',
+    preserveReasoning: true,
     instructions: agent.systemPrompt || CODEX_DEFAULT_INSTRUCTIONS,
     // Every Codex model, with no model list: a model added later gets the
     // same request shape.

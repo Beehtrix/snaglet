@@ -17,6 +17,12 @@ vi.hoisted(() => {
 
 import { MessageList } from './MessageList';
 
+// Scroll anchoring depends on row identity and geometry, not message rendering.
+vi.mock('../MessageRow/MessageRow', () => ({
+  MessageRow: ({ message }: { message?: ThreadMessage }) =>
+    message ? <div data-message-id={message.id}>{message.content}</div> : null,
+}));
+
 /** jsdom has no ResizeObserver; this one is driven by the test. */
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = [];

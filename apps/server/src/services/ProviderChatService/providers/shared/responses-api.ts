@@ -1,12 +1,14 @@
 /**
  * OpenAI Responses API protocol helpers — shared between providers that speak
- * the Responses surface (currently `codex` and `copilot` for codex-class
+ * the Responses surface (`openai`, `codex` and `copilot` for codex-class
  * models). Auth, endpoint URL, and request headers belong in the provider
  * file; everything below is protocol-level and pure.
  */
 
 import { elapsedMs, safeJsonParse } from '@snaglet/shared/utils';
 import { logger } from '@server/config/logger';
+import { Models } from '@snaglet/db/tables/models';
+import { responseContentHash } from '../../responsesReplay';
 import {
   getToolParametersSchema,
   normalizeAnthropicInputSchema,
@@ -25,6 +27,9 @@ import type {
   ToolCall,
   ToolResultBlock,
   ToolUseBlock,
+  ResponsesOutputItem,
+  ResponsesTurnState,
+  AssistantTurnBlock,
 } from '../../types';
 import { splitToolResultContent } from '../../types';
 
@@ -104,29 +109,6 @@ export function extractStreamErrorReason(
   } catch {
     return fallback;
   }
-}
-
-/**
- * Reasoning-summary opt-in (`reasoning: { summary }`) is only valid on models
- * that actually have a reasoning track; sending it to a non-reasoning model
- * 400s. Gate by id prefix:
- *
- *   - `o1`, `o3`, `o4`        — o-series, always reasoning
- *   - `gpt-5*`                — gpt-5 family broadly (covers gpt-5, gpt-5.5,
- *                                gpt-5-codex, etc.); narrow here if a future
- *                                `-nano`/`-mini` variant 400s
- *   - `*reasoning*`           — explicit marker for anything else
- */
-function modelSupportsReasoning(modelId: string | null | undefined): boolean {
-  if (!modelId) return false;
-  const id = modelId.toLowerCase();
-  return (
-    id.startsWith('o1') ||
-    id.startsWith('o3') ||
-    id.startsWith('o4') ||
-    id.startsWith('gpt-5') ||
-    id.includes('reasoning')
-  );
 }
 
 /** A stop that ended the response before it finished (the output limit). */
@@ -294,7 +276,8 @@ type ResponsesFunctionCallOutputItem = {
 export type ResponsesInputItem =
   | ResponsesMessageItem
   | ResponsesFunctionCallItem
-  | ResponsesFunctionCallOutputItem;
+  | ResponsesFunctionCallOutputItem
+  | ResponsesOutputItem;
 
 /**
  * Convert one ProviderMessage into one or more Responses-API input items.
@@ -310,8 +293,20 @@ export type ResponsesInputItem =
  */
 export function toResponsesInputItems(
   message: ProviderMessage,
-  sanitizer: ToolNameSanitizer
+  sanitizer: ToolNameSanitizer,
+  source?: Pick<ResponsesTurnState, 'provider' | 'model' | 'credentialId'>
 ): ResponsesInputItem[] {
+  if (message.role === 'assistant' && message.responses && source) {
+    const state = message.responses;
+    if (
+      state.provider === source.provider &&
+      state.model === source.model &&
+      state.credentialId === source.credentialId &&
+      state.contentHash === responseContentHash(message.content)
+    ) {
+      return state.items;
+    }
+  }
   if (typeof message.content === 'string') {
     return [
       {
@@ -435,6 +430,8 @@ export interface ResponsesSSEResult {
   inputTokens?: number;
   outputTokens?: number;
   cacheReadTokens?: number;
+  reasoningTokens?: number;
+  outputItems?: ResponsesOutputItem[];
 }
 
 export async function collectResponsesSSE(
@@ -455,6 +452,9 @@ export async function collectResponsesSSE(
   let outputTokens: number | undefined;
   let cacheReadTokens: number | undefined;
   let stopReason = 'end_turn';
+  let reasoningTokens = 0;
+  const completedItems = new Map<number, ResponsesOutputItem>();
+  let terminalItems: ResponsesOutputItem[] | undefined;
 
   const toolCalls = new Map<string, ToolCallState>();
   const itemToCallKey = new Map<string, string>();
@@ -548,16 +548,10 @@ export async function collectResponsesSSE(
           if (delta) onChunk?.(delta);
         }
 
-        // Reasoning deltas — emitted on o-series + reasoning-capable models
-        // when the request opts in with `reasoning: { summary: ... }`. The
-        // Responses API publishes a few variants — `reasoning_summary_text.delta`
-        // (summary-mode), `reasoning_text.delta` (raw). Catch any
-        // `response.reasoning*` event carrying a `delta` so new flavors keep
-        // working without code changes here.
+        // Only text reasoning events belong in the UI; opaque state stays in output items.
         if (
-          typeof type === 'string' &&
-          type.startsWith('response.reasoning') &&
-          type.endsWith('.delta')
+          type === 'response.reasoning_summary_text.delta' ||
+          type === 'response.reasoning_text.delta'
         ) {
           const delta = String((ev.delta as string | undefined) ?? '');
           if (delta) {
@@ -577,6 +571,11 @@ export async function collectResponsesSSE(
 
         if (type === 'response.output_item.added' || type === 'response.output_item.done') {
           upsertToolCallFromItem(ev.item);
+          if (type === 'response.output_item.done' && ev.item && typeof ev.item === 'object') {
+            const item = ev.item as ResponsesOutputItem;
+            if (typeof item.type === 'string')
+              completedItems.set(Number(ev.output_index ?? completedItems.size), item);
+          }
         }
 
         if (type === 'response.function_call_arguments.delta') {
@@ -597,9 +596,14 @@ export async function collectResponsesSSE(
               ? details.reason
               : 'max_output_tokens';
           const usage = resp?.usage as Record<string, unknown> | undefined;
+          if (Array.isArray(resp?.output)) terminalItems = resp.output as ResponsesOutputItem[];
           if (usage) {
             inputTokens = Number(usage.input_tokens ?? 0) || undefined;
             outputTokens = Number(usage.output_tokens ?? 0) || undefined;
+            reasoningTokens = Number(
+              (usage.output_tokens_details as Record<string, unknown> | undefined)
+                ?.reasoning_tokens ?? 0
+            );
             const inputDetails = usage.input_tokens_details as Record<string, unknown> | undefined;
             cacheReadTokens = Number(inputDetails?.cached_tokens ?? 0) || undefined;
             onUsage?.({ inputTokens, outputTokens, cacheReadTokens });
@@ -615,6 +619,10 @@ export async function collectResponsesSSE(
           if (usage) {
             inputTokens = Number(usage.input_tokens ?? 0) || undefined;
             outputTokens = Number(usage.output_tokens ?? 0) || undefined;
+            reasoningTokens = Number(
+              (usage.output_tokens_details as Record<string, unknown> | undefined)
+                ?.reasoning_tokens ?? 0
+            );
             const inputDetails = usage.input_tokens_details as Record<string, unknown> | undefined;
             // Responses reports cache hits, but no Anthropic-style cache-write
             // quantity. Preserve that distinction instead of deriving writes
@@ -625,22 +633,58 @@ export async function collectResponsesSSE(
 
           const output = resp?.output;
           if (Array.isArray(output)) {
+            terminalItems = output as ResponsesOutputItem[];
             for (const item of output) upsertToolCallFromItem(item);
           }
 
           const resolvedStopReason = toUnifiedStopReason(resp?.stop_reason ?? resp?.finish_reason);
-          if (resolvedStopReason) stopReason = resolvedStopReason;
+          if (resp?.status === 'incomplete') {
+            const details = resp.incomplete_details as { reason?: string } | undefined;
+            stopReason = details?.reason ?? 'max_output_tokens';
+          } else if (!isCutOff(stopReason)) {
+            stopReason = resolvedStopReason;
+          }
         }
       }
     }
   }
 
+  const outputItems = terminalItems?.length
+    ? terminalItems
+    : [...completedItems.entries()].sort(([a], [b]) => a - b).map(([, item]) => item);
+  for (const item of outputItems) upsertToolCallFromItem(item);
+  if (!text) {
+    text = outputItems
+      .filter((item) => item.type === 'message')
+      .flatMap((item) =>
+        Array.isArray(item.content)
+          ? item.content
+              .filter((part: Record<string, unknown>) => part.type === 'output_text')
+              .map((part: Record<string, unknown>) => String(part.text ?? ''))
+          : []
+      )
+      .join('');
+    if (text) onChunk?.(text);
+  }
+  if (!thinkingContent) {
+    thinkingContent = outputItems
+      .filter((item) => item.type === 'reasoning')
+      .flatMap((item) =>
+        Array.isArray(item.summary)
+          ? item.summary.map((part: Record<string, unknown>) => String(part.text ?? ''))
+          : []
+      )
+      .filter(Boolean)
+      .join('\n\n');
+    if (thinkingContent) onThinkingChunk?.(thinkingContent);
+  }
   // The model echoes back the SANITIZED name it was advertised; map it back to
   // the real tool id so downstream dispatch + persistence see the canonical id.
   const resolveName = (name: string): string => (sanitizer ? sanitizer.resolve(name) : name);
 
   const parsedToolCalls: ToolCall[] = [];
   for (const toolCall of toolCalls.values()) {
+    if (isCutOff(stopReason)) continue;
     if (!toolCall.name) continue;
     parsedToolCalls.push({
       id: toolCall.id || `responses-call-${parsedToolCalls.length + 1}`,
@@ -649,7 +693,7 @@ export async function collectResponsesSSE(
     });
   }
 
-  if (parsedToolCalls.length === 0) {
+  if (parsedToolCalls.length === 0 && !isCutOff(stopReason)) {
     const extracted = extractResponsesTextToolCalls(text);
     if (extracted.toolCalls.length > 0) {
       text = extracted.text;
@@ -675,6 +719,8 @@ export async function collectResponsesSSE(
     inputTokens,
     outputTokens,
     cacheReadTokens,
+    reasoningTokens,
+    outputItems: outputItems.length ? outputItems : undefined,
   };
 }
 
@@ -685,6 +731,10 @@ export async function collectResponsesSSE(
 // and surfaces errors through `errorTransform` if provided.
 
 export interface CallResponsesEndpointArgs {
+  /** Round-trip native output only on this provider, model and credential. */
+  preserveReasoning?: boolean;
+  /** Codex sign-in refuses max_output_tokens; the public API accepts it. */
+  respectMaxOutputTokens?: boolean;
   url: string;
   headers: Record<string, string>;
   agent: SnagletAgent;
@@ -719,6 +769,8 @@ export interface CallResponsesEndpointArgs {
 }
 
 export async function callResponsesEndpoint({
+  preserveReasoning = false,
+  respectMaxOutputTokens = false,
   url,
   headers,
   agent,
@@ -744,13 +796,20 @@ export async function callResponsesEndpoint({
   const resolvedModel = modelId ?? agent.modelId ?? '';
   const resolvedInstructions = instructions ?? agent.systemPrompt ?? DEFAULT_RESPONSES_INSTRUCTIONS;
   const systemFirst = systemPromptPlacement === 'first-message';
+  const source = {
+    provider: providerLabel,
+    model: resolvedModel,
+    credentialId: agent.credentialId ?? null,
+  };
   const systemItem: ResponsesInputItem = {
     role: 'developer',
     content: [{ type: 'input_text', text: resolvedInstructions }],
   };
   const inputItems = [
     ...(systemFirst ? [systemItem] : []),
-    ...messages.flatMap((m) => toResponsesInputItems(m, sanitizer)),
+    ...messages.flatMap((m) =>
+      toResponsesInputItems(m, sanitizer, preserveReasoning ? source : undefined)
+    ),
   ];
 
   const body: Record<string, unknown> = {
@@ -762,12 +821,16 @@ export async function callResponsesEndpoint({
     text: { verbosity: 'medium' },
   };
   if (promptCacheKey) body.prompt_cache_key = promptCacheKey;
+  if (preserveReasoning) body.include = ['reasoning.encrypted_content'];
+  if (respectMaxOutputTokens && options?.maxOutputTokens)
+    body.max_output_tokens = options.maxOutputTokens;
 
   if (toolList.length > 0) {
     body.tools = toResponsesTools(toolList, sanitizer);
   }
-  if (modelSupportsReasoning(resolvedModel)) {
-    body.reasoning = { summary: 'auto' };
+  const model = await Models.findByProviderAndModelId(agent.provider, resolvedModel);
+  if (model?.supportsReasoning) {
+    body.reasoning = { summary: 'auto', ...(preserveReasoning ? { effort: 'medium' } : {}) };
   }
 
   logProviderPayload(providerLabel, agent, body, headers);
@@ -833,8 +896,33 @@ export async function callResponsesEndpoint({
     );
   }
 
+  const content: AssistantTurnBlock[] = [
+    ...(result.text ? [{ type: 'text' as const, text: result.text }] : []),
+    ...(result.toolCalls ?? []).map((call) => ({
+      type: 'tool_use' as const,
+      id: call.id,
+      name: call.name,
+      input: call.input,
+    })),
+  ];
   return {
     reply: result.text,
+    ...(preserveReasoning &&
+    result.outputItems?.length &&
+    !(
+      isCutOff(result.stopReason) &&
+      result.outputItems.some((item) => item.type === 'function_call')
+    ) &&
+    (!result.toolCalls?.length || result.outputItems.some((item) => item.type === 'function_call'))
+      ? {
+          responses: {
+            ...source,
+            items: result.outputItems,
+            contentHash: responseContentHash(content),
+            reasoningTokens: result.reasoningTokens ?? 0,
+          },
+        }
+      : {}),
     thinkingContent: result.thinkingContent,
     toolCalls: result.toolCalls,
     stopReason: result.stopReason,
@@ -842,6 +930,7 @@ export async function callResponsesEndpoint({
       inputTokens: result.inputTokens,
       outputTokens: result.outputTokens,
       cacheReadTokens: result.cacheReadTokens,
+      ...(result.reasoningTokens ? { thinkingTokens: result.reasoningTokens } : {}),
     },
   };
 }

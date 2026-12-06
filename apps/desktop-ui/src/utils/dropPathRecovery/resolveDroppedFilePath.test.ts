@@ -39,7 +39,7 @@ describe('resolveDroppedFilePath — web-only build (no Tauri)', () => {
 describe('resolveDroppedFilePath — inside Tauri', () => {
   it('hashes the file and invokes resolve_dropped_file_path with name/size/contentHash', async () => {
     markTauri();
-    invokeMock.mockResolvedValue({ status: 'unique', path: '/Users/user/hello.txt' });
+    invokeMock.mockResolvedValue({ status: 'unique', path: '/samples/hello.txt' });
 
     const file = new File(['hello'], 'hello.txt', { type: 'text/plain' });
     const result = await resolveDroppedFilePath(file);
@@ -50,44 +50,47 @@ describe('resolveDroppedFilePath — inside Tauri', () => {
       // sha256("hello") — pinned so this test also guards the hex encoding,
       // not just that *some* string was passed.
       contentHash: '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824',
+      sampleBytes: 1024 * 1024,
       isDirectory: false,
     });
-    expect(result).toEqual({ status: 'unique', path: '/Users/user/hello.txt' });
+    expect(result).toEqual({ status: 'unique', path: '/samples/hello.txt' });
   });
 
   it('a directory skips hashing and invokes with isDirectory and an empty hash', async () => {
     markTauri();
-    invokeMock.mockResolvedValue({ status: 'unique', path: '/Users/user/overlay-lab' });
+    invokeMock.mockResolvedValue({ status: 'unique', path: '/samples/sample-folder' });
 
-    const dir = new File([], 'overlay-lab');
+    const dir = new File([], 'sample-folder');
     const arrayBuffer = vi.spyOn(dir, 'arrayBuffer');
     const result = await resolveDroppedFilePath(dir, { isDirectory: true });
 
     expect(arrayBuffer).not.toHaveBeenCalled();
     expect(invokeMock).toHaveBeenCalledWith('resolve_dropped_file_path', {
-      name: 'overlay-lab',
+      name: 'sample-folder',
       size: 0,
       contentHash: '',
+      sampleBytes: 1024 * 1024,
       isDirectory: true,
     });
-    expect(result).toEqual({ status: 'unique', path: '/Users/user/overlay-lab' });
+    expect(result).toEqual({ status: 'unique', path: '/samples/sample-folder' });
   });
 
   it('an unreadable (untagged) drop falls back to a directory lookup', async () => {
     markTauri();
-    invokeMock.mockResolvedValue({ status: 'unique', path: '/Users/user/overlay-lab' });
+    invokeMock.mockResolvedValue({ status: 'unique', path: '/samples/sample-folder' });
 
-    const dir = new File([], 'overlay-lab');
+    const dir = new File([], 'sample-folder');
     vi.spyOn(dir, 'arrayBuffer').mockRejectedValue(new DOMException('NotReadableError'));
     const result = await resolveDroppedFilePath(dir);
 
     expect(invokeMock).toHaveBeenCalledWith('resolve_dropped_file_path', {
-      name: 'overlay-lab',
+      name: 'sample-folder',
       size: 0,
       contentHash: '',
+      sampleBytes: 1024 * 1024,
       isDirectory: true,
     });
-    expect(result).toEqual({ status: 'unique', path: '/Users/user/overlay-lab' });
+    expect(result).toEqual({ status: 'unique', path: '/samples/sample-folder' });
   });
 
   it('passes through an ambiguous resolution unchanged', async () => {
