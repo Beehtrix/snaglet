@@ -225,8 +225,8 @@ impl Folder {
             path,
         })
     }
-    fn open(&self, path: &Path) -> Result<File, String> {
-        let relative = path.strip_prefix(&self.path).map_err(|_| MISSING)?;
+    // The directory at `path` now, only if it is still the one consented to.
+    fn pinned(&self) -> Result<File, String> {
         let dir = Self::handle(&self.path)?;
         if identity(&dir)? != self.identity
             || self
@@ -235,6 +235,11 @@ impl Folder {
         {
             return Err(MISSING.into());
         }
+        Ok(dir)
+    }
+    fn open(&self, path: &Path) -> Result<File, String> {
+        let relative = path.strip_prefix(&self.path).map_err(|_| MISSING)?;
+        let dir = self.pinned()?;
         let mut opts = cap_std::fs::OpenOptions::new();
         opts.read(true);
         #[cfg(unix)]
@@ -259,6 +264,19 @@ fn folder_key(root: &Path, path: &Path) -> Result<PathBuf, String> {
         Sha256::digest(display_path(path)?.as_bytes())
     )))
 }
+// macOS serves /tmp, /var and /etc from /private through fixed system links,
+// so a path written the short way is still the path it names.
+#[cfg(target_os = "macos")]
+fn system_alias(path: &Path) -> Option<PathBuf> {
+    ["tmp", "var", "etc"].iter().find_map(|name| {
+        let rest = path.strip_prefix(Path::new("/").join(name)).ok()?;
+        Some(Path::new("/private").join(name).join(rest))
+    })
+}
+#[cfg(not(target_os = "macos"))]
+fn system_alias(_: &Path) -> Option<PathBuf> {
+    None
+}
 fn approve(
     root: &Path,
     chip: &str,
@@ -278,7 +296,9 @@ fn approve(
     }
     let path = expected.canonicalize().map_err(|_| MISSING)?;
     // Don't reinterpret a link or '..' as authority to preview its target.
-    if dunce::simplified(&path) != dunce::simplified(expected) {
+    if dunce::simplified(&path) != dunce::simplified(expected)
+        && system_alias(expected).as_deref() != Some(path.as_path())
+    {
         return Err(MISSING.into());
     }
     // Pin file identity across the picker without reading any content.
@@ -292,8 +312,13 @@ fn approve(
                 if folder.path != ancestor {
                     return Err(MISSING.into());
                 }
-                approved = Some(folder);
-                break;
+                if folder.pinned().is_ok() {
+                    approved = Some(folder);
+                    break;
+                }
+                // The consented directory was replaced. Forget it; consent
+                // for the directory there now has to come from the picker.
+                forget(&folder_key(root, ancestor)?)?;
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
             Err(_) => return Err(MISSING.into()),
@@ -352,15 +377,24 @@ fn recall(root: &Path, chip: &str, expected: &Path) -> Result<Option<String>, St
     if authorized(root, &id).is_ok() {
         return Ok(Some(id));
     }
-    // Invalidate the observed capability, retaining the binding as a tombstone.
+    // The file was replaced or moved. Drop the capability and its binding so
+    // the chip goes through approval again for the file that is there now.
     if let Ok(path) = record(root, &id) {
-        match fs::remove_file(path) {
-            Ok(()) => (),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
-            Err(e) => return Err(e.to_string()),
-        }
+        forget(&path)?;
     }
-    Err(MISSING.into())
+    forget(&key)?;
+    display_path(expected)?;
+    if !expected.is_file() {
+        return Err(MISSING.into());
+    }
+    Ok(None)
+}
+fn forget(path: &Path) -> Result<(), String> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 #[tauri::command]
 pub async fn approve_one_off_file(
@@ -525,10 +559,73 @@ mod tests {
             std::os::unix::fs::symlink(&outside, &link).unwrap();
             assert!(approve(&root, "b", &link, |_| panic!()).is_err());
         }
+        // A replaced folder is not the one consented to: it asks again.
         fs::rename(&dir, home.join("old")).unwrap();
         fs::create_dir(&dir).unwrap();
         fs::write(&sibling, "replacement").unwrap();
-        assert!(approve(&root, "new", &sibling, |_| panic!()).is_err());
+        assert!(approve(&root, "new", &sibling, |_| None).unwrap().is_none());
+        let id = approve(&root, "new", &sibling, |_| Some(dir.clone()))
+            .unwrap()
+            .unwrap()
+            .id;
+        assert!(read_scoped(&root, &id, Some("new"), Some(&sibling)).is_ok());
+        assert!(approve(&root, "again", &sibling, |_| panic!())
+            .unwrap()
+            .is_some());
+    }
+    #[test]
+    fn a_chip_recovers_after_its_file_is_replaced() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().canonicalize().unwrap();
+        let root = home.join("registry");
+        let dir = home.join("allowed");
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("report");
+        fs::write(&path, "first").unwrap();
+        let first = approve(&root, "a", &path, |_| Some(dir.clone()))
+            .unwrap()
+            .unwrap()
+            .id;
+        // An editor's atomic save: a new file takes the old name.
+        fs::write(dir.join("report.tmp"), "second").unwrap();
+        fs::rename(dir.join("report.tmp"), &path).unwrap();
+        assert!(read_scoped(&root, &first, Some("a"), Some(&path)).is_err());
+        let second = approve(&root, "a", &path, |_| panic!())
+            .unwrap()
+            .unwrap()
+            .id;
+        assert_ne!(first, second);
+        let (file, _) = read_scoped(&root, &second, Some("a"), Some(&path)).unwrap();
+        assert_eq!(bounded(file, 16).unwrap(), b"second");
+        assert!(read_scoped(&root, &first, Some("a"), Some(&path)).is_err());
+        // Gone entirely: nothing to approve.
+        fs::remove_file(&path).unwrap();
+        assert!(approve(&root, "a", &path, |_| panic!()).is_err());
+    }
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_system_alias_path_reaches_consent_for_the_real_location() {
+        let tmp = tempfile::tempdir().unwrap();
+        let real = tmp.path().canonicalize().unwrap();
+        // tempdir() hands back the short /var form of a /private/var path.
+        let written = tmp.path().join("notes");
+        assert_ne!(written, real.join("notes"));
+        fs::write(&written, "text").unwrap();
+        let root = real.join("registry");
+        let id = approve(&root, "a", &written, |parent| {
+            assert_eq!(parent, real);
+            Some(real.clone())
+        })
+        .unwrap()
+        .unwrap()
+        .id;
+        assert!(read_scoped(&root, &id, Some("a"), Some(&written)).is_ok());
+        assert_eq!(
+            system_alias(Path::new("/tmp/a/b")),
+            Some(PathBuf::from("/private/tmp/a/b"))
+        );
+        assert_eq!(system_alias(Path::new("/Users/a")), None);
+        assert_eq!(system_alias(Path::new("/tmpfile")), None);
     }
     #[test]
     fn old_chip_and_composer_grants_do_not_authorize_neighbors() {
