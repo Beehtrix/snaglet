@@ -14,6 +14,7 @@ import { condenseProcessedToolResults, logLlmPayload } from '../chatHelpers';
 import type { RunCompactor } from './runCompactor';
 import type { HistoryCompactor, HistoryCompactResult } from './historyCompactor';
 import type { HistoryFoldState } from '@server/services/contextWindow/historyFold';
+import { stripResponsesState } from '@server/services/ProviderChatService/responsesReplay';
 
 /**
  * Build the ordered content-block array for an assistant message that
@@ -155,11 +156,16 @@ export async function buildPromptMessagesForIteration({
   let runBoundary = currentRunBoundary;
   const buildPayload = (): ReturnType<typeof compressMessages> => {
     const condensedMessages = condenseProcessedToolResults(agentMessages, {
+      currentRunBoundary: runBoundary,
       minChars: condenseMinChars,
       toolBulkBudget,
       provider: budget.provider,
       modelId: budget.modelId,
     });
+    if (condensedMessages !== agentMessages) {
+      stripResponsesState(agentMessages);
+      stripResponsesState(condensedMessages);
+    }
     // When it trims, compressMessages injects the synthesized digest of the folded span as
     // message[0], carrying the current roster/mode forward (a persisted compaction, below,
     // replaces that digest with a model-written summary). `runBoundary` indexes
@@ -183,6 +189,7 @@ export async function buildPromptMessagesForIteration({
   };
 
   let compression = buildPayload();
+  if (compression.compressed) stripResponsesState(agentMessages);
   // First layer that persists: when compression would fold history, summarize exactly the whole
   // units it would cut, save the cut, and rewrite the list the way replay will next turn.
   if (historyCompactor && historyFold && compression.compressed) {
@@ -209,11 +216,13 @@ export async function buildPromptMessagesForIteration({
   if (runCompactor && compression.estimatedTokens > budget.tokenThreshold) {
     const outcome = await runCompactor.compact(agentMessages, budget, compression.estimatedTokens);
     if (outcome) {
+      stripResponsesState(agentMessages);
       compression = buildPayload();
       await runCompactor.record(outcome, compression.estimatedTokens, budget);
     }
   }
   const { messages } = compression;
+  if (compression.compressed) stripResponsesState(messages);
 
   logLlmPayload({
     agentName: agent.name,

@@ -9,7 +9,7 @@ const definition: BuiltinToolDefinition = {
     '(nodes, docs, containers, threads, messages, agents, memories, runs, calendars, table_catalog, …) ' +
     'and custom Database tables in the user_tables schema (search_path is public, user_tables). ' +
     'It cannot write, run more than one statement, call server-side file/program/admin functions, or read credentials: ' +
-    'the tables user_provider_credentials, provider_fallback_credentials, mcp_api_keys and socket_sessions, ' +
+    'the tables user_provider_credentials, provider_fallback_credentials, mcp_api_keys, socket_sessions and run_provider_replays, ' +
     'the columns mcp_servers.args/url/headers/env and users.auth_provider_id, and any table not yet classified for it ' +
     'are denied — name only the columns you need (SELECT * on mcp_servers or users is denied). ' +
     'Queries are canceled after 5 seconds; at most `limit` rows (default 100, max 500) come back, and long cells ' +

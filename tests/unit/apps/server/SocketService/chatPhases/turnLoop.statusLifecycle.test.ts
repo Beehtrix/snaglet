@@ -31,6 +31,7 @@ jest.mock('@server/services/WebSocketService', () => ({
 
 jest.mock('@snaglet/db/tables/runs', () => ({
   Runs: {
+    saveProviderReplay: jest.fn().mockResolvedValue(undefined),
     create: (...a: unknown[]) => runsCreate(...a),
     markFailed: (...a: unknown[]) => {
       events.push('markFailed');

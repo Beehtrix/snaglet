@@ -23,6 +23,9 @@ jest.mock('@server/services/AgentService', () => ({
 jest.mock('@snaglet/db/tables/messages', () => ({
   Messages: { listRecentByThreadId: jest.fn().mockResolvedValue([]) },
 }));
+jest.mock('@server/services/SocketService/voiceSession/speakingVoice', () => ({
+  speakingVoiceId: jest.fn(async (voiceId: string) => voiceId),
+}));
 
 import {
   initTtsPipeline,
@@ -64,6 +67,14 @@ const AGENT = 'A';
 const settle = async (n = 8): Promise<void> => {
   for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
 };
+
+async function waitForTts(ready: () => boolean): Promise<void> {
+  const deadline = Date.now() + 2_000;
+  while (!ready()) {
+    if (Date.now() >= deadline) throw new Error('Timed out waiting for TTS progress');
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+}
 
 /** Deterministic streaming segmenter: sentences end at '.'; flush drains the tail. */
 function fakeStreamSegmenter(): StreamSegmenter {
@@ -167,6 +178,38 @@ afterEach(() => {
 });
 
 describe('streaming delta tap — speak on first sentence, before persist', () => {
+  it('reconciles an utterance that persists before its first audio frame', async () => {
+    const { engine, calls, releaseFirst } = makeEngine({ gateFirst: true });
+    __setVoiceEngineForTest(engine);
+    const { chunks, ends } = openThread();
+
+    emitVoiceDelta({
+      threadId: THREAD,
+      agentId: AGENT,
+      runId: 'run1',
+      iteration: 1,
+      text: 'First sentence. ',
+    });
+    emitUtterancePersisted({
+      threadId: THREAD,
+      agentId: AGENT,
+      runId: 'run1',
+      messageId: 'msg-1',
+      content: 'First sentence.',
+      hasUsage: true,
+      logLabel: 'assistant message',
+    });
+
+    expect(chunks).toEqual([]);
+    expect(getReconciledMessageId('run1:1')).toBe('msg-1');
+    expect(getSynthesizedMs('msg-1')).toBe(0);
+    await waitForTts(() => calls.length === 1);
+    releaseFirst();
+    await waitForTts(() => ends.length === 1);
+    expect(getSynthesizedMs('msg-1')).toBeGreaterThan(0);
+    expect(getSpokenText('msg-1')).toBe('First sentence.');
+  });
+
   it('emits tts:chunk for the first sentence while the delta stream is still open', async () => {
     const { engine } = makeEngine();
     __setVoiceEngineForTest(engine);
@@ -180,7 +223,7 @@ describe('streaming delta tap — speak on first sentence, before persist', () =
       iteration: 1,
       text: 'Hello there. ',
     });
-    await settle();
+    await waitForTts(() => chunks.length > 0);
 
     // Audio for the synthetic id streamed before any persist event.
     expect(chunks.length).toBeGreaterThan(0);
@@ -201,7 +244,7 @@ describe('streaming delta tap — speak on first sentence, before persist', () =
       iteration: 1,
       text: 'First one. ',
     });
-    await settle();
+    await waitForTts(() => chunks.length === 1);
     emitVoiceDelta({
       threadId: THREAD,
       agentId: AGENT,
@@ -209,7 +252,7 @@ describe('streaming delta tap — speak on first sentence, before persist', () =
       iteration: 1,
       text: 'trailing partial',
     });
-    await settle();
+
     expect(ends.length).toBe(0);
 
     // Persist closes the job: flush "trailing partial", synth it, then tts:end.
@@ -222,7 +265,7 @@ describe('streaming delta tap — speak on first sentence, before persist', () =
       hasUsage: true,
       logLabel: 'assistant message',
     });
-    await settle();
+    await waitForTts(() => ends.length === 1);
 
     expect(calls).toEqual(['First one.', 'trailing partial']);
     expect(ends).toEqual([{ utteranceId: 'run1:1' }]);
@@ -239,7 +282,7 @@ describe('streaming delta tap — speak on first sentence, before persist', () =
     __setVoiceEngineForTest(engine);
     const oneShot = jest.fn((raw: string) => (raw ? [{ text: raw }] : []));
     __setSegmenter({ segment: oneShot });
-    openThread();
+    const { ends } = openThread();
 
     emitVoiceDelta({
       threadId: THREAD,
@@ -248,7 +291,7 @@ describe('streaming delta tap — speak on first sentence, before persist', () =
       iteration: 1,
       text: 'Only sentence. ',
     });
-    await settle();
+    await waitForTts(() => calls.length === 1);
     expect(calls).toEqual(['Only sentence.']);
 
     emitUtterancePersisted({
@@ -260,7 +303,7 @@ describe('streaming delta tap — speak on first sentence, before persist', () =
       hasUsage: true,
       logLabel: 'assistant message',
     });
-    await settle();
+    await waitForTts(() => ends.length === 1);
 
     // No new synth from the persist path; the whole-utterance segmenter untouched.
     expect(calls).toEqual(['Only sentence.']);
@@ -284,7 +327,7 @@ describe('catch-up guard — persist with no prior stream synthesizes whole utte
       hasUsage: true,
       logLabel: 'assistant message',
     });
-    await settle();
+    await waitForTts(() => ends.length === 1);
 
     expect(calls).toEqual(['Caught up whole utterance.']);
     expect(chunks.every((c) => c.utteranceId === 'msg-9')).toBe(true);
@@ -314,7 +357,7 @@ describe('abort-partial close — remainder discarded, reconcile still happens',
   it('does not speak the flushed remainder after a mid-stream abort', async () => {
     const { engine, calls } = makeEngine();
     __setVoiceEngineForTest(engine);
-    openThread();
+    const { ends } = openThread();
 
     emitVoiceDelta({
       threadId: THREAD,
@@ -323,7 +366,7 @@ describe('abort-partial close — remainder discarded, reconcile still happens',
       iteration: 1,
       text: 'Spoken bit. ',
     });
-    await settle();
+    await waitForTts(() => getSpokenText('run1:1') === 'Spoken bit.');
     emitVoiceDelta({
       threadId: THREAD,
       agentId: AGENT,
@@ -344,7 +387,7 @@ describe('abort-partial close — remainder discarded, reconcile still happens',
       hasUsage: false,
       logLabel: 'partial utterance persisted (aborted mid-utterance)',
     });
-    await settle();
+    await waitForTts(() => ends.length === 1);
 
     expect(calls).toEqual(['Spoken bit.']); // remainder discarded
     expect(getReconciledMessageId('run1:1')).toBe('msg-1'); // still reconciled
@@ -365,7 +408,7 @@ describe('ordering — sentences synthesize strictly in order under slow synth',
       iteration: 1,
       text: 'one. ',
     });
-    await settle();
+    await waitForTts(() => calls.length === 1);
     expect(calls).toEqual(['one.']); // started, gated (no yield yet)
     expect(chunks.length).toBe(0);
 
@@ -381,7 +424,7 @@ describe('ordering — sentences synthesize strictly in order under slow synth',
     expect(calls).toEqual(['one.']); // still gated — not started out of order
 
     releaseFirst();
-    await settle();
+    await waitForTts(() => chunks.length === 3);
 
     expect(calls).toEqual(['one.', 'two.', 'three.']);
     // Chunk seq is monotonic within the one synthetic utterance.

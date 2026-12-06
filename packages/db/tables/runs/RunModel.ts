@@ -9,6 +9,8 @@ import { Model } from '@snaglet/db/Model';
 import { isoNow } from '@snaglet/shared/utils';
 
 export interface RunRow {
+  /** Private provider context, loaded only by listByThreadId for actor replay. */
+  providerReplay?: unknown;
   id: string;
   /**
    * NULL once a subagent helper's thread is retired: the run stays as usage of
@@ -174,9 +176,20 @@ class RunModelClass extends Model<RunRow, CreateRunInput, UpdateRunInput> {
   /** All runs for a thread, oldest first. Used by turn replay for per-agent run
    *  windows (the defer-ordering rule). */
   async listByThreadId(threadId: string): Promise<RunRow[]> {
-    return this.query<RunRow>(`SELECT * FROM runs WHERE thread_id = $1 ORDER BY started_at ASC`, [
-      threadId,
-    ]);
+    return this.query<RunRow>(
+      `SELECT r.*, p.messages AS provider_replay FROM runs r
+      LEFT JOIN run_provider_replays p ON p.run_id = r.id
+      WHERE r.thread_id = $1 ORDER BY r.started_at ASC`,
+      [threadId]
+    );
+  }
+
+  async saveProviderReplay(runId: string, messages: unknown[]): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO run_provider_replays (run_id, messages) VALUES ($1, $2::jsonb)
+       ON CONFLICT (run_id) DO UPDATE SET messages = EXCLUDED.messages`,
+      [runId, JSON.stringify(messages)]
+    );
   }
 
   /**

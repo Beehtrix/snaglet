@@ -61,6 +61,19 @@ changes to **Re-authenticate Claude Code**.
 You can also paste a Claude Code OAuth token (`sk-ant-oat01-...`) under the
 **Claude Code Pro** auth type. Snaglet does not refresh a pasted token.
 
+## OpenAI API keys
+
+The OpenAI API-key provider uses Responses with `store: false` and `max_output_tokens` as its
+output limit. Codex with an API key uses this same path. OpenAI-compatible providers keep
+Chat Completions.
+
+OpenAI API keys and Codex sign-in preserve native reasoning and assistant output in their
+original order between tool calls. Private run snapshots keep that state across reloads;
+the UI receives thinking summaries, never encrypted reasoning content. Reasoning summaries
+use the model catalog's reasoning capability, with medium effort. Native state is sent only
+to its matching provider, model and credential. Context rewriting drops the associated native
+state and lets the model reason afresh.
+
 ## Codex CLI login
 
 Run `codex login`, then select **OpenAI Codex** and press **Use local CLI
