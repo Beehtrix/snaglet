@@ -41,11 +41,6 @@ import {
   useVoiceSessionContext,
   type VoiceSessionContextValue,
 } from './VoiceSessionContext';
-import {
-  ThreadRecipientProvider,
-  useThreadRecipientContext,
-  type ThreadRecipientContextValue,
-} from './ThreadRecipientContext';
 import { VoiceToggle } from './components/VoiceToggle';
 
 // `phase` is a fixed mock value ('off'): api.start()/stop() are plain spies,
@@ -69,11 +64,9 @@ const api = {
 };
 
 let contextValue: VoiceSessionContextValue | null = null;
-let recipientContextValue: ThreadRecipientContextValue | null = null;
 
 function ContextProbe() {
   contextValue = useVoiceSessionContext();
-  recipientContextValue = useThreadRecipientContext();
   return <VoiceToggle />;
 }
 
@@ -83,31 +76,15 @@ function renderProvider() {
 
 function providerTree() {
   return (
-    <ThreadRecipientProvider
-      threadId="thread-1"
-      messages={[
-        { role: 'assistant', agentId: 'agent-1' },
-        { role: 'assistant', agentId: 'agent-2' },
-      ]}
-      participantAgentIds={['agent-1', 'agent-2']}
-      agentNameById={
-        new Map([
-          ['agent-1', 'One'],
-          ['agent-2', 'Two'],
-        ])
-      }
-    >
-      <VoiceSessionProvider threadId="thread-1">
-        <ContextProbe />
-      </VoiceSessionProvider>
-    </ThreadRecipientProvider>
+    <VoiceSessionProvider threadId="thread-1">
+      <ContextProbe />
+    </VoiceSessionProvider>
   );
 }
 
 describe('VoiceSessionProvider dispatch routing', () => {
   beforeEach(() => {
     contextValue = null;
-    recipientContextValue = null;
     mocks.start.mockClear();
     mocks.stop.mockClear();
     mocks.useVoiceSession.mockReset();
@@ -137,29 +114,6 @@ describe('VoiceSessionProvider dispatch routing', () => {
     }
   );
 
-  it('keeps one default voice target in broadcast mode', () => {
-    mocks.dispatchMode = 'all';
-    renderProvider();
-
-    expect(recipientContextValue?.selectedAgentIds).toEqual(['agent-2']);
-    expect(mocks.useVoiceSession).toHaveBeenLastCalledWith(
-      'thread-1',
-      expect.objectContaining({ targetAgentIds: ['agent-2'] })
-    );
-  });
-
-  it('keeps the voice target synchronized with the shared recipient selection', () => {
-    mocks.dispatchMode = 'mentioned';
-    renderProvider();
-
-    act(() => recipientContextValue?.toggleAgent('agent-1'));
-
-    expect(mocks.useVoiceSession).toHaveBeenLastCalledWith(
-      'thread-1',
-      expect.objectContaining({ targetAgentIds: ['agent-2', 'agent-1'] })
-    );
-  });
-
   it('fails closed for an unknown routing mode', () => {
     mocks.dispatchMode = 'unsupported';
     renderProvider();
@@ -176,7 +130,6 @@ describe('VoiceSessionProvider dispatch routing', () => {
 describe('VoiceSessionProvider dictate/speak split', () => {
   beforeEach(() => {
     contextValue = null;
-    recipientContextValue = null;
     mocks.start.mockClear();
     mocks.stop.mockClear();
     mocks.dispatchMode = 'all';

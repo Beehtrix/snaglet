@@ -1,5 +1,5 @@
 // VoiceSessionProvider — composes the voice session (useVoiceSession) with the
-// thread's dispatch mode and the composer pill selection, and shares them
+// thread's dispatch mode, and shares them
 // via context so the composer's Dictation and Voice-mode buttons and the voice
 // dock read one source of truth. Follows the UI convention of context (no
 // Redux/Zustand).
@@ -16,7 +16,6 @@ import {
 import { useVoiceSession, type VoiceSessionApi } from './useVoiceSession';
 import { useThreadDispatchMode, type DispatchMode } from './useThreadDispatchMode';
 import { subscribeVoiceAttachmentIds, getVoiceAttachmentIds } from './voiceAttachmentsBus';
-import { useThreadRecipientContext } from './ThreadRecipientContext';
 import { snagletHomeApi, type VoiceModelState } from '@desktop/utils/api';
 import { getErrorMessage } from '@snaglet/shared/utils';
 
@@ -78,11 +77,6 @@ export interface VoiceSessionProviderProps {
 }
 
 export function VoiceSessionProvider({ threadId, children }: VoiceSessionProviderProps) {
-  const recipients = useThreadRecipientContext();
-  if (!recipients) {
-    throw new Error('VoiceSessionProvider requires ThreadRecipientProvider');
-  }
-  const { selectedAgentIds } = recipients;
   const dispatchMode = useThreadDispatchMode(threadId);
   // Routing controls which agents run, not whether voice is available. The
   // server's per-thread voice floor still serializes generation/playback so
@@ -144,7 +138,6 @@ export function VoiceSessionProvider({ threadId, children }: VoiceSessionProvide
     mode: 'open',
     dictate: effectiveDictate,
     speak: effectiveSpeak,
-    targetAgentIds: selectedAgentIds,
     attachmentImageIds,
     onEnded: handleEnded,
   });

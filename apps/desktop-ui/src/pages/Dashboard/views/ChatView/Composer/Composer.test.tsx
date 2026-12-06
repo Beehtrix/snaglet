@@ -38,8 +38,6 @@ vi.mock('@desktop/utils/dropPathRecovery/index.js', () => ({
 import { Composer } from './Composer';
 import { imagesApi } from '@desktop/utils/api/images';
 import { resolveDroppedFilePath } from '@desktop/utils/dropPathRecovery';
-import { ThreadRecipientProvider } from '@desktop/features/voice/ThreadRecipientContext';
-import { AgentPillsRow } from '@desktop/features/voice/components/AgentPillsRow';
 
 const uploadMock = vi.mocked(imagesApi.upload);
 const resolveMock = vi.mocked(resolveDroppedFilePath);
@@ -152,87 +150,6 @@ describe('Composer — chat newline submit boundary', () => {
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit).toHaveBeenCalledWith('first paragraph\n\nsecond paragraph');
-  });
-});
-
-describe('Composer — shared recipient pills', () => {
-  const participantAgentIds = ['agent-venus', 'agent-clio'];
-  const agentNameById = new Map([
-    ['agent-venus', 'Venus'],
-    ['agent-clio', 'Clio'],
-  ]);
-
-  function renderRecipients(threadId: string, text: string, onSubmit: (value: string) => void) {
-    seedDraft(threadId, text);
-    return render(
-      <ThreadRecipientProvider
-        threadId={threadId}
-        messages={[]}
-        participantAgentIds={participantAgentIds}
-        agentNameById={agentNameById}
-      >
-        <AgentPillsRow />
-        <Composer threadId={threadId} onSubmit={onSubmit} />
-      </ThreadRecipientProvider>
-    );
-  }
-
-  it('shows group recipients with voice off and appends every selected agent to a typed send', async () => {
-    const onSubmit = vi.fn();
-    renderRecipients('thread-recipients', 'Hello team', onSubmit);
-
-    const group = screen.getByRole('group', { name: 'Message recipients' });
-    fireEvent.click(within(group).getByRole('button', { name: 'Venus' }));
-    fireEvent.click(within(group).getByRole('button', { name: 'Clio' }));
-    fireEvent.click(screen.getByLabelText('Send message'));
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit).toHaveBeenCalledWith('Hello team @Venus @Clio');
-  });
-
-  it('does not duplicate a selected agent the user already mentioned', async () => {
-    const onSubmit = vi.fn();
-    renderRecipients('thread-recipient-dedupe', 'Hello @Venus', onSubmit);
-
-    const group = screen.getByRole('group', { name: 'Message recipients' });
-    fireEvent.click(within(group).getByRole('button', { name: 'Venus' }));
-    fireEvent.click(within(group).getByRole('button', { name: 'Clio' }));
-    fireEvent.click(screen.getByLabelText('Send message'));
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit).toHaveBeenCalledWith('Hello @Venus @Clio');
-  });
-
-  it('deliberately leaves typed text unaddressed when every pill is deselected', async () => {
-    const onSubmit = vi.fn();
-    renderRecipients('thread-no-recipients', 'No recipient chosen', onSubmit);
-
-    fireEvent.click(screen.getByLabelText('Send message'));
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit).toHaveBeenCalledWith('No recipient chosen');
-  });
-
-  it('does not append the invisible voice default target in a solo thread', async () => {
-    const onSubmit = vi.fn();
-    seedDraft('thread-solo', 'Hello solo agent');
-    render(
-      <ThreadRecipientProvider
-        threadId="thread-solo"
-        messages={[]}
-        participantAgentIds={['agent-venus']}
-        agentNameById={agentNameById}
-      >
-        <AgentPillsRow />
-        <Composer threadId="thread-solo" onSubmit={onSubmit} />
-      </ThreadRecipientProvider>
-    );
-
-    expect(screen.queryByRole('group', { name: 'Message recipients' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('Send message'));
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit).toHaveBeenCalledWith('Hello solo agent');
   });
 });
 
