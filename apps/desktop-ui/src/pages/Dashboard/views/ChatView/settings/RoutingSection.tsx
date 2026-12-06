@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState, type FC } from 'react';
 import { threadsApi } from '@desktop/utils/api';
-import { Radio, RadioGroup, Section, Stack } from '@desktop/components';
+import { Section, Segmented } from '@desktop/components';
 import styles from './ChatSettings.module.scss';
 import { getErrorMessage } from '@snaglet/shared/utils';
-import { InfoHint } from './InfoHint';
 
 type DispatchMode = 'all' | 'mentioned';
 
@@ -14,14 +13,13 @@ const ROUTING_OPTIONS: Array<{
 }> = [
   {
     value: 'all',
-    label: 'All (broadcast)',
-    description: 'Every agent replies in parallel every turn — fastest but noisiest.',
+    label: 'Everyone',
+    description: 'Every agent replies in parallel every turn: fastest but noisiest.',
   },
   {
     value: 'mentioned',
     label: '@mention only',
-    description:
-      'Only agents that you or another agent @mentions reply. With one agent in the thread, it replies to every message.',
+    description: 'Only agents that you or another agent @mentions reply.',
   },
 ];
 
@@ -88,38 +86,30 @@ export const RoutingSection: FC<RoutingSectionProps> = ({ threadId }) => {
   );
 
   return (
-    <Stack gap={4} className={styles.pane}>
-      <p className={styles.sectionDescription}>
-        Controls who replies each turn and how often. Limits on how far one message runs are in the
-        General tab.
-        <InfoHint
-          topic="routing modes"
-          text="Cadence (parallel vs taking turns) is built into the mode you pick — there's no separate toggle."
-        />
-      </p>
-
-      <Section label="Mode">
-        {/* After a failed load there is no mode to show; the error below
-            explains it rather than a "Loading…" that never ends. */}
-        {loading ? (
-          <div className={styles.routingPlaceholder}>Loading…</div>
-        ) : mode === null ? null : (
-          <RadioGroup
-            className={styles.routingOptions}
-            name="dispatch-mode"
+    <Section label="Who replies">
+      {/* After a failed load there is no mode to show; the error below
+          explains it rather than a "Loading…" that never ends. */}
+      {loading ? (
+        <p className={styles.sectionDescription}>Loading…</p>
+      ) : mode === null ? null : (
+        <>
+          <Segmented
+            fullWidth
+            aria-label="Who replies"
             value={mode}
             onChange={(next) => void handleModeSelect(next as DispatchMode)}
-            disabled={saving}
-            aria-label="Dispatch mode"
           >
             {ROUTING_OPTIONS.map((opt) => (
-              <Radio key={opt.value} value={opt.value} description={opt.description}>
+              <Segmented.Option key={opt.value} value={opt.value}>
                 {opt.label}
-              </Radio>
+              </Segmented.Option>
             ))}
-          </RadioGroup>
-        )}
-      </Section>
+          </Segmented>
+          <p className={styles.sectionDescription}>
+            {ROUTING_OPTIONS.find((opt) => opt.value === mode)?.description}
+          </p>
+        </>
+      )}
 
       {error && (
         <div className={styles.error} role="alert">
@@ -130,6 +120,6 @@ export const RoutingSection: FC<RoutingSectionProps> = ({ threadId }) => {
       <span className={styles.statusText} aria-live="polite">
         {saving ? 'Saving…' : savedAt ? 'Saved' : loading || mode === null ? '' : 'Up to date'}
       </span>
-    </Stack>
+    </Section>
   );
 };

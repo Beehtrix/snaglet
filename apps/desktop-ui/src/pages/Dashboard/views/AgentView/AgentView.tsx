@@ -331,7 +331,6 @@ export const AgentView: FC<{
                 }}
                 onSave={handleSaveModel}
                 showFallbackToggle={false}
-                autosave
               />
               <div className={styles.advanced}>
                 <div className={styles.advancedHeader}>

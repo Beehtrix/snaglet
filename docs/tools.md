@@ -15,7 +15,8 @@ tools it may call and which ones ask you first.
 ## Tool access
 
 On the agent's **Capabilities** tab, **Tools** has three modes. A thread can override it on the
-**Agents** tab of its settings.
+agent's avatar above the composer, under **More settings**, where the modes read **All tools**,
+**Only these** and **All except**.
 
 | Mode           | Meaning                                                                  |
 | -------------- | ------------------------------------------------------------------------ |

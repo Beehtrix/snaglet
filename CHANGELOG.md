@@ -9,6 +9,11 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Each agent in a thread shows as an avatar above the composer, ringed by how much of its context
+  window is in use (a warning color from 80%). Clicking one opens that agent's settings, memories
+  and summaries for the thread, and **Remove from thread**; a **+** chip beside them adds an agent.
+- An agent's **Summaries** in a thread are a timeline, newest first, with a short preview of each
+  and **Open full summary** to read one whole.
 - Preview project files and other files on this computer directly from chat links. Zoom and pan images and videos, use audio and video playback controls, read PDFs, and preview Markdown. Project Markdown supports links and images within the project folder; files opened elsewhere display Markdown without loading other files. Local files open in the desktop app without an extra folder prompt. Previewing a file does not add it to search or let agents read it, and choosing a file in the message composer does not include neighboring files.
 - Project embedding activity shows the project name and folder path, with a link that opens
   the project and its settings sidebar.
@@ -17,6 +22,23 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The **To:** agent chips above the composer in a thread with several agents show only in voice
+  mode and address only what voice mode hears. A typed message is sent as written: mention an
+  agent with `@`, or **Who replies** decides.
+- An agent's popover above the composer opens on its context use (click it for the token
+  breakdown) with **Compact**, then **Provider** and **Model** dropdowns that save as soon as a
+  model is picked, then one line for the summary model. **More settings** opens a second page
+  with **Back**: thread instructions, tool permissions (**All tools**, **Only these**, **All
+  except**), budget and skills, each of the first three tagged **default** or **overridden**.
+  **Remove from thread** is at the foot of the popover. A compacting agent's avatar shows a
+  moving ring and a "compacting" bubble.
+- A thread's project, its working folder and **Clear** are on the right of the thread's top bar. Thread settings no longer has a Folder tab, a project picker in General, or a Clear control in Maintenance.
+- Thread settings is one page with no tabs: **Text size** (a row of **A** buttons with a sample
+  line), **Who replies** (only in a thread with more than one agent), **Thread instructions**,
+  **Limits** and **History** (**Trim…** and **Compact all**, formerly **Compress all contexts**).
+  The per-thread run-ended notification setting is no longer shown.
+- Thread settings no longer has an **Agents** tab, and a home thread no longer has a **Settings**
+  button: per-agent settings are on the agent's avatar above the composer.
 - Simplified the seeded **Onboarding** folder to six flat guides (`Welcome to Snaglet`, `Features`, `Using AI & Privacy`, `Where Your Data Lives`, `Keyboard Shortcuts`, and `Contributing`), consolidating the 20 feature docs into a single `Features` doc and streamlining Patty's setup into a short conversational intro.
 - The server keeps the local embedding model and OpenAI tokenizers out of memory until needed and
   unloads them when idle, skips automatic embedding backfill at startup, and streams model

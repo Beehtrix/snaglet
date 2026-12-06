@@ -1,6 +1,4 @@
 // Voice errors that sit just above the composer while voice mode is live.
-// Recipient pills are a separate composer-level control because the same
-// selection routes typed and spoken messages.
 // Theme tokens only.
 
 import { type FC, type CSSProperties } from 'react';

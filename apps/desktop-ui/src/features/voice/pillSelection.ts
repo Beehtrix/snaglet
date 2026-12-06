@@ -1,4 +1,4 @@
-// Pure pill-selection logic: group default target = last agent who spoke;
+// Pure voice pill-selection logic: group default target = last agent who spoke;
 // solo threads always auto-target the one agent. Kept dependency-free
 // so it unit-tests without React or the api types — callers pass a minimal
 // message shape.

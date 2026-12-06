@@ -30,7 +30,7 @@ every turn. They work exactly as before: pass them as normal fields.
   start in when they wake, for their shell and file tools. It must be an
   absolute path to an existing folder inside the thread's project folder (such
   as a worktree under `.snaglet/worktrees`), and never inside Snaglet's own directories;
-  the same checks as the Folder tab in the thread's settings, which a person
+  the same checks as the folder control in the thread's top bar, which a person
   can also use. `null` clears it, so agents start in the project's folder, or
   Snaglet home when the thread has no project folder. The reply says where agents
   start now.

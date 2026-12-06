@@ -33,8 +33,6 @@ export { Modal } from './Modal';
 // that opens. Prefer this over hand-rolled pointerdown/Escape listeners.
 export { Popover, usePopover, useDismissable } from './Popover';
 
-export { Radio, RadioGroup } from './controls';
-
 export { Select } from './controls';
 
 export { Segmented } from './Segmented';

@@ -1,11 +1,10 @@
-// Multi-select recipient pills in the composer area for group threads.
-// One thread-scoped selection drives both typed and voice sends. The current
-// voice:floor holder still glows when a voice session is active.
+// Multi-select "To:" pills above the composer of a group thread, shown only
+// in voice mode: they address spoken messages and never change a typed one.
+// The current voice:floor holder glows.
 
 import { type FC, type CSSProperties } from 'react';
 import { SpeakerIcon } from '@desktop/components/Icons';
 import { useVoiceSessionContext } from '../VoiceSessionContext';
-import { useThreadRecipientContext } from '../ThreadRecipientContext';
 
 const rowStyle: CSSProperties = {
   display: 'flex',
@@ -32,19 +31,19 @@ function pillStyle(selected: boolean, glow: boolean): CSSProperties {
 }
 
 export const AgentPillsRow: FC = () => {
-  const recipients = useThreadRecipientContext();
   const voice = useVoiceSessionContext();
-  if (!recipients) return null;
-  const { participantAgentIds, selectedAgentIds, toggleAgent, agentName } = recipients;
+  // Dictation alone only drafts text into the composer, so targets would do nothing.
+  if (!voice?.speakOn) return null;
+  const { participantAgentIds, selectedAgentIds, toggleAgent, agentName } = voice.targets;
   if (participantAgentIds.length <= 1) return null;
 
-  const floorHolder = voice?.api.floorHolder ?? null;
+  const floorHolder = voice.api.floorHolder;
 
   return (
     <div
       style={rowStyle}
       role="group"
-      aria-label="Message recipients"
+      aria-label="Voice recipients"
       data-testid="agent-recipient-pills"
     >
       <span style={{ fontSize: '0.72rem', color: 'var(--color-text-subtle)' }}>To:</span>

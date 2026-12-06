@@ -72,29 +72,8 @@ vi.mock('../ChatView/Composer/Composer', () => ({
   ),
 }));
 
-// The agent detail form's heavy editors (see AgentDetail.budget.test.tsx).
-vi.mock('@desktop/hooks/useToolOptions', () => ({
-  useToolOptions: () => [],
-  toolAccessOf: () => ({ mode: 'all', allowList: [], denyList: [] }),
-}));
-vi.mock('@desktop/features/rich-markdown/workspace-editor', () => ({
-  WorkspaceEditor: () => null,
-  EditorSaveHint: () => null,
-  useEditorSaveStatus: () => ({
-    status: { state: 'idle', error: null },
-    onSaveStateChange: vi.fn(),
-  }),
-}));
-vi.mock('@desktop/components/ToolAccessEditor', () => ({ ToolAccessEditor: () => null }));
-vi.mock('@desktop/components/AgentModelEditor', () => ({ AgentModelEditor: () => null }));
-vi.mock('@desktop/components/AgentConfigCard', () => ({ ContextWindowPanel: () => null }));
-vi.mock('../ChatView/settings/ThreadUtilityModelOverride', () => ({
-  ThreadUtilityModelOverride: () => null,
-}));
-vi.mock('@desktop/features/skills', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@desktop/features/skills')>()),
-  ThreadSkillsSection: () => null,
-}));
+// The avatar row above the composer has its own suite (DmView.avatars.test.tsx).
+vi.mock('../ChatView/ThreadAvatars/ThreadAvatars', () => ({ ThreadAvatars: () => null }));
 
 import { emitLibraryEvent } from '@desktop/utils/workspaceEvents';
 import { onDmRead } from '@desktop/features/dms';
