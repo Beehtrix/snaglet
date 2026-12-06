@@ -24,7 +24,8 @@ type LoadState =
 /**
  * Read-only file preview in a modal, opened by clicking a `file:` chip. The chip
  * carries either a linked path (server-enforced containment) or an opaque
- * desktop-only file reference. Unlinked message paths require native confirmation.
+ * desktop-only file reference. An unlinked path opens when the desktop shell can
+ * read the file, and shows as unavailable otherwise.
  */
 type Props = { chipKey?: string; path: string; onClose: () => void };
 export const FilePreviewModal: FC<Props> = (props) => (

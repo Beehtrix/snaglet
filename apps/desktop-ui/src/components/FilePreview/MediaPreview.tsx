@@ -12,7 +12,7 @@ const HTTP_PAYLOAD_TOO_LARGE = 413;
 
 type PlayerState =
   | { status: 'loading' }
-  | { status: 'ready'; blobUrl: string }
+  | { status: 'ready'; url: string }
   | { status: 'too_large' }
   | { status: 'error'; message: string };
 
@@ -22,17 +22,17 @@ export const MediaPreview: FC<{
   kind: 'audio' | 'video' | 'image';
 }> = ({ source, fileName, kind }) => {
   const [state, setState] = useState<PlayerState>({ status: 'loading' });
-  // The blob URL the webview failed to decode. Keyed by URL (and the element is
+  // The URL the webview failed to decode. Keyed by URL (and the element is
   // keyed by it too) so a late `error` from a previous file's element, e.g. when
   // its URL is revoked on a source change, can never mark the next file.
-  const [failedBlobUrl, setFailedBlobUrl] = useState<string | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const reader = rawFileReader(source);
   const streamUrl = kind !== 'image' && source.kind === 'selected' ? source.streamUrl : undefined;
 
   useEffect(() => {
     if (streamUrl) {
-      setState({ status: 'ready', blobUrl: streamUrl });
+      setState({ status: 'ready', url: streamUrl });
       return;
     }
     let canceled = false;
@@ -58,7 +58,7 @@ export const MediaPreview: FC<{
           }
           const dataUrl = await svgBlobToDataUrl(blob);
           if (canceled) return;
-          setState({ status: 'ready', blobUrl: dataUrl });
+          setState({ status: 'ready', url: dataUrl });
           return;
         }
         // Never mint a same-origin blob URL with an active document MIME type.
@@ -70,7 +70,7 @@ export const MediaPreview: FC<{
           throw new Error('Unexpected media type');
         }
         createdUrl = URL.createObjectURL(blob);
-        setState({ status: 'ready', blobUrl: createdUrl });
+        setState({ status: 'ready', url: createdUrl });
       } catch (err) {
         // Aborted runs are silent cleanup: the newer run (or unmount) owns state.
         if (canceled || (err instanceof Error && err.name === 'AbortError')) return;
@@ -106,7 +106,7 @@ export const MediaPreview: FC<{
         </div>
       )}
       {state.status === 'ready' &&
-        (failedBlobUrl === state.blobUrl ? (
+        (failedUrl === state.url ? (
           <div className={styles.notice} role="alert">
             This {kind} format cannot be {kind === 'image' ? 'displayed' : 'played'} here.
           </div>
@@ -115,16 +115,16 @@ export const MediaPreview: FC<{
             autoFocus
             fitPadding={24}
             alt={fileName}
-            key={state.blobUrl}
-            src={state.blobUrl}
-            onError={() => setFailedBlobUrl(state.blobUrl)}
+            key={state.url}
+            src={state.url}
+            onError={() => setFailedUrl(state.url)}
           />
         ) : kind === 'video' ? (
           <VideoPreview
-            key={state.blobUrl}
-            src={state.blobUrl}
+            key={state.url}
+            src={state.url}
             name={fileName}
-            onError={() => setFailedBlobUrl(state.blobUrl)}
+            onError={() => setFailedUrl(state.url)}
           />
         ) : (
           <>
@@ -132,12 +132,12 @@ export const MediaPreview: FC<{
               <WaveformIcon />
             </div>
             <audio
-              key={state.blobUrl}
+              key={state.url}
               ref={audioRef}
               preload="metadata"
-              src={state.blobUrl}
+              src={state.url}
               aria-label={`Play ${fileName}`}
-              onError={() => setFailedBlobUrl(state.blobUrl)}
+              onError={() => setFailedUrl(state.url)}
             />
             <PlaybackControls mediaRef={audioRef} />
           </>

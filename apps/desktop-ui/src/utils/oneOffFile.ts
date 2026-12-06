@@ -9,6 +9,8 @@ export function selectedId(path: string) {
 }
 type Selection = { id: string; name: string };
 export type MessageFileScope = { chipKey: string; expectedPath: string };
+/** Chip key for a file chip in an editor, which has no message to be keyed by. */
+export const EDITOR_CHIP_KEY = 'editor';
 export const approveMessageFile = (scope: MessageFileScope) =>
   invoke<Selection>('approve_one_off_file', scope);
 export async function pickFileChip() {

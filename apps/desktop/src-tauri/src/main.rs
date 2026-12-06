@@ -149,11 +149,18 @@ async fn resolve_dropped_file_path(
     name: String,
     size: u64,
     content_hash: String,
+    sample_bytes: u64,
     is_directory: Option<bool>,
 ) -> drop_path_recovery::DropPathResolution {
     // Off the main thread: Spotlight and disk reads must not freeze the window.
     tauri::async_runtime::spawn_blocking(move || {
-        drop_path_recovery::resolve(&name, size, &content_hash, is_directory.unwrap_or(false))
+        drop_path_recovery::resolve(
+            &name,
+            size,
+            &content_hash,
+            sample_bytes,
+            is_directory.unwrap_or(false),
+        )
     })
     .await
     .unwrap_or(drop_path_recovery::DropPathResolution::NotFound)

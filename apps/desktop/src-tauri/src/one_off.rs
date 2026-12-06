@@ -161,7 +161,7 @@ fn native_path(path: &Path) -> Result<String, String> {
         .ok_or_else(|| "Cannot represent the selected path as text.".into())
 }
 
-/// Resolve only a live picker capability; copying does not read file contents.
+/// The path behind a grant made by the file picker; copying it reads no contents.
 #[tauri::command]
 pub async fn one_off_file_path(id: String) -> Result<String, String> {
     composer_path(&registry()?, &id)

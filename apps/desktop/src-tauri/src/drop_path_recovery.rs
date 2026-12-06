@@ -150,25 +150,24 @@ fn mdfind_paths(_name: &str) -> Vec<String> {
     Vec::new()
 }
 
-/// Bytes hashed from each end of a file. Must match `SAMPLE_BYTES` in the
-/// client's `sha256.ts`.
-const SAMPLE_BYTES: u64 = 1024 * 1024;
+/// Upper bound on the sample size the client may ask for.
+const MAX_SAMPLE_BYTES: u64 = 8 * 1024 * 1024;
 
 /// sha256 of the whole file when it is at most two samples long, else of its
-/// first and last `SAMPLE_BYTES`, so a large video is never read in full.
-fn hash_file_sample(path: &str, size: u64) -> Option<String> {
+/// first and last `sample` bytes, so a large video is never read in full.
+fn hash_file_sample(path: &str, size: u64, sample: u64) -> Option<String> {
     use std::io::{Read, Seek, SeekFrom};
     let mut file = std::fs::File::open(path).ok()?;
     let mut hasher = Sha256::new();
-    if size <= SAMPLE_BYTES * 2 {
+    if size <= sample * 2 {
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).ok()?;
         hasher.update(&bytes);
     } else {
-        let mut bytes = vec![0u8; SAMPLE_BYTES as usize];
+        let mut bytes = vec![0u8; sample as usize];
         file.read_exact(&mut bytes).ok()?;
         hasher.update(&bytes);
-        file.seek(SeekFrom::Start(size - SAMPLE_BYTES)).ok()?;
+        file.seek(SeekFrom::Start(size - sample)).ok()?;
         file.read_exact(&mut bytes).ok()?;
         hasher.update(&bytes);
     }
@@ -196,6 +195,7 @@ pub fn resolve(
     name: &str,
     size: u64,
     content_hash: &str,
+    sample_bytes: u64,
     is_directory: bool,
 ) -> DropPathResolution {
     if is_directory {
@@ -212,7 +212,11 @@ pub fn resolve(
     // A single same-size hit wins on size alone, so hash only to break a tie.
     if candidates.iter().filter(|c| c.size == size).count() > 1 {
         for candidate in candidates.iter_mut().filter(|c| c.size == size) {
-            candidate.hash = hash_file_sample(&candidate.path, size);
+            candidate.hash = hash_file_sample(
+                &candidate.path,
+                size,
+                sample_bytes.clamp(1, MAX_SAMPLE_BYTES),
+            );
         }
     }
     resolve_from_candidates(candidates, size, content_hash)
@@ -362,6 +366,7 @@ mod tests {
     fn a_large_file_is_hashed_by_its_two_ends_only() {
         use std::io::Write;
         let dir = tempfile::tempdir().unwrap();
+        const SAMPLE_BYTES: u64 = 64 * 1024;
         let size = SAMPLE_BYTES * 3;
         let write = |name: &str, middle: u8| {
             let path = dir.path().join(name);
@@ -377,9 +382,12 @@ mod tests {
         ends.update(vec![3u8; SAMPLE_BYTES as usize]);
         let expected = format!("{:x}", ends.finalize());
         assert_eq!(
-            hash_file_sample(&write("a", 2), size),
+            hash_file_sample(&write("a", 2), size, SAMPLE_BYTES),
             Some(expected.clone())
         );
-        assert_eq!(hash_file_sample(&write("b", 9), size), Some(expected));
+        assert_eq!(
+            hash_file_sample(&write("b", 9), size, SAMPLE_BYTES),
+            Some(expected)
+        );
     }
 }

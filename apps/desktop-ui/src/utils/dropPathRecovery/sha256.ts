@@ -2,8 +2,8 @@
 // found on disk (see `resolveDroppedFilePath.ts` for why: the browser's File
 // API never carries a real filesystem path, by design).
 
-/** Bytes hashed from each end of a file. Must match `SAMPLE_BYTES` in `drop_path_recovery.rs`. */
-const SAMPLE_BYTES = 1024 * 1024;
+/** Bytes hashed from each end of a file. Sent to the shell so both sides hash alike. */
+export const SAMPLE_BYTES = 1024 * 1024;
 
 /**
  * Lowercase hex sha256 of the whole file when it is at most two samples long,

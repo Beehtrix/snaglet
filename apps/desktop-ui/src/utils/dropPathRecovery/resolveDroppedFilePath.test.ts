@@ -50,6 +50,7 @@ describe('resolveDroppedFilePath — inside Tauri', () => {
       // sha256("hello") — pinned so this test also guards the hex encoding,
       // not just that *some* string was passed.
       contentHash: '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824',
+      sampleBytes: 1024 * 1024,
       isDirectory: false,
     });
     expect(result).toEqual({ status: 'unique', path: '/Users/user/hello.txt' });
@@ -68,6 +69,7 @@ describe('resolveDroppedFilePath — inside Tauri', () => {
       name: 'overlay-lab',
       size: 0,
       contentHash: '',
+      sampleBytes: 1024 * 1024,
       isDirectory: true,
     });
     expect(result).toEqual({ status: 'unique', path: '/Users/user/overlay-lab' });
@@ -85,6 +87,7 @@ describe('resolveDroppedFilePath — inside Tauri', () => {
       name: 'overlay-lab',
       size: 0,
       contentHash: '',
+      sampleBytes: 1024 * 1024,
       isDirectory: true,
     });
     expect(result).toEqual({ status: 'unique', path: '/Users/user/overlay-lab' });
