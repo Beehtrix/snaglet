@@ -25,8 +25,7 @@ import {
 } from '@server/services/memoryKey';
 import { resolveUtilityModel, type ResolvedUtilityModel } from './UtilityModelResolver';
 import { generateUtilityText } from './generateUtilityText';
-// The proposal's owner is the thread's single human (zero or several: dropped).
-import { resolveProposalMemberId } from './threadHuman';
+import { resolveThreadHumanMemberId } from './threadHuman';
 
 /**
  * Hard cap on memories saved per compaction pass. Enforced in code (the
@@ -434,7 +433,7 @@ export async function extractMemoriesFromCompaction(
     }
 
     // Resolved once, only if some candidate needs it.
-    let proposalMemberId: string | null | undefined;
+    let humanMemberId: string | null | undefined;
 
     let saved = 0;
     let duplicates = 0;
@@ -443,15 +442,19 @@ export async function extractMemoriesFromCompaction(
     for (const candidate of candidates) {
       try {
         if (candidate.scope === 'member') {
-          if (proposalMemberId === undefined) {
-            proposalMemberId = await resolveProposalMemberId(args.threadId);
+          if (humanMemberId === undefined) {
+            humanMemberId = await resolveThreadHumanMemberId(args.threadId);
           }
-          if (!proposalMemberId) {
+          if (!humanMemberId) {
             dropped += 1;
+            logger.info(
+              `[memory-extraction] ${label}: dropped member fact '${candidate.key}': ` +
+                'the thread has no single human to save it for'
+            );
             continue;
           }
           const outcome = await memoryService.store({
-            memberId: proposalMemberId,
+            memberId: humanMemberId,
             threadId: args.threadId,
             key: candidate.key,
             content: candidate.content,
