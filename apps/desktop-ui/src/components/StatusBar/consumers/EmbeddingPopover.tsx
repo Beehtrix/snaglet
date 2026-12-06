@@ -1,24 +1,23 @@
 import { useEffect, useState, type FC } from 'react';
 import type { EmbeddingMaintenanceStatus } from '@desktop/utils/api/types';
-import { embeddingOperationLabel } from '@desktop/utils/embeddingOperations';
-import type { EmbedWorkItem } from '@desktop/utils/embeddingWorkState';
+import { embeddingWorkState, type EmbedWorkItem } from '@desktop/utils/embeddingWorkState';
+import { EmbeddingMaintenanceRow } from './EmbeddingMaintenanceRow';
+import { EmbeddingWorkRow } from './EmbeddingWorkRow';
 import styles from './EmbeddingPopover.module.scss';
 
-function elapsedLabel(startedAt: string | null, now = Date.now()): string {
-  if (!startedAt) return '0s';
-  const elapsedSeconds = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
-  if (!Number.isFinite(elapsedSeconds)) return '0s';
-  if (elapsedSeconds < 60) return `${elapsedSeconds}s`;
-  const minutes = Math.floor(elapsedSeconds / 60);
-  return `${minutes}m ${String(elapsedSeconds % 60).padStart(2, '0')}s`;
-}
-
-export const EmbeddingPopover: FC<{
+interface EmbeddingPopoverProps {
   maintenance: EmbeddingMaintenanceStatus | null;
   items: EmbedWorkItem[];
-}> = ({ maintenance, items }) => {
+  onNavigate?: () => void;
+}
+
+export const EmbeddingPopover: FC<EmbeddingPopoverProps> = ({ maintenance, items, onNavigate }) => {
   const [now, setNow] = useState(() => Date.now());
   const active = maintenance?.running || items.length > 0;
+
+  useEffect(() => {
+    void embeddingWorkState.refreshMaintenance();
+  }, []);
 
   useEffect(() => {
     if (!active) return;
@@ -30,32 +29,14 @@ export const EmbeddingPopover: FC<{
   return (
     <div className={styles.surface}>
       <div className={styles.heading}>Embedding activity</div>
-      {maintenance?.running && (
-        <div className={styles.row}>
-          <strong>{embeddingOperationLabel(maintenance.operation)}</strong>
-          <span>
-            {maintenance.processed}/{maintenance.total || '—'} processed
-          </span>
-          <span>{elapsedLabel(maintenance.startedAt, now)} elapsed</span>
-          {maintenance.currentNodeId && (
-            <span>
-              Embedding {maintenance.currentNodeType ?? 'node'} {maintenance.currentNodeId}
-            </span>
-          )}
-          {maintenance.failed > 0 && (
-            <span className={styles.error}>
-              {maintenance.failed} error{maintenance.failed === 1 ? '' : 's'}
-            </span>
-          )}
-        </div>
-      )}
+      {maintenance?.running && <EmbeddingMaintenanceRow maintenance={maintenance} now={now} />}
       {items.map((item) => (
-        <div className={styles.row} key={`${item.nodeType}:${item.nodeId}`}>
-          <strong>Embedding {item.nodeTitle}</strong>
-          <span>
-            {item.nodeType} · {elapsedLabel(item.startedAt, now)} elapsed
-          </span>
-        </div>
+        <EmbeddingWorkRow
+          key={`${item.nodeType}:${item.nodeId}`}
+          item={item}
+          now={now}
+          onNavigate={onNavigate}
+        />
       ))}
     </div>
   );

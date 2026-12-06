@@ -109,6 +109,7 @@ const DashboardContent: FC = () => {
     callbacks,
     selectedAgentId,
     openWorkspaceNode,
+    openProjectSettings,
     navigatePaneByKey,
     openThreadAgent,
     openThreadWithFocusMessage,
@@ -491,6 +492,7 @@ const DashboardContent: FC = () => {
       <DashboardNavigationProvider
         value={{
           openInPane: openWorkspaceNode,
+          openProjectSettings,
           openTable: openTableByRef,
           openTableEntry,
           openTableDraft,

@@ -45,6 +45,27 @@ describe('PropertiesPanel', () => {
     expect(screen.queryByText('Created by Ada')).not.toBeInTheDocument();
   });
 
+  it('opens for a navigation request, stays closed after manual dismissal and reopens for a fresh request', () => {
+    paneWidth.value = 800;
+    const renderPanel = (request: number) => (
+      <PropertiesPanel
+        ariaLabel="Project properties"
+        panel={<p>Project settings</p>}
+        openRequestId={request}
+      >
+        <div>Project contents</div>
+      </PropertiesPanel>
+    );
+    const view = render(renderPanel(1));
+    expect(screen.getByRole('region', { name: 'Project properties' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('properties-toggle'));
+    expect(screen.queryByRole('region', { name: 'Project properties' })).not.toBeInTheDocument();
+    view.rerender(renderPanel(1));
+    expect(screen.queryByRole('region', { name: 'Project properties' })).not.toBeInTheDocument();
+    view.rerender(renderPanel(2));
+    expect(screen.getByRole('region', { name: 'Project properties' })).toBeInTheDocument();
+  });
+
   it('drops from the top in a skinny pane', () => {
     paneWidth.value = 400;
     render(<View />);

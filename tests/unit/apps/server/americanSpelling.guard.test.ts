@@ -132,6 +132,7 @@ const REVIEWED: Reviewed[] = [
     'apps/server/src/domains/projects/handlers/embeddingsHandlers.ts',
     'apps/desktop-ui/src/utils/api/projects.ts',
     'apps/desktop-ui/src/pages/Dashboard/views/ContainerView/DetailsPanel/EmbeddingsSection.test.tsx',
+    'apps/desktop-ui/src/components/StatusBar/consumers/EmbeddingPopover.test.tsx',
   ].map(
     (file): Reviewed => ({
       file,
