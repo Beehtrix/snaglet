@@ -106,7 +106,13 @@ export async function chatOpenAI(
   // OpenAI itself (the openai provider, and codex with an API key) gets a
   // per-agent prompt_cache_key; compatible servers may refuse the field.
   const bodyExtensions = isOfficialOpenAIUrl(baseUrl)
-    ? { prompt_cache_key: openAIPromptCacheKey(agent.id) }
+    ? {
+        prompt_cache_key: openAIPromptCacheKey(agent.id),
+        // Luna supports Chat Completions tools only with reasoning disabled.
+        ...(/^gpt-6-luna(?:-|$)/.test(agent.modelId ?? '') && options?.tools?.length
+          ? { reasoning_effort: 'none' }
+          : {}),
+      }
     : undefined;
   return callOpenAICompatibleChatCompletions({
     url: `${baseUrl}/chat/completions`,
@@ -118,6 +124,7 @@ export async function chatOpenAI(
     options,
     onChunk,
     strictToolSchemas: overrides?.strictToolSchemas,
+    maxTokensField: isOfficialOpenAIUrl(baseUrl) ? 'max_completion_tokens' : undefined,
     bodyExtensions,
   });
 }

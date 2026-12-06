@@ -56,7 +56,9 @@ Anthropic (`ProviderChatService/providers/anthropic.ts`, `anthropicMessagePrep.t
   line (`ProviderChatService/shared.ts`).
 
 OpenAI (`ProviderChatService/providers/shared/promptCacheKey.ts`): the key is a hash of the agent
-id, so an agent's threads share one warm cache.
+id, shared across its threads. The API provider uses implicit caching without explicit
+breakpoints. Codex sign-in uses a hash of the agent and thread as both `prompt_cache_key` and
+the `session-id` header, keeping that conversation together.
 
 ## What breaks the cache
 
@@ -70,8 +72,12 @@ Each of these rewrites the prompt from the changed part onward:
 - A history fold or an in-run compaction ([Memories](./memories.md#summaries-and-compaction)). The
   summary replaces the front of the history or run. Tools and system stay cached.
 - Tool-result condensing (`SocketService/handlers/chatHelpers/toolResultCondense.ts`). A re-read of
-  the same target turns the earlier result into a pointer, and under pressure the oldest results
-  are trimmed.
+  the same target turns an earlier result from the current run into a pointer. Earlier runs stay
+  unchanged during duplicate-read cleanup; under memory pressure, their oldest results can still
+  be trimmed.
+- Starting a new run: the previous run's ephemeral turn-context note is absent from replay, and
+  reconstructed tool calls and results can differ from their live form. Reuse stops at the first
+  changed part of that previous run.
 - A model switch or fallback. The new model starts with no cache.
 - Switching an Anthropic agent between an API key and a Claude Code login.
 - A gap between turns longer than the TTL.
@@ -110,7 +116,8 @@ The app has no cache readout. Look here instead:
 
 - The server log (`~/.snaglet/logs/server.log` by default) has a `[cache_metrics]` line per call
   with `input` (uncached), `cache_read`, `cache_creation` and `hit_ratio`. Anthropic and Gemini log
-  every call, chat-completions providers only calls that hit the cache, Responses API calls none.
+  every call. Chat-completions providers log calls with reported cache counts, including zero;
+  providers without cache telemetry stay silent. Responses API calls log every call.
 - A fallback logs `[fallback_cost]` with `est_wasted_cache_tokens`.
 - `runs.cache_read_tokens` and `runs.cache_creation_tokens` hold each run's totals. Only Anthropic
   reports cache writes.

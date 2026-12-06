@@ -66,6 +66,47 @@ describe('condenseProcessedToolResults — low pressure keeps everything whole',
 });
 
 describe('condenseProcessedToolResults — Tier 2 supersede dedup (always on, zero-loss)', () => {
+  it('preserves earlier runs while deduplicating reads inside the current run', () => {
+    const big = envFile('X', 60);
+    const msgs = [
+      toolUse('1', 'file', { op: 'read', path: '/x' }),
+      toolResult('1', big),
+      asst('previous run complete'),
+      { role: 'user' as const, content: 'Read it twice again' },
+      toolUse('2', 'file', { op: 'read', path: '/x' }),
+      toolResult('2', big),
+      asst('read again'),
+      toolUse('3', 'file', { op: 'read', path: '/x' }),
+      toolResult('3', big),
+    ];
+    const out = condenseProcessedToolResults(msgs, { currentRunBoundary: 3 });
+
+    expect(resultAt(out, 1)).toBe(big);
+    expect(resultAt(out, 5)).toContain('superseded read');
+    expect(resultAt(out, 8)).toBe(big);
+    expect(resultAt(msgs, 5)).toBe(big);
+  });
+
+  it('still sheds earlier runs under tool-bulk pressure', () => {
+    const big = envFile('X', 600);
+    const msgs = [
+      toolUse('1', 'file', { op: 'read', path: '/x' }),
+      toolResult('1', big),
+      asst('previous run complete'),
+      { role: 'user' as const, content: 'Read another file' },
+      toolUse('2', 'file', { op: 'read', path: '/y' }),
+      toolResult('2', big),
+    ];
+    const out = condenseProcessedToolResults(msgs, {
+      currentRunBoundary: 3,
+      toolBulkBudget: 1,
+      minChars: 100,
+    });
+
+    expect(resultAt(out, 1).length).toBeLessThan(big.length);
+    expect(resultAt(out, 5)).toBe(big);
+  });
+
   it('collapses older copies of the same target to a pointer; newest stays whole', () => {
     const big = envFile('X', 60);
     const msgs = [

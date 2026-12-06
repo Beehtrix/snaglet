@@ -30,6 +30,7 @@ jest.mock('@snaglet/db/tables/providers', () => ({
 }));
 
 import type { SnagletAgent } from '@server/services/AgentService';
+import type { ToolRow } from '@snaglet/db/tables/tools';
 import { callOpenAICompatibleChatCompletions } from '@server/services/ProviderChatService/providers/shared/chat-completions';
 import { callResponsesEndpoint } from '@server/services/ProviderChatService/providers/shared/responses-api';
 import {
@@ -44,6 +45,7 @@ import { chatTogether } from '@server/services/ProviderChatService/providers/tog
 import { chatLmStudio } from '@server/services/ProviderChatService/providers/lm-studio';
 
 const callHelper = callOpenAICompatibleChatCompletions as jest.Mock;
+const tools = [{ id: 'file' }] as unknown as ToolRow[];
 
 function makeAgent(provider: string, id = 'venus'): SnagletAgent {
   return {
@@ -56,7 +58,11 @@ function makeAgent(provider: string, id = 'venus'): SnagletAgent {
   } as unknown as SnagletAgent;
 }
 
-function lastRequest(): { url: string; bodyExtensions?: Record<string, unknown> } {
+function lastRequest(): {
+  url: string;
+  bodyExtensions?: Record<string, unknown>;
+  maxTokensField?: string;
+} {
   expect(callHelper).toHaveBeenCalledTimes(1);
   return callHelper.mock.calls[0][0];
 }
@@ -94,6 +100,7 @@ describe('chat completions', () => {
     const req = lastRequest();
     expect(req.url).toBe('https://api.openai.com/v1/chat/completions');
     expect(req.bodyExtensions).toEqual({ prompt_cache_key: openAIPromptCacheKey('venus') });
+    expect(req.maxTokensField).toBe('max_completion_tokens');
   });
 
   it('sends it for codex with an API key (it calls api.openai.com)', async () => {
@@ -114,6 +121,7 @@ describe('chat completions', () => {
     const req = lastRequest();
     expect(isOfficialOpenAIUrl(req.url)).toBe(false);
     expect(req.bodyExtensions).toBeUndefined();
+    expect(req.maxTokensField).toBeUndefined();
   });
 
   it('never sends it to a base URL override, even for the openai path', async () => {
@@ -121,6 +129,30 @@ describe('chat completions', () => {
       baseUrl: 'http://localhost:11434/v1',
     });
     expect(lastRequest().bodyExtensions).toBeUndefined();
+  });
+
+  it('disables reasoning for Luna tool calls on the official endpoint', async () => {
+    const agent = { ...makeAgent('openai'), modelId: 'gpt-6-luna' };
+    await chatOpenAI(agent, [], undefined, { tools });
+    expect(lastRequest().bodyExtensions).toMatchObject({ reasoning_effort: 'none' });
+  });
+
+  it('does not change reasoning for text-only Luna requests or compatible servers', async () => {
+    const agent = { ...makeAgent('openai'), modelId: 'gpt-6-luna' };
+    await chatOpenAI(agent, []);
+    expect(lastRequest().bodyExtensions).not.toHaveProperty('reasoning_effort');
+    callHelper.mockClear();
+    await chatOpenAI(
+      agent,
+      [],
+      undefined,
+      { tools },
+      {
+        baseUrl: 'http://localhost:1234/v1',
+      }
+    );
+    expect(lastRequest().bodyExtensions).toBeUndefined();
+    expect(lastRequest().maxTokensField).toBeUndefined();
   });
 });
 

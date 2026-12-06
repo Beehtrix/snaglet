@@ -155,6 +155,7 @@ export async function buildPromptMessagesForIteration({
   let runBoundary = currentRunBoundary;
   const buildPayload = (): ReturnType<typeof compressMessages> => {
     const condensedMessages = condenseProcessedToolResults(agentMessages, {
+      currentRunBoundary: runBoundary,
       minChars: condenseMinChars,
       toolBulkBudget,
       provider: budget.provider,

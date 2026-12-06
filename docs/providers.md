@@ -61,6 +61,13 @@ changes to **Re-authenticate Claude Code**.
 You can also paste a Claude Code OAuth token (`sk-ant-oat01-...`) under the
 **Claude Code Pro** auth type. Snaglet does not refresh a pasted token.
 
+## OpenAI API keys
+
+The OpenAI API-key provider uses Chat Completions and sends `max_completion_tokens` as its
+output limit. GPT-6 Luna tool calls use `reasoning_effort: none`, as required by that endpoint.
+GPT-6.2 Astra tool calls require the Responses API and are not supported on this path.
+Codex with an API key uses this same path; Codex sign-in uses Responses.
+
 ## Codex CLI login
 
 Run `codex login`, then select **OpenAI Codex** and press **Use local CLI
