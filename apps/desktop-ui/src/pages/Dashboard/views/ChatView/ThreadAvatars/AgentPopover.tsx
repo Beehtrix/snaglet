@@ -8,6 +8,7 @@ import type { AgentEntry } from '../settings/settings-types';
 import { agentEntryRole } from '../settings/threadAgents';
 import { useProposedMemories } from '../settings/useProposedMemories';
 import { AvatarSurface } from './AvatarSurface';
+import { SummaryTimeline } from './SummaryTimeline';
 import styles from './ThreadAvatars.module.scss';
 
 /** Which list fills the body, or null for the agent's settings form. */
@@ -131,14 +132,19 @@ export const AgentPopover: FC<AgentPopoverProps> = ({
         </div>
       )}
       <div className={styles.popoverBody}>
-        {view ? (
+        {view === 'summaries' ? (
+          <SummaryTimeline
+            threadId={threadId}
+            agentId={participant.agentId}
+            agentName={name}
+            focusSummaryId={focusSummaryId}
+          />
+        ) : view === 'memories' ? (
           <AgentThreadMemoriesPanel
-            tab={view}
             agentId={participant.agentId}
             agentName={agent?.name ?? null}
             threadId={threadId}
             focusMemoryId={focusMemoryId}
-            focusSummaryId={focusSummaryId}
             proposed={proposed}
             proposedError={proposedError}
             onResolveProposed={resolveProposed}

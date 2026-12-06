@@ -68,9 +68,18 @@ vi.mock('../settings/ThreadUtilityModelOverride', () => ({
   ThreadUtilityModelOverride: () => null,
 }));
 vi.mock('../settings/AgentThreadMemoriesPanel', () => ({
-  AgentThreadMemoriesPanel: ({ tab, agentId }: { tab: string; agentId: string }) => (
-    <div data-testid="context-list">{`${tab}:${agentId}`}</div>
+  AgentThreadMemoriesPanel: ({ agentId }: { agentId: string }) => (
+    <div data-testid="context-list">{`memories:${agentId}`}</div>
   ),
+}));
+vi.mock('./SummaryTimeline', () => ({
+  SummaryTimeline: ({
+    agentId,
+    focusSummaryId,
+  }: {
+    agentId: string;
+    focusSummaryId: string | null;
+  }) => <div data-testid="context-list">{`summaries:${agentId}:${focusSummaryId ?? ''}`}</div>,
 }));
 
 import { ThreadAvatars } from './ThreadAvatars';
@@ -258,7 +267,7 @@ describe('an agent’s popover', () => {
     await user.click(screen.getByRole('button', { name: 'Memories' }));
     expect(screen.getByTestId('context-list')).toHaveTextContent('memories:a2');
     await user.click(screen.getByRole('button', { name: 'Summaries' }));
-    expect(screen.getByTestId('context-list')).toHaveTextContent('summaries:a2');
+    expect(screen.getByTestId('context-list')).toHaveTextContent('summaries:a2:');
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     expect(screen.queryByTestId('context-list')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Model' })).toBeInTheDocument();
@@ -271,7 +280,7 @@ describe('an agent’s popover', () => {
 
     rerender(<ThreadAvatars threadId={THREAD_ID} focusAgentId="a1" focusSummaryId="s1" />);
     expect(await screen.findByRole('dialog', { name: 'Alpha in this thread' })).toBeInTheDocument();
-    expect(screen.getByTestId('context-list')).toHaveTextContent('summaries:a1');
+    expect(screen.getByTestId('context-list')).toHaveTextContent('summaries:a1:s1');
 
     // A link that names no agent opens on the first one.
     rerender(<ThreadAvatars threadId={THREAD_ID} focusMemoryId="m1" />);

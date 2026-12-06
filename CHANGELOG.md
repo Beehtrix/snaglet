@@ -12,6 +12,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Each agent in a thread shows as an avatar above the composer, ringed by how much of its context
   window is in use (a warning colour from 80%). Clicking one opens that agent's settings, memories
   and summaries for the thread, and **Remove from thread**; a **+** chip beside them adds an agent.
+- An agent's **Summaries** in a thread are a timeline, newest first, with a short preview of each
+  and **Open full summary** to read one whole.
 - Project embedding activity shows the project name and folder path, with a link that opens
   the project and its settings sidebar.
 - Cancel buttons in the Embeddings maintenance view and the status bar popovers stop a running
