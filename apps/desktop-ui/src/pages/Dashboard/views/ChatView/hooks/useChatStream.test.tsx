@@ -1980,3 +1980,22 @@ describe('useChatStream — streaming throttling & summary stripping', () => {
     }
   });
 });
+
+it('preserves unpersisted thinking when a buffered run is aborted', () => {
+  const { result } = renderHook(() => useChatStream(THREAD_ID));
+  push({
+    type: 'socket:thinking:chunk',
+    payload: {
+      sessionId: 's1',
+      agentId: 'agent-1',
+      runId: 'R1',
+      text: 'Unpersisted final thought',
+    },
+  });
+  push({ type: 'socket:chat:aborted', payload: { sessionId: 's1', agentId: 'agent-1' } });
+  expect(result.current.activities.get('R1')).toMatchObject({
+    status: 'complete',
+    detailsLoaded: true,
+    steps: [{ kind: 'thinking', text: 'Unpersisted final thought' }],
+  });
+});

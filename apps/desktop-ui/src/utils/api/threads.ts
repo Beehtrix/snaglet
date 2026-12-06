@@ -690,10 +690,14 @@ export const threadsApi = {
       ...(r.data.anchorId ? { anchorId: r.data.anchorId } : {}),
     };
   },
-  getActivityLog: (threadId: string, params?: { limit?: number; summary?: boolean }) => {
+  getActivityLog: (
+    threadId: string,
+    params?: { limit?: number; summary?: boolean; runIds?: string[] }
+  ) => {
     const qs = new URLSearchParams();
     if (params?.limit) qs.set('limit', String(params.limit));
     if (params?.summary) qs.set('summary', 'true');
+    if (params?.runIds?.length) qs.set('runIds', params.runIds.join(','));
     const query = qs.toString();
     return fetchData<ThreadActivityLogRecord[]>(
       getApiUrl(`/threads/${threadId}/activity-log${query ? `?${query}` : ''}`)

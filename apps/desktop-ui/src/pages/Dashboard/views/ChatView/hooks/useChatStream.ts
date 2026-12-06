@@ -355,6 +355,8 @@ export function useChatStream(threadId: string, opts: UseChatStreamOpts = {}): U
     };
     const handle = (raw: WsMessage) => {
       if (raw.channel != null && raw.channel !== threadId) return;
+      const payload = raw.payload as { threadId?: string } | undefined;
+      if (payload?.threadId && payload.threadId !== threadId) return;
       switch (raw.type) {
         case 'socket:session:created':
           flushPendingChunks();

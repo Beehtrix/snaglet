@@ -419,7 +419,7 @@ export function handleAbortedOrError(raw: WsMessage, ctx: FrameHandlerCtx): void
       if (run.status !== 'live') continue;
       if (targetAgentId && run.agentId !== targetAgentId) continue;
       const flushed = flushPendingThinking(run);
-      next.set(runId, toSummaryActivity(flushed, finishedAt));
+      next.set(runId, { ...flushed, status: 'complete', finishedAt, detailsLoaded: true });
       mutated = true;
     }
     return mutated ? next : prev;

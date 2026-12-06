@@ -992,6 +992,40 @@ describe('Threads Routes (additional coverage)', () => {
       expect(res.body.data[1]).not.toHaveProperty('toolOutput');
     });
 
+    it('passes requested window runs and summary projection through to the database', async () => {
+      mockFindThreadById.mockResolvedValue(makeThread());
+      mockListThreadParticipants.mockResolvedValue([{ agentId: 'a1', kind: 'agent' }]);
+      mockListThreadActivity.mockResolvedValue(sampleLogs);
+      const res = await request(app).get(
+        '/api/threads/thread-1/activity-log?summary=true&runIds=run-1,run-2'
+      );
+      expect(res.status).toBe(200);
+      expect(mockListThreadActivity).toHaveBeenCalledWith({
+        threadId: 'thread-1',
+        agentIds: ['a1'],
+        limit: 300,
+        summary: true,
+        runIds: ['run-1', 'run-2'],
+      });
+    });
+
+    it('supports summary projection on the per-run endpoint', async () => {
+      mockFindThreadById.mockResolvedValue(makeThread());
+      mockGetActivityByRunId.mockResolvedValue(sampleLogs);
+      const res = await request(app).get('/api/threads/thread-1/runs/run-1/activity?summary=true');
+      expect(res.status).toBe(200);
+      expect(mockGetActivityByRunId).toHaveBeenCalledWith('run-1', 300, {
+        threadId: 'thread-1',
+        summary: true,
+      });
+      expect(res.body.data[0]).toMatchObject({
+        summary: true,
+        hasContent: true,
+        runStatus: 'completed',
+      });
+      expect(res.body.data[0]).not.toHaveProperty('content');
+    });
+
     it('returns full rows when summary is omitted on activity-log', async () => {
       mockFindThreadById.mockResolvedValue(makeThread());
       mockListThreadParticipants.mockResolvedValue([{ agentId: 'a1', kind: 'agent' }]);

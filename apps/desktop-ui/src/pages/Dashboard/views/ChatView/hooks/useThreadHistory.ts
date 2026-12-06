@@ -356,8 +356,7 @@ export function useThreadHistory(threadId: string, opts: UseThreadHistoryOpts = 
       hasMoreNewerRef.current = true;
       setHasMoreNewer(true);
     }
-    if (loadingRef.current) return;
-    if (droppedRunIdsRef.current.size === 0 && !trimmedHead && !trimmedTail) return;
+    if (loading) return;
     const dropped = new Set(droppedRunIdsRef.current);
     droppedRunIdsRef.current.clear();
     setActivities((prev) =>
@@ -367,7 +366,43 @@ export function useThreadHistory(threadId: string, opts: UseThreadHistoryOpts = 
         droppedRunIds: dropped,
       })
     );
-  }, [messages]);
+  }, [messages, activities, loading]);
+
+  const windowRunIds = [...new Set(messages.map((m) => m.runId).filter(Boolean))].sort().join(',');
+  // A paged-in run may be older than the thread's newest activity snapshot.
+  // Fetch summaries for this window and discard any response from an older load.
+  useEffect(() => {
+    if (loading || !windowRunIds) return;
+    const runIds = windowRunIds.split(',').filter(Boolean);
+    if (runIds.length === 0) return;
+    let canceled = false;
+    const gen = loadGenRef.current;
+    void threadsApi
+      .getActivityLog(threadId, {
+        limit: ACTIVITY_LOG_LIMIT,
+        summary: true,
+        runIds,
+      })
+      .then((rows) => {
+        if (canceled || gen !== loadGenRef.current) return;
+        setActivities((prev) =>
+          pruneActivitiesForWindow(
+            mergeActivitySnapshot(prev, groupActivityRows(rows)),
+            messagesRef.current,
+            {
+              hasMoreOlder: hasMoreOlderRef.current,
+              hasMoreNewer: hasMoreNewerRef.current,
+            }
+          )
+        );
+      })
+      .catch((err: unknown) => {
+        console.error('useThreadHistory: failed to load window activity', err);
+      });
+    return () => {
+      canceled = true;
+    };
+  }, [threadId, windowRunIds, loading]);
 
   // Capture focusMessageId once per threadId: it's a one-shot scroll hint and
   // stays out of the effect deps, or a parent passing it on every render would
@@ -451,12 +486,6 @@ export function useThreadHistory(threadId: string, opts: UseThreadHistoryOpts = 
         // newer than the loaded window.
         return [...page.messages, ...extras].sort(byCreatedAt);
       }, 'tail');
-      setActivities((prev) =>
-        pruneActivitiesForWindow(prev, messagesRef.current, {
-          hasMoreOlder: page.hasMoreOlder,
-          hasMoreNewer: page.hasMoreNewer,
-        })
-      );
     };
 
     threadsApi
@@ -464,14 +493,9 @@ export function useThreadHistory(threadId: string, opts: UseThreadHistoryOpts = 
       .then((rows) => {
         if (canceled) return;
         const grouped = groupActivityRows(rows);
-        setActivities(
-          loadingRef.current
-            ? grouped
-            : pruneActivitiesForWindow(grouped, messagesRef.current, {
-                hasMoreOlder: hasMoreOlderRef.current,
-                hasMoreNewer: hasMoreNewerRef.current,
-              })
-        );
+        // Prune after both states commit; React can eagerly evaluate either
+        // setter while the message update is still queued.
+        setActivities((prev) => mergeActivitySnapshot(prev, grouped));
       })
       .catch((err: unknown) => {
         // Best-effort — the activity rail just stays empty.

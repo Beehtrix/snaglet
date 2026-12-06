@@ -262,6 +262,11 @@ export function registerMessageRoutes(router: Router): void {
         threadId: req.params.id,
         agentIds: activeAgentIds,
         limit,
+        summary,
+        runIds:
+          typeof req.query.runIds === 'string'
+            ? req.query.runIds.split(',').filter(Boolean).slice(0, 200)
+            : undefined,
       });
 
       sendOk(res, summary ? logs.map(toActivitySummary) : logs);
@@ -280,10 +285,14 @@ export function registerMessageRoutes(router: Router): void {
       const rawLimit = Number.parseInt(String(req.query.limit ?? ''), 10);
       const limit = Number.isFinite(rawLimit) ? clamp(rawLimit, 1, 300) : 300;
 
-      const logs = await AgentActivityLog.getByRunId(runId, limit, { threadId });
+      const summary = req.query.summary === 'true';
+      const logs = await AgentActivityLog.getByRunId(runId, limit, {
+        threadId,
+        ...(summary ? { summary: true } : {}),
+      });
       sendOk(
         res,
-        logs.map((row) => ({ ...row, threadId }))
+        summary ? logs.map(toActivitySummary) : logs.map((row) => ({ ...row, threadId }))
       );
     })
   );

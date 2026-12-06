@@ -21,7 +21,6 @@ import {
   flushPendingThinking,
   makeRunActivity,
   makeStreamingMessage,
-  toSummaryActivity,
 } from './chatStreamHelpers';
 import type { ActivityStep, AgentStatus } from './types';
 import type { FrameHandlerCtx } from './chatStreamFrameContext';
@@ -134,7 +133,12 @@ function reconcileRunsWithServer(
     for (const [runId, run] of prev) {
       if (run.status !== 'live' || running.has(run.agentId)) continue;
       next ??= new Map(prev);
-      next.set(runId, toSummaryActivity(flushPendingThinking(run), finishedAt));
+      next.set(runId, {
+        ...flushPendingThinking(run),
+        status: 'complete',
+        finishedAt,
+        detailsLoaded: true,
+      });
     }
     return next ?? prev;
   });

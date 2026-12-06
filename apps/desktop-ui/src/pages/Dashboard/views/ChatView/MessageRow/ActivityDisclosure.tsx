@@ -68,6 +68,7 @@ function groupActivitySteps(steps: ActivityStep[]): ActivityRenderItem[] {
  */
 export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agentName }) => {
   const isLive = activity.status === 'live';
+  const wasLiveRef = useRef(isLive);
   const [open, setOpen] = useState(isLive);
   // While the run is live, `now` ticks every second so the duration shows total
   // elapsed time; once it completes the duration is finishedAt - startedAt.
@@ -86,14 +87,6 @@ export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agen
   const [loadingSteps, setLoadingSteps] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [fetchNonce, setFetchNonce] = useState(0);
-  // Retains full steps only while an explicitly opened live disclosure transitions
-  // to complete-summary, then drops them immediately on collapse.
-  const lastFullStepsRef = useRef<ActivityStep[] | null>(null);
-  if (open && activity.detailsLoaded !== false) {
-    lastFullStepsRef.current = activity.steps;
-  } else if (!open) {
-    lastFullStepsRef.current = null;
-  }
 
   useEffect(() => {
     if (!open) {
@@ -108,11 +101,8 @@ export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agen
       setFetchError(null);
       return;
     }
+    if (!isLive && wasLiveRef.current && !userToggledRef.current) return;
     if (fetchedSteps !== null) return;
-    if (lastFullStepsRef.current !== null) {
-      setFetchedSteps(lastFullStepsRef.current);
-      return;
-    }
     if (!activity.threadId || !activity.runId) return;
 
     let canceled = false;
@@ -122,7 +112,9 @@ export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agen
       .getRunActivity(activity.threadId, activity.runId)
       .then((rows) => {
         if (canceled) return;
-        const loaded = groupActivityRows(rows).get(activity.runId)?.steps ?? [];
+        const loaded =
+          groupActivityRows(rows).get(activity.runId)?.steps ??
+          activity.steps.filter((s) => s.kind !== 'note');
         const notes = activity.steps.filter((s) => s.kind === 'note');
         const merged = notes.length > 0 ? [...loaded, ...notes].sort(byCreatedAt) : loaded;
         setFetchedSteps(merged);
@@ -140,6 +132,7 @@ export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agen
     };
   }, [
     open,
+    isLive,
     needsLazyFetch,
     fetchedSteps,
     fetchNonce,
@@ -176,7 +169,6 @@ export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agen
   // has already chosen an open/closed state for this run. Track previous
   // isLive in a ref so we only fire on the live->complete edge, not on
   // every render where isLive is false.
-  const wasLiveRef = useRef(isLive);
   useEffect(() => {
     if (wasLiveRef.current && !isLive && !userToggledRef.current) {
       setOpen(false);

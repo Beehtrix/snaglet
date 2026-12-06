@@ -679,6 +679,9 @@ describe('useThreadHistory — bounded window & activity pruning', () => {
     const { result } = renderHook(() => useThreadHistory('t1'));
     await waitFor(() => expect(result.current.loading).toBe(false));
 
+    api.getActivityLog.mockImplementation((_id, opts) =>
+      Promise.resolve((opts.runIds ?? []).map((id: string) => activityRow(id, Number(id.slice(2)))))
+    );
     api.getMessages.mockResolvedValueOnce({
       messages: Array.from({ length: 50 }, (_, k) => runMsg(50 + k, `r-${50 + k}`)),
       hasMoreOlder: true,
@@ -715,5 +718,107 @@ describe('useThreadHistory — bounded window & activity pruning', () => {
     expect(result.current.messages[0]?.id).toBe('m100');
     expect(result.current.hasMoreOlder).toBe(true);
     expect(result.current.hasMoreNewer).toBe(false);
+    await waitFor(() =>
+      expect(result.current.activities.has(`r-${100 + MAX_LOADED_MESSAGES - 1}`)).toBe(true)
+    );
   });
+});
+
+it('rehydrates summaries for an older run when its messages enter the window', async () => {
+  api.getMessages.mockResolvedValueOnce(page(100, 150, { hasMoreOlder: true }));
+  api.getActivityLog.mockImplementation((_id, opts) =>
+    Promise.resolve(
+      opts.runIds?.includes('old-run')
+        ? [
+            {
+              id: 'act-old',
+              threadId: 't1',
+              agentId: 'test-agent-a',
+              runId: 'old-run',
+              actionType: 'thinking',
+              content: null,
+              hasContent: true,
+              summary: true,
+              createdAt: msg(90).createdAt,
+              runStartedAt: msg(90).createdAt,
+              runFinishedAt: msg(91).createdAt,
+              runStatus: 'completed',
+            },
+          ]
+        : []
+    )
+  );
+  const { result } = renderHook(() => useThreadHistory('t1'));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  const older = page(50, 100);
+  api.getMessages.mockResolvedValueOnce({
+    ...older,
+    messages: older.messages.map((m) => ({ ...m, runId: 'old-run' })),
+  });
+  await act(async () => {
+    await result.current.loadOlder();
+  });
+  await waitFor(() => expect(result.current.activities.get('old-run')?.steps).toHaveLength(1));
+  expect(api.getActivityLog).toHaveBeenLastCalledWith('t1', {
+    limit: 300,
+    summary: true,
+    runIds: ['old-run'],
+  });
+});
+
+it('does not refetch window summaries when streaming only changes message content', async () => {
+  api.getMessages.mockResolvedValueOnce({
+    ...page(100, 101),
+    messages: [{ ...msg(100), runId: 'R1' }],
+  });
+  const { result } = renderHook(() => useThreadHistory('t1'));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  const calls = api.getActivityLog.mock.calls.length;
+  await act(async () => {
+    result.current.setMessages((prev) =>
+      prev.map((m) => ({ ...m, content: 'more streamed content' }))
+    );
+  });
+  expect(api.getActivityLog).toHaveBeenCalledTimes(calls);
+});
+
+it('prunes initial activities against the committed messages when their state update is queued', async () => {
+  let resolveMessages!: (value: ReturnType<typeof page>) => void;
+  let resolveActivities!: (rows: unknown[]) => void;
+  api.getMessages.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveMessages = resolve;
+    })
+  );
+  api.getActivityLog.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveActivities = resolve;
+    })
+  );
+  const { result } = renderHook(() => useThreadHistory('t1'));
+  const messages = Array.from({ length: 100 }, (_, i) => ({ ...msg(i), runId: `R${i}` }));
+  await act(async () => {
+    result.current.setMessages((prev) => [...prev]);
+    resolveMessages({ ...page(0, 100), messages });
+    await Promise.resolve();
+    resolveActivities(
+      messages.map((m, i) => ({
+        id: `activity-${i}`,
+        threadId: 't1',
+        agentId: 'test-agent-a',
+        runId: m.runId,
+        actionType: 'thinking',
+        content: '1',
+        createdAt: m.createdAt,
+        runStartedAt: m.createdAt,
+        runFinishedAt: m.createdAt,
+        runStatus: 'completed',
+        summary: true,
+        hasContent: true,
+      }))
+    );
+  });
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.activities.has('R0')).toBe(true);
+  expect(result.current.activities.size).toBe(100);
 });

@@ -220,3 +220,38 @@ describe('ActivityDisclosure — lazy rendering and fetching', () => {
     expect(api.getRunActivity).not.toHaveBeenCalled();
   });
 });
+
+it('loads final persisted steps instead of reusing the previous live render', async () => {
+  api.getRunActivity.mockResolvedValue(makeFullRecords());
+  const live = makeSummaryActivity({
+    status: 'live',
+    detailsLoaded: true,
+    steps: [
+      {
+        kind: 'thinking',
+        id: 't1',
+        text: 'Partial thought',
+        live: true,
+        createdAt: '2026-01-01T00:00:01.000Z',
+      },
+    ],
+  });
+  const view = render(<ActivityDisclosure activity={live} />);
+  // Explicitly close and reopen so completion honors the user's open choice.
+  const summary = view.container.querySelector('summary')!;
+  fireEvent.click(summary);
+  await waitFor(() => expect(view.container.querySelector('details')?.open).toBe(false));
+  fireEvent.click(summary);
+  await waitFor(() => expect(view.container.querySelector('details')?.open).toBe(true));
+  view.rerender(<ActivityDisclosure activity={makeSummaryActivity()} />);
+  await waitFor(() => expect(screen.getByText('Deep reasoning text')).toBeInTheDocument());
+  expect(screen.queryByText('Partial thought')).toBeNull();
+});
+
+it('keeps summary steps visible when no persisted activity exists', async () => {
+  api.getRunActivity.mockResolvedValue([]);
+  const view = render(<ActivityDisclosure activity={makeSummaryActivity()} />);
+  fireEvent.click(view.container.querySelector('summary')!);
+  await waitFor(() => expect(screen.getByText('[tool ✓]')).toBeInTheDocument());
+  expect(screen.queryByText('waiting…')).toBeNull();
+});
