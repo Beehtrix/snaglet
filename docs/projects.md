@@ -33,6 +33,10 @@ container is a plain folder in the Workspace tree.
 - `includePaths` is an optional allowlist. `node_modules`, `.git`, build output, lockfiles,
   binaries, media and dotfiles are always skipped.
 - **Disable background indexing** sets `"enabled": false`: indexing pauses, the index stays.
+- A manual folder backfill checks memory before embedding each file. It waits and retries every
+  second under macOS warning or critical pressure, or below 512 MiB available on other systems
+  (also the fallback if the macOS pressure reading is unavailable). You can cancel while it waits;
+  completed embeddings are kept.
 - Unlinking, or deleting `snaglet.config.json`, deletes the index. Your files are never changed.
 - A moved folder is relinked when Snaglet finds exactly one match under your home folder or
   places such as `Projects`, `Desktop` and `Documents`. Otherwise Snaglet pauses indexing and

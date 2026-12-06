@@ -57,6 +57,7 @@ import { errorHandler } from '@server/middleware';
 import { searchFileNodes } from '@server/services/search/fileNodeSearch';
 import type { ProjectEmbeddingsClearPreview, ProjectIndexingStatus } from '@snaglet/shared/types';
 
+const normalMemory = async () => false;
 /** These tests embed freshly written files; the 30 s settle window is covered separately. */
 const NO_SETTLE = { settleMs: 0 } as const;
 
@@ -194,11 +195,16 @@ describe('pause / backfill / clear lifecycle (real DB + FS)', () => {
     expect(status.activeExclusiveOp).toBeNull();
   });
 
-  it('backfill embeds new files while paused and leaves the preference untouched', async () => {
+  it('backfill waits for memory to recover, embeds the file and leaves the preference untouched', async () => {
     await writeFile(path.join(dirA, 'late.ts'), LATE_BODY);
     const configBefore = await readFile(watchConfigPath(dirA), 'utf8');
 
-    const result = await runProjectBackfill(projectA.id, { providerOverride: provider });
+    let readings = 0;
+    const result = await runProjectBackfill(projectA.id, {
+      providerOverride: provider,
+      readLowMemory: async () => ++readings <= 2,
+    });
+    expect(readings).toBe(3);
 
     expect(result.reconciledUpserts).toBe(1); // late.ts picked up
     expect(result.embedded).toBe(1);
@@ -241,7 +247,10 @@ describe('pause / backfill / clear lifecycle (real DB + FS)', () => {
       await reconcileProject(project);
       expect(await hashOf(project.id, 'stale.txt')).toBe(staleHash);
 
-      const result = await runProjectBackfill(project.id, { providerOverride: provider });
+      const result = await runProjectBackfill(project.id, {
+        providerOverride: provider,
+        readLowMemory: normalMemory,
+      });
 
       expect(result.reconciledUpserts).toBe(1);
       expect(await hashOf(project.id, 'stale.txt')).toBe(realHash);
@@ -250,7 +259,7 @@ describe('pause / backfill / clear lifecycle (real DB + FS)', () => {
     }
   });
 
-  it('cancels after one candidate, retains vectors, releases the slot and resumes only missing work', async () => {
+  it('cancels while waiting for memory after one candidate, releases the slot and resumes only missing work', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'snaglet-pbc-cancel-'));
     tmpDirs.push(dir);
     await writeIndexConfig(dir, { enabled: true });
@@ -258,18 +267,30 @@ describe('pause / backfill / clear lifecycle (real DB + FS)', () => {
     await writeFile(path.join(dir, 'second.txt'), `cancel-second-${RUN}`);
     const project = await makeProject(`pbc-cancel-${RUN}`, dir);
     let calls = 0;
+    let readings = 0;
     const cancelingProvider: EmbeddingProvider = {
       ...provider,
       embedDocument: async (text) => {
         calls += 1;
-        const canceled = await request(makeApp()).post(
-          `/projects/${project.id}/embeddings/backfill/cancel`
-        );
-        expect(canceled.status).toBe(200);
         return provider.embedDocument(text);
       },
     };
-    const result = await runProjectBackfill(project.id, { providerOverride: cancelingProvider });
+    const waiting = Promise.withResolvers<void>();
+    const pass = runProjectBackfill(project.id, {
+      providerOverride: cancelingProvider,
+      readLowMemory: async () => {
+        if (++readings === 1) return false;
+        waiting.resolve();
+        return true;
+      },
+    });
+    await waiting.promise;
+    const canceled = await request(makeApp()).post(
+      `/projects/${project.id}/embeddings/backfill/cancel`
+    );
+    expect(canceled.status).toBe(200);
+    const result = await pass;
+    expect(readings).toBe(2);
     expect(result).toMatchObject({
       canceled: true,
       total: 2,
@@ -293,7 +314,10 @@ describe('pause / backfill / clear lifecycle (real DB + FS)', () => {
       `/projects/${project.id}/embeddings/backfill/cancel`
     );
     expect(noRunning.status).toBe(404);
-    const resumed = await runProjectBackfill(project.id, { providerOverride: provider });
+    const resumed = await runProjectBackfill(project.id, {
+      providerOverride: provider,
+      readLowMemory: normalMemory,
+    });
     expect(resumed).toMatchObject({ total: 1, embedded: 1, failed: 0 });
     expect(resumed.canceled).toBeUndefined();
     expect(getProjectIndexingRuntime(project.id).op).toBe('idle');
@@ -318,7 +342,10 @@ describe('pause / backfill / clear lifecycle (real DB + FS)', () => {
       backfill: null,
       lastCheckedAt: null,
     });
-    const resumed = await runProjectBackfill(project.id, { providerOverride: provider });
+    const resumed = await runProjectBackfill(project.id, {
+      providerOverride: provider,
+      readLowMemory: normalMemory,
+    });
     expect(resumed.embedded).toBe(1);
   });
 

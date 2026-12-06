@@ -36,7 +36,6 @@ import searchDefinition from '@server/services/ToolService/tools/workspace/searc
 import exportNodeDefinition from '@server/services/ToolService/tools/workspace/export-node/definition';
 import containerDefinition from '@server/services/ToolService/tools/containers/container/definition';
 import modelDefinition from '@server/services/ToolService/tools/agents/model/definition';
-import { isRetiredToolId } from '@snaglet/shared/utils';
 
 function makeDef(id: string, overrides: Partial<ToolDefinition> = {}): ToolDefinition {
   return {
@@ -85,18 +84,6 @@ describe('CURATED_TOOL_IDS', () => {
     }
     expect(CURATED_TOOL_OPS.model).toEqual(['list']);
     expect(isExternalOpAllowed('model', 'add')).toBe(false);
-    for (const id of [
-      'abort_agent_run',
-      'create_agent',
-      'get_agent',
-      'list_models',
-      'update_agent',
-    ]) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
-    }
-    for (const id of ['agent_activity', 'add_model']) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBeNull();
-    }
     // thread(op) is curated to send/read/create/update/add_agents: no removal or delete.
     expect(CURATED_TOOL_OPS.thread).toEqual(['send', 'read', 'create', 'update', 'add_agents']);
     for (const op of ['send', 'read', 'create', 'update', 'add_agents']) {
@@ -104,12 +91,6 @@ describe('CURATED_TOOL_IDS', () => {
     }
     for (const op of ['delete', 'leave', 'remove_agents', 'set_prompt', 'add_agent', null]) {
       expect(isExternalOpAllowed('thread', op)).toBe(false);
-    }
-  });
-
-  it('keeps the old thread MCP names reachable, and only for curated ops', () => {
-    for (const id of ['thread_read', 'create_thread', 'update_thread', 'thread_send']) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
     }
   });
 
@@ -163,28 +144,15 @@ describe('CURATED_TOOL_IDS', () => {
   it('exposes export_node without exposing any memory read', () => {
     // export_node is projected for node kinds. Its `own_memories` kind binds
     // to the calling agent's id from tool context, and an external member has
-    // no agent row (the same reason memory_recall is excluded). An agent-id
+    // no agent row (the same reason memory is excluded). An agent-id
     // parameter on export_node would need this pairing revisited.
     expect(CURATED_TOOL_IDS).toContain('export_node');
-    for (const id of ['memory_recall', 'memory_search', 'memory_save', 'memory_forget']) {
-      expect(CURATED_TOOL_IDS).not.toContain(id);
-    }
+    expect(CURATED_TOOL_IDS).not.toContain('memory');
   });
 
-  it('keeps the merged memory tool unexposed: no curated id, no curated ops, old names refused', () => {
-    // Memory is not curated: neither `memory(op)` nor its memory_* aliases are
-    // reachable externally, and CURATED_TOOL_OPS.memory is unset.
+  it('keeps the merged memory tool unexposed: no curated id, no curated ops', () => {
     expect(CURATED_TOOL_IDS).not.toContain('memory');
     expect(CURATED_TOOL_OPS.memory).toBeUndefined();
-    for (const old of [
-      'memory_recall',
-      'memory_search',
-      'memory_save',
-      'memory_edit',
-      'memory_forget',
-    ]) {
-      expect(fromMcpToolName(`snaglet_${old}`)).toBeNull();
-    }
     expect(fromMcpToolName('snaglet_memory')).toBeNull();
   });
 
@@ -200,18 +168,6 @@ describe('CURATED_TOOL_IDS', () => {
     expect(projectDescription({ id: 'export_node', description: '' })).toMatch(/Snaglet machine/i);
   });
 
-  it('does not resolve an old id whose pinned params MCP clients cannot use', () => {
-    // Each pins a value outside the external shape, so no call through it
-    // could succeed: database_search pins kind database.
-    for (const id of ['database_search']) {
-      expect({ id, resolved: fromMcpToolName(toMcpToolName(id)) }).toEqual({ id, resolved: null });
-    }
-    // Old ids whose pins fit still resolve.
-    for (const id of ['workspace_search', 'get_providers']) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
-    }
-  });
-
   it('keeps create_image app-local: not listed, not resolvable, no external notes', () => {
     expect(CURATED_TOOL_IDS).not.toContain('create_image');
     expect(fromMcpToolName('snaglet_create_image')).toBeNull();
@@ -220,31 +176,11 @@ describe('CURATED_TOOL_IDS', () => {
     );
   });
 
-  it('never exposes the removed Board post tool or its legacy board_* names', () => {
-    for (const id of [
-      'post',
-      'board_browse',
-      'board_read',
-      'board_read_discussion',
-      'board_post',
-      'board_reply',
-      'board_edit',
-    ]) {
-      expect(CURATED_TOOL_IDS).not.toContain(id);
-    }
-    expect(CURATED_TOOL_OPS.post).toBeUndefined();
-  });
-
   it('never contains the omitted families (computer/chat/discovery/agent/admin/memory)', () => {
     const forbidden = [
       // computer tools — never expose the host shell/fs
-      'shell_exec',
-      'exec_command',
-      'file_read',
-      'file_write',
-      'file_edit',
-      'file_list',
-      'apply_patch',
+      'shell',
+      'file',
       'database_execute',
       'database_query',
       // host-account / repository integrations stay app-local
@@ -257,9 +193,7 @@ describe('CURATED_TOOL_IDS', () => {
       'imessage',
       'git',
       // memory — agent-scoped, so excluded
-      'memory_recall',
-      // destructive archive edge — deny-by-default via omission
-      'archive_node',
+      'memory',
     ];
     for (const id of forbidden) {
       expect(CURATED_TOOL_IDS).not.toContain(id);
@@ -270,7 +204,6 @@ describe('CURATED_TOOL_IDS', () => {
 describe('name mapping', () => {
   it('prefixes internal ids at the boundary', () => {
     expect(toMcpToolName('search')).toBe('snaglet_search');
-    expect(toMcpToolName('workspace_search')).toBe('snaglet_workspace_search');
     expect(MCP_TOOL_PREFIX).toBe('snaglet_');
   });
 
@@ -281,17 +214,16 @@ describe('name mapping', () => {
   });
 
   it('rejects unprefixed names', () => {
-    expect(fromMcpToolName('workspace_search')).toBeNull();
+    expect(fromMcpToolName('search')).toBeNull();
   });
 
   it('rejects prefixed names outside the curated tier', () => {
-    expect(fromMcpToolName('snaglet_shell_exec')).toBeNull();
-    expect(fromMcpToolName('snaglet_memory_recall')).toBeNull();
+    expect(fromMcpToolName('snaglet_shell')).toBeNull();
+    expect(fromMcpToolName('snaglet_memory')).toBeNull();
     // ask is the canonical interactive clarification tool, but it is
     // dispatch-only and never crosses the external MCP boundary.
     expect(fromMcpToolName('snaglet_ask')).toBeNull();
     expect(fromMcpToolName('snaglet_google_gmail')).toBeNull();
-    expect(fromMcpToolName('snaglet_google_gmail_send')).toBeNull();
     expect(fromMcpToolName('snaglet_git')).toBeNull();
   });
 });
@@ -314,26 +246,12 @@ describe('projectTools', () => {
     const definitions: Record<string, ToolDefinition> = {};
     for (const id of CURATED_TOOL_IDS) definitions[id] = makeDef(id);
     // Registry noise that must never appear externally.
-    definitions.shell_exec = makeDef('shell_exec');
-    definitions.memory_recall = makeDef('memory_recall');
+    definitions.shell = makeDef('shell');
+    definitions.memory = makeDef('memory');
     definitions.list_agents = makeDef('list_agents');
 
     const projected = projectTools(definitions);
     expect(projected.map((t) => t.name)).toEqual(CURATED_TOOL_IDS.map((id) => `snaglet_${id}`));
-  });
-
-  it('lists canonical ids only: old names stay resolve-only, never in tools/list', () => {
-    const definitions: Record<string, ToolDefinition> = {};
-    for (const id of CURATED_TOOL_IDS) definitions[id] = makeDef(id);
-    // Alias ids an external client may still call (and that still resolve).
-    for (const old of ['thread_send', 'get_doc', 'create_agent', 'list_models']) {
-      definitions[old] = makeDef(old);
-      expect(fromMcpToolName(`snaglet_${old}`)).toBe(old);
-    }
-
-    const listed = projectTools(definitions).map((t) => t.name.slice(MCP_TOOL_PREFIX.length));
-    expect(listed.filter((id) => isRetiredToolId(id))).toEqual([]);
-    expect(CURATED_TOOL_IDS.filter((id) => isRetiredToolId(id))).toEqual([]);
   });
 
   it('projects doc as snaglet_doc with its schema verbatim', () => {
@@ -378,30 +296,9 @@ describe('projectTools', () => {
 });
 
 describe('op-scoped curation for merged tools', () => {
-  const resolve = (id: string) =>
-    id === 'memory_save'
-      ? { id: 'memory', aliasedFrom: id, op: 'create' }
-      : id === 'memory_forget'
-        ? { id: 'memory', aliasedFrom: id, op: 'delete' }
-        : { id };
-  const options = {
-    curatedIds: ['memory'],
-    curatedOps: { memory: ['create'] },
-    resolve,
-  };
-
-  it('accepts an old name whose pinned op is curated', () => {
-    expect(fromMcpToolName('snaglet_memory_save', options)).toBe('memory_save');
-  });
-
-  it('rejects an old name whose pinned op is not curated', () => {
-    expect(fromMcpToolName('snaglet_memory_forget', options)).toBeNull();
-  });
+  const options = { curatedOps: { memory: ['create'] } };
 
   it('treats a merged tool absent from the op map as op-unrestricted', () => {
-    expect(fromMcpToolName('snaglet_memory_forget', { ...options, curatedOps: {} })).toBe(
-      'memory_forget'
-    );
     expect(isExternalOpAllowed('memory', 'delete', {})).toBe(true);
   });
 
@@ -456,16 +353,6 @@ describe('op-scoped curation for merged tools', () => {
     ]) {
       expect(isExternalOpAllowed('doc', op)).toBe(false);
     }
-    for (const id of ['get_doc', 'create_doc', 'edit_doc']) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
-    }
-    // delete_doc was never curated and must stay unresolvable.
-    expect(fromMcpToolName(toMcpToolName('delete_doc'))).toBeNull();
-    // Conversion keeps its external alias; the other doc ops stay internal.
-    expect(fromMcpToolName('snaglet_convert_doc_to_container')).toBe('convert_doc_to_container');
-    for (const id of ['doc_history', 'diff_doc', 'duplicate_doc']) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBeNull();
-    }
   });
 
   it('keeps container(op) to the create and update external surface', () => {
@@ -475,9 +362,6 @@ describe('op-scoped curation for merged tools', () => {
     for (const op of ['delete', 'archive', null]) {
       expect(isExternalOpAllowed('container', op)).toBe(false);
     }
-    for (const id of ['container', 'create_container', 'update_container']) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
-    }
   });
 
   it('keeps node(op) to the get, tree and move external surface', () => {
@@ -486,14 +370,6 @@ describe('op-scoped curation for merged tools', () => {
     }
     for (const op of ['rename', 'archive', 'restore', null]) {
       expect(isExternalOpAllowed('node', op)).toBe(false);
-    }
-    for (const id of ['get_node', 'workspace_tree', 'move', 'verify_ids']) {
-      // get/tree/move are curated, so these names resolve; batch get is
-      // refused by the gateway (McpGatewayService.node test).
-      expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
-    }
-    for (const id of ['rename', 'archive_node', 'restore_node']) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBeNull();
     }
   });
 });
@@ -592,15 +468,6 @@ describe('external exposure: every op decided', () => {
       ['create', 'list', 'get', 'update', 'disable', 'enable', 'cancel', 'run', 'runs'],
       [null]
     );
-  });
-
-  it('the old calendar names resolve only to their exposed family', () => {
-    expect(fromMcpToolName('snaglet_calendar_read')).toBe('calendar_read');
-    expect(fromMcpToolName('snaglet_calendar_write')).toBe('calendar_write');
-    expect(fromMcpToolName('snaglet_table_delete')).toBeNull();
-    for (const id of ['table_read', 'table_write', 'table_schema']) {
-      expect(fromMcpToolName(toMcpToolName(id))).toBe(id);
-    }
   });
 
   it('puts each new tool’s external limits in its schema, and the rest in guidance', () => {
@@ -1072,16 +939,6 @@ describe('external shape: every allowed param exists, and the gateway check foll
     );
     // param_aliases names count as the param they stand for.
     expect(externalArgsError(thread, 'read', { thread_id: 't' }, 'snaglet_thread')).toBeNull();
-    // An old id's rename counts too, where the gateway reports it.
-    expect(
-      externalArgsError(
-        nodeDefinition as ToolDefinition,
-        'move',
-        { new_parent_id: 'c' },
-        'snaglet_move',
-        (name) => (name === 'new_parent_id' ? ['parent_id'] : [])
-      )
-    ).toBeNull();
     expect(
       externalArgsError(
         searchDefinition as ToolDefinition,

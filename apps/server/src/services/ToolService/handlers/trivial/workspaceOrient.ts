@@ -144,7 +144,7 @@ const tool: ToolHandler = async (input, settings, context) => {
     lines.push(subtreeText);
   } else {
     lines.push(
-      '_This thread is not in a project — no project tree section. Use `workspace_tree` to browse the full library._'
+      '_This thread is not in a project — no project tree section. Use `node` op `tree` to browse the full library._'
     );
   }
 

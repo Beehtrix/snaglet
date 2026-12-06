@@ -27,6 +27,85 @@ function hasPaneLists(node: unknown): boolean {
   return Array.isArray(children) && children.every(hasPaneLists);
 }
 
+// Parsed layouts can contain kinds that have no pane in this build.
+const paneKinds = {
+  agent: true,
+  'agent-instructions': true,
+  'automation-create': true,
+  'automation-detail': true,
+  browser: true,
+  calendar: true,
+  cli: true,
+  container: true,
+  dm: true,
+  doc: true,
+  embeddings: true,
+  file: true,
+  'get-started': true,
+  hook: true,
+  'hook-create': true,
+  hub: true,
+  image: true,
+  'mcp-client-connection': true,
+  'mcp-server-connection': true,
+  profile: true,
+  provider: true,
+  providers: true,
+  skill: true,
+  storage: true,
+  table: true,
+  'table-draft': true,
+  theme: true,
+  thread: true,
+  tool: true,
+  'tool-create': true,
+  updates: true,
+} satisfies Record<NonNullableSelection['kind'], true>;
+
+function isUnsupportedSelection(selection: DetailSelection): boolean {
+  if (!selection) return false;
+  if (typeof selection !== 'object' || typeof selection.kind !== 'string') return true;
+  return !Object.prototype.hasOwnProperty.call(paneKinds, selection.kind);
+}
+
+/**
+ * Drop selections whose kind has no view in this build so snapshots carrying
+ * unknown or retired kinds boot to an empty pane instead of crashing the router.
+ */
+function scrubUnsupportedSelections(layout: LayoutNode): LayoutNode {
+  if (layout.kind === 'leaf') {
+    const hasUnsupported =
+      isUnsupportedSelection(layout.selection) ||
+      layout.history.entries.some(isUnsupportedSelection);
+    if (!hasUnsupported) return layout;
+
+    // Re-point the history cursor at the surviving current entry, else the
+    // newest survivor, else an empty pane.
+    const currentEntry =
+      layout.history.index >= 0 && layout.history.index < layout.history.entries.length
+        ? layout.history.entries[layout.history.index]
+        : null;
+    const survivingEntries = layout.history.entries.filter(
+      (entry): entry is NonNullableSelection => !isUnsupportedSelection(entry)
+    );
+    let nextIndex =
+      currentEntry && !isUnsupportedSelection(currentEntry)
+        ? survivingEntries.indexOf(currentEntry)
+        : -1;
+    if (nextIndex < 0) nextIndex = survivingEntries.length - 1;
+    const nextSelection: DetailSelection = nextIndex >= 0 ? survivingEntries[nextIndex] : null;
+
+    return {
+      ...layout,
+      selection: nextSelection,
+      history: { entries: survivingEntries, index: nextIndex },
+    };
+  }
+  const nextChildren = layout.children.map((child) => scrubUnsupportedSelections(child));
+  const childrenChanged = nextChildren.some((child, i) => child !== layout.children[i]);
+  return childrenChanged ? { ...layout, children: nextChildren } : layout;
+}
+
 export const LAYOUT_STORAGE_KEY = 'snaglet.dashboard.layoutSnapshot';
 /**
  * Bump when the persisted shape changes incompatibly. A snapshot at any other
@@ -135,9 +214,10 @@ export function loadPersistedDashboard(): PersistedDashboard | null {
       return null;
     }
     if (!hasPaneLists(parsed.layout)) return null;
+    const cleanedLayout = scrubUnsupportedSelections(parsed.layout);
     const oversized = raw.length > MAX_LAYOUT_SNAPSHOT_CHARS;
     const repaired = repairPaneLayout(
-      oversized ? withoutWorkspaceNodes(parsed.layout) : parsed.layout
+      oversized ? withoutWorkspaceNodes(cleanedLayout) : cleanedLayout
     );
     const { workspaceId, ...rest } = parsed;
     const restored: PersistedDashboard = {

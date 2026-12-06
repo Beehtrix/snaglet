@@ -239,6 +239,88 @@ describe('thread selections restore without container repair', () => {
   });
 });
 
+describe('saved MCP singleton panes', () => {
+  it('scrubs saved settings-level MCP panes, since connections open as item tabs', () => {
+    window.localStorage.setItem(
+      LAYOUT_STORAGE_KEY,
+      JSON.stringify({
+        version: LAYOUT_STORAGE_VERSION,
+        activeLeafId: 'leaf-1',
+        layout: {
+          kind: 'leaf',
+          id: 'leaf-1',
+          selection: { kind: 'mcp' },
+          history: {
+            entries: [{ kind: 'mcp' }, { kind: 'mcp-server' }],
+            index: 1,
+          },
+        },
+      })
+    );
+
+    expect(loadPersistedDashboard()).toMatchObject({
+      layout: {
+        kind: 'leaf',
+        selection: null,
+        history: { entries: [], index: -1 },
+      },
+    });
+  });
+});
+
+describe('saved panes with unsupported kinds', () => {
+  it('keeps the surviving history entries when other panes are unsupported', () => {
+    window.localStorage.setItem(
+      LAYOUT_STORAGE_KEY,
+      JSON.stringify({
+        version: LAYOUT_STORAGE_VERSION,
+        activeLeafId: 'leaf-1',
+        layout: {
+          kind: 'leaf',
+          id: 'leaf-1',
+          selection: { kind: 'calendar' },
+          history: {
+            entries: [{ kind: 'unknown-pane' }, { kind: 'calendar' }],
+            index: 1,
+          },
+        },
+      })
+    );
+
+    expect(loadPersistedDashboard()).toMatchObject({
+      layout: {
+        kind: 'leaf',
+        selection: { kind: 'calendar' },
+        history: { entries: [{ kind: 'calendar' }], index: 0 },
+      },
+    });
+  });
+
+  it('drops an unknown pane from the selection and history', () => {
+    window.localStorage.setItem(
+      LAYOUT_STORAGE_KEY,
+      JSON.stringify({
+        version: LAYOUT_STORAGE_VERSION,
+        activeLeafId: 'leaf-1',
+        layout: {
+          kind: 'leaf',
+          id: 'leaf-1',
+          selection: { kind: 'unknown-pane' },
+          history: { entries: [{ kind: 'unknown-pane' }], index: 0 },
+        },
+      })
+    );
+
+    expect(loadPersistedDashboard()).toMatchObject({
+      layout: {
+        kind: 'leaf',
+        selection: null,
+        history: { entries: [], index: -1 },
+      },
+    });
+  });
+});
+
 describe('transient message-focus state is never persisted', () => {
   const thread = (extra: Record<string, unknown>) =>
     ({ kind: 'thread', thread_id: 't1', ...extra }) as unknown as Parameters<

@@ -87,20 +87,6 @@ jest.mock('@server/services/SummaryService', () => ({
   },
 }));
 
-jest.mock('@server/services/PerceptionService', () => ({
-  perceptionService: {
-    buildSystemMessage: jest.fn().mockResolvedValue('You are a test agent.'),
-    buildGroupSystemPromptBlocks: jest
-      .fn()
-      .mockResolvedValue([{ type: 'text', text: 'You are a test agent.' }]),
-    buildDirectSystemPromptBlocks: jest
-      .fn()
-      .mockResolvedValue([{ type: 'text', text: 'You are a test agent.' }]),
-    flattenSystemBlocks: jest.fn().mockReturnValue('You are a test agent.'),
-    buildPerception: jest.fn().mockResolvedValue([]),
-  },
-}));
-
 jest.mock('@server/services/EmbeddingService', () => ({
   syncMessageEmbedding: jest.fn().mockResolvedValue(undefined),
 }));
@@ -186,9 +172,7 @@ jest.mock('@server/services/LogsService', () => ({
   LogsService: makeLogsProxy(),
 }));
 
-jest.mock('@snaglet/shared/types', () => ({
-  normalizeToolAccessConfig: jest.fn().mockReturnValue({ mode: 'all' as const, tools: [] }),
-}));
+jest.mock('@snaglet/shared/types', () => ({}));
 
 jest.mock('@server/services/ConfigResolverService', () => ({
   resolveThreadRuntimeConfig: jest.fn().mockReturnValue(null),
@@ -552,33 +536,6 @@ describe('createRunAgentTurn', () => {
       });
       expect(typeof created!.payload!.id).toBe('string');
       expect(created!.payload!.run_id).toBeDefined();
-    });
-  });
-
-  // turnLoop.ts has no round-0 auto-injection hook — a thread's opening
-  // message triggers no retrieval/injection side effects on its own, and no
-  // surface runs opening-message retrieval.
-  describe('no round-0 auto-injection', () => {
-    it("a fresh thread's opening message (round 0) never emits socket:retrieval:step or message_context_pack_set, and never writes a contextPack", async () => {
-      mockSimpleReply('Hello!');
-      // makeDeps() defaults triggerMessageId to a real id and
-      // makeSharedState() defaults conversationRound to 0 — together the
-      // exact shape of a thread's opening wave.
-      const deps = makeDeps();
-      const shared = makeSharedState({ conversationRound: 0 });
-      const turn = createRunAgentTurn(deps, shared);
-
-      await turn('agent-1');
-
-      const broadcastTypes = (wsService.broadcastToChannel as jest.Mock).mock.calls.map(
-        (c) => (c[1] as { type?: string } | undefined)?.type
-      );
-      expect(broadcastTypes).not.toContain('socket:retrieval:step');
-      expect(broadcastTypes).not.toContain('socket:chat:message_context_pack_set');
-      // No per-agent contextPack metadata write onto the opener message.
-      expect(
-        (Messages as unknown as { setContextPackOnce: jest.Mock }).setContextPackOnce
-      ).not.toHaveBeenCalled();
     });
   });
 
