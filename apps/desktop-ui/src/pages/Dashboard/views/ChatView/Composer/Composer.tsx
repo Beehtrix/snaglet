@@ -2,10 +2,14 @@
 // actions and image attachments. Image `<image id="…"/>` markers are
 // appended to the outgoing text at submit time.
 //
-// Desktop file links always originate in the native picker, including after
-// a drop. A browser File cannot prove a path. Dropped images still upload as
-// attachments, and browser-only attachments and folder drops keep their
-// existing behavior; none of those register grants.
+// File drops use plain HTML5 DnD in the browser and in Tauri on macOS and
+// Linux (main.rs disables Tauri's native drag-drop handler there). Chip
+// drags carry a custom mime type, so the editor handles chips and the wrap
+// handles files. A dropped non-image file is inserted as its absolute path,
+// which the File API never exposes: its bytes are hashed and the Tauri shell
+// finds the matching file on disk (`@desktop/utils/dropPathRecovery`). A
+// dropped path is only text: previewing it still asks for consent. "Link
+// file" grants one file through the native picker.
 
 import { ChipEditableInput } from '@desktop/features/rich-markdown/editor';
 import type { EditorPopoverAnchor } from '@desktop/features/rich-markdown/editor/EditorPopover';
@@ -419,8 +423,6 @@ export const Composer: FC<ComposerProps> = ({
     [setValue]
   );
 
-  // HTML file drops carry bytes and a name, not trustworthy paths. The native
-  // dialog is the authority, even if its selection differs from the drop.
   const linkSelectedFile = useCallback(async () => {
     try {
       const chip = await pickFileChip();
@@ -543,25 +545,11 @@ export const Composer: FC<ComposerProps> = ({
       // them now — `items` is only readable during the drop event itself,
       // before any await — so path recovery looks for a directory.
       const directories = droppedDirectories(e.dataTransfer, files);
-      // Images upload and embed as attachments on every platform: an upload
-      // needs the bytes, not a path. In the desktop app a folder resolves to
-      // its path and any other file goes through the native picker. In the
-      // browser, non-images go through Spotlight path recovery
-      // (`@desktop/utils/dropPathRecovery`).
-      const images = files.filter((f) => f.type.startsWith('image/') && !directories.has(f));
-      const nonImages = files.filter((f) => !images.includes(f));
-      if (isTauriEnv()) {
-        if (!onSubmit) return;
-        setFileNotice(null);
-        if (images.length > 0) void uploadFiles(images);
-        void (async () => {
-          for (const file of nonImages) {
-            if (directories.has(file)) await resolveAndInsertPaths([file], directories);
-            else await linkSelectedFile();
-          }
-        })();
-        return;
-      }
+      // Images upload and embed as attachments; everything else goes
+      // through Spotlight path recovery (see the module doc comment and
+      // `@desktop/utils/dropPathRecovery`).
+      const images = files.filter((f) => f.type.startsWith('image/'));
+      const nonImages = files.filter((f) => !f.type.startsWith('image/'));
       // Clear any notice from a previous drop: unlike uploadError, fileNotice
       // has no other path back to null.
       setFileNotice(null);
@@ -572,7 +560,7 @@ export const Composer: FC<ComposerProps> = ({
         void resolveAndInsertPaths(nonImages, directories);
       }
     },
-    [uploadFiles, resolveAndInsertPaths, linkSelectedFile, onSubmit]
+    [uploadFiles, resolveAndInsertPaths]
   );
 
   const disabled = !onSubmit;
@@ -705,7 +693,6 @@ export const Composer: FC<ComposerProps> = ({
         }
       >
         <ChipEditableInput
-          onNativeFileDrop={isTauriEnv() ? () => void linkSelectedFile() : undefined}
           value={value}
           onChange={setValue}
           placeholder={placeholder}
