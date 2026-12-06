@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState, type FC } from 'react';
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { ZoomableImage } from '../ImageViewer/ZoomableImage';
-import { rawFileReader, readRawFile, svgBlobToDataUrl, type RawFileSource } from './rawFileSource';
+import {
+  fileReadErrorMessage,
+  rawFileReader,
+  readRawFile,
+  svgBlobToDataUrl,
+  type RawFileSource,
+} from './rawFileSource';
 import { WaveformIcon } from '../Icons/WaveformIcon';
 import { PlaybackControls } from './PlaybackControls';
 import { VideoPreview } from './VideoPreview';
@@ -48,7 +54,7 @@ export const MediaPreview: FC<{
           if (!canceled) setState({ status: 'too_large' });
           return;
         }
-        if (!res.ok) throw new Error(`${res.status} ${res.statusText}`.trim());
+        if (!res.ok) throw new Error(fileReadErrorMessage(res.status));
         const blob = await res.blob();
         if (canceled) return;
         const isSvg = /\.svg$/i.test(fileName);

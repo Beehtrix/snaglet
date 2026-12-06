@@ -164,7 +164,7 @@ describe('local Markdown images', () => {
       />
     );
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('Image unavailable: Missing picture')
+      expect(screen.getByRole('status').textContent).toBe('Image unavailable: Missing picture')
     );
     expect(screen.queryByRole('img')).toBeNull();
   });

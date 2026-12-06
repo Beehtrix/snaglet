@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { showToast } from '@desktop/utils/toast';
 
-/**
- * Shared "copy chip reference" hook used by every chip surface (read-only
- * `Chip`, editable `ChipNodeView`, expanded `TransclusionBlock`). Calls
- * `navigator.clipboard.writeText(value)`, flips `copied=true` for
- * `resetMs` so callers can swap the icon to a checkmark, then resets.
- */
+/** Shows a temporary copied state on success and a toast on failure. */
 export function useChipCopy(resetMs = 1500): {
   copied: boolean;
   copy: (value: string | Promise<string>) => Promise<void>;
@@ -23,7 +19,7 @@ export function useChipCopy(resetMs = 1500): {
     async (value: string | Promise<string>) => {
       try {
         // WebKit requires the write to start during the user gesture, before
-        // the native grant lookup resolves. Supply its plain text lazily.
+        // the native path lookup resolves. Supply its plain text lazily.
         if (
           typeof value !== 'string' &&
           typeof ClipboardItem !== 'undefined' &&
@@ -39,9 +35,8 @@ export function useChipCopy(resetMs = 1500): {
         if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
         timeoutRef.current = window.setTimeout(() => setCopied(false), resetMs);
       } catch {
-        // Clipboard write can fail when the document isn't focused or
-        // permission is denied; swallow silently rather than throw — the
-        // user gets no visual feedback, which is the right signal.
+        setCopied(false);
+        showToast('Could not copy to the clipboard.');
       }
     },
     [resetMs]

@@ -57,8 +57,7 @@ function FileImage({
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
   }, [source, href, root]);
-  if (failed)
-    return <span role="status">Image unavailable: {alt || href} (missing or outside project)</span>;
+  if (failed) return <span role="status">Image unavailable: {alt || href}</span>;
   return url ? (
     <img src={url} alt={alt} onError={() => setFailed(true)} />
   ) : (

@@ -36,6 +36,21 @@ export function readRawFile(reader: ReturnType<typeof rawFileReader>, signal: Ab
   return typeof reader === 'string' ? fetch(reader, { method: 'GET', signal }) : reader(signal);
 }
 
+export function fileReadErrorMessage(status: number): string {
+  switch (status) {
+    case 404:
+    case 410:
+      return 'This file is unavailable.';
+    case 401:
+    case 403:
+      return 'Snaglet does not have permission to read this file.';
+    case 413:
+      return 'This file is too large to preview.';
+    default:
+      return 'The file could not be read. Try again.';
+  }
+}
+
 /**
  * Encode an SVG blob into an opaque-origin data URL so SVG previews never
  * mint a same-origin blob URL carrying an active document MIME type.

@@ -18,7 +18,12 @@ import * as pdfjsLib from 'pdfjs-dist';
 // see the CSP note above. `?url` yields the hashed asset path, not eval'd code.
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { getErrorMessage } from '@snaglet/shared/utils';
-import { rawFileReader, readRawFile, type RawFileSource } from './rawFileSource';
+import {
+  fileReadErrorMessage,
+  rawFileReader,
+  readRawFile,
+  type RawFileSource,
+} from './rawFileSource';
 import styles from './FilePreview.module.scss';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -58,7 +63,7 @@ export const PdfViewer: FC<{ source: RawFileSource }> = ({ source }) => {
       try {
         const res = await readRawFile(reader, controller.signal);
         if (!res.ok) {
-          throw new Error(`Failed to load PDF: ${res.status} ${res.statusText}`);
+          throw new Error(fileReadErrorMessage(res.status));
         }
         const bytes = new Uint8Array(await res.arrayBuffer());
         if (canceled) return;

@@ -9,7 +9,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Preview project files and other files on this computer directly from chat links. Zoom and pan images and videos, use audio and video playback controls, read PDFs, and preview Markdown without loading external links or resources. Local files open in the desktop app without an extra folder prompt. Previewing a file does not add it to search or let agents read it, and choosing a file in the message composer does not include neighboring files.
+- Preview project files and other files on this computer directly from chat links. Zoom and pan images and videos, use audio and video playback controls, read PDFs, and preview Markdown. Project Markdown supports links and images within the project folder; files opened elsewhere display Markdown without loading other files. Local files open in the desktop app without an extra folder prompt. Previewing a file does not add it to search or let agents read it, and choosing a file in the message composer does not include neighboring files.
 - Project embedding activity shows the project name and folder path, with a link that opens
   the project and its settings sidebar.
 - Cancel buttons in the Embeddings maintenance view and the status bar popovers stop a running
@@ -34,6 +34,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- File preview errors explain unavailable, inaccessible and oversized files, and failed clipboard copies show a message.
 - Canceling a project-folder backfill stops the job promptly, skips remaining chunks and files,
   and keeps completed file embeddings.
 - Project-folder embedding backfills activate the status bar indicator through scanning and embedding,

@@ -121,14 +121,18 @@ describe('MediaPreview', () => {
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
-  it('shows an error when the raw fetch fails', async () => {
-    mockFetch.mockResolvedValue({ ok: false, status: 404, statusText: 'Not Found' });
+  it.each([
+    [404, 'This file is unavailable.'],
+    [403, 'Snaglet does not have permission to read this file.'],
+    [500, 'The file could not be read. Try again.'],
+  ])('explains a %i file read failure in plain language', async (status, message) => {
+    mockFetch.mockResolvedValue({ ok: false, status, statusText: 'HTTP error' });
     const { container } = render(
       <MediaPreview kind="audio" source={{ kind: 'id', fileId: 'missing' }} fileName="audio.mp3" />
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Could not load audio: 404 Not Found');
+      expect(screen.getByRole('alert')).toHaveTextContent(`Could not load audio: ${message}`);
     });
     expect(container.querySelector('audio')).toBeNull();
   });

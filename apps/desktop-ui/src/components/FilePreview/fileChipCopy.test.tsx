@@ -3,8 +3,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MarkdownRenderer } from '@desktop/features/rich-markdown/renderer/MarkdownRenderer';
 import { ChipEditableInput } from '@desktop/features/rich-markdown/editor/ChipEditableInput';
 import { filePathToChipHref } from '@desktop/utils/nodeChip/filePath';
+import { showToast } from '@desktop/utils/toast';
 
 const api = vi.hoisted(() => ({ getContentByPath: vi.fn() }));
+vi.mock('@desktop/utils/toast', () => ({ showToast: vi.fn() }));
 vi.mock('@desktop/utils/api', async (original) => ({
   ...(await original<typeof import('@desktop/utils/api')>()),
   filesApi: api,
@@ -94,6 +96,15 @@ it('never substitutes the label or internal ID for an unavailable file', async (
   expect(within(screen.getByRole('dialog')).queryByTitle('Copy path')).not.toBeInTheDocument();
   expect(writeText).not.toHaveBeenCalled();
   expect(api.getContentByPath).not.toHaveBeenCalled();
+});
+
+it('reports blocked clipboard access without showing a copied state', async () => {
+  const writeText = clipboard();
+  writeText.mockRejectedValue(new DOMException('Access denied', 'NotAllowedError'));
+  render(<MarkdownRenderer content={markdown(path)} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Copy path' }));
+  await waitFor(() => expect(showToast).toHaveBeenCalledWith('Could not copy to the clipboard.'));
+  expect(screen.queryByRole('button', { name: 'Copied' })).not.toBeInTheDocument();
 });
 
 it('copies the same message path before and after opening its preview, without copying an internal ID', async () => {
