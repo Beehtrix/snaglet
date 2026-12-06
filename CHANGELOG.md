@@ -7,9 +7,22 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Cancel buttons in the Embeddings maintenance view and the status bar popovers stop a running
+  workspace embedding backfill.
+
 ### Changed
 
 - Simplified the seeded **Onboarding** folder to six flat guides (`Welcome to Snaglet`, `Features`, `Using AI & Privacy`, `Where Your Data Lives`, `Keyboard Shortcuts`, and `Contributing`), consolidating the 20 feature docs into a single `Features` doc and streamlining Patty's setup into a short conversational intro.
+- The server keeps the local embedding model and OpenAI tokenizers out of memory until needed and
+  unloads them when idle, skips automatic embedding backfill at startup, and streams model
+  checksum checks instead of buffering the whole file.
+- Inline images in chat and Markdown load resized thumbnails while full-resolution previews open in
+  the image modal and viewer.
+- Long threads keep a bounded window of recent messages in memory, load tool run details only when
+  an activity row is expanded, and batch streaming text updates; the status bar and approval popups
+  poll only while work or pending prompts are active.
 - Workspace links and saved panes recognize only supported kinds; documents use `doc:` for scheme links; project links are unchanged. Upgrades refuse incompatible node or activity rows without changing stored data.
 - The Google model provider is now named **Gemini** in Providers, the model picker and first-run
   setup, so it is not mistaken for the Google Workspace integration. Agents and saved keys on it

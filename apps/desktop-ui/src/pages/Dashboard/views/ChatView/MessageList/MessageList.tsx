@@ -746,7 +746,14 @@ export const MessageList: FC<MessageListProps> = ({
       });
     }
 
-    return list.sort((x, y) => compareInstants(x.sortKey, y.sortKey));
+    for (let i = 1; i < list.length; i++) {
+      const prevRow = list[i - 1];
+      const currRow = list[i];
+      if (prevRow && currRow && compareInstants(prevRow.sortKey, currRow.sortKey) > 0) {
+        return list.sort((x, y) => compareInstants(x.sortKey, y.sortKey));
+      }
+    }
+    return list;
   }, [messages, activities, memoryExtractions]);
 
   const activeAnchorId = find?.messageId ?? seekAnchorId ?? focusAnchorId;

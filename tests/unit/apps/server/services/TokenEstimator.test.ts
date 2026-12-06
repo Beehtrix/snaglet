@@ -7,14 +7,29 @@
  * counts under o200k vs cl100k to prove encoding selection by model family.
  */
 
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import {
   estimateTokens,
   estimateMessageTokens,
   estimateSessionTokens,
+  forceTiktokenIdleUnloadForTests,
+  loadedTiktokenEncodingsForTests,
+  resetTokenEstimatorForTests,
 } from '@server/services/TokenEstimator';
 import type { ProviderMessage } from '@server/services/ProviderChatService';
 
 const UNICODE_SAMPLE = 'Tokenization differs across vocabularies — émojis 🎉 and ünïcödé too.';
+
+beforeEach(() => {
+  resetTokenEstimatorForTests();
+  delete process.env.SNAGLET_TIKTOKEN_IDLE_UNLOAD_MS;
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+  resetTokenEstimatorForTests();
+  delete process.env.SNAGLET_TIKTOKEN_IDLE_UNLOAD_MS;
+});
 
 describe('estimateTokens — strategy selection', () => {
   test('openai uses tiktoken o200k_base (exact golden counts)', () => {
@@ -146,5 +161,54 @@ describe('estimateSessionTokens', () => {
 
   test('omits system overhead when system prompt is undefined', () => {
     expect(estimateSessionTokens([], undefined, 'openai', 'gpt-4o')).toBe(0);
+  });
+});
+
+describe('TokenEstimator — lazy rank loading and idle unload', () => {
+  test('does not load tiktoken rank tables for heuristic providers or empty inputs', () => {
+    expect(loadedTiktokenEncodingsForTests()).toEqual([]);
+
+    expect(estimateTokens('hello world', 'anthropic', 'claude-sonnet-4-5')).toBe(4);
+    expect(estimateTokens('hello world', 'gemini', 'gemini-2.5-pro')).toBe(3);
+    expect(estimateTokens('hello world', 'copilot', 'claude-opus-4.5')).toBe(3);
+    expect(estimateTokens('', 'openai', 'gpt-4o')).toBe(0);
+
+    expect(loadedTiktokenEncodingsForTests()).toEqual([]);
+  });
+
+  test('lazy-loads only the requested encoding on first OpenAI estimate', () => {
+    expect(estimateTokens('hello world', 'openai', 'gpt-4o')).toBe(2);
+    expect(loadedTiktokenEncodingsForTests()).toEqual(['o200k_base']);
+
+    expect(estimateTokens(UNICODE_SAMPLE, 'openai', 'gpt-4')).toBe(24);
+    expect(loadedTiktokenEncodingsForTests()).toEqual(['o200k_base', 'cl100k_base']);
+  });
+
+  test('unloads tiktokenCache after SNAGLET_TIKTOKEN_IDLE_UNLOAD_MS and reloads on next use', async () => {
+    jest.useFakeTimers();
+    process.env.SNAGLET_TIKTOKEN_IDLE_UNLOAD_MS = '1000';
+
+    expect(estimateTokens('hello world', 'openai', 'gpt-4o')).toBe(2);
+    expect(loadedTiktokenEncodingsForTests()).toEqual(['o200k_base']);
+
+    await jest.advanceTimersByTimeAsync(999);
+    expect(loadedTiktokenEncodingsForTests()).toEqual(['o200k_base']);
+
+    await jest.advanceTimersByTimeAsync(1);
+    expect(loadedTiktokenEncodingsForTests()).toEqual([]);
+
+    expect(estimateTokens('hello world', 'openai', 'gpt-4o')).toBe(2);
+    expect(loadedTiktokenEncodingsForTests()).toEqual(['o200k_base']);
+  });
+
+  test('forceTiktokenIdleUnloadForTests drops cached encoders immediately', async () => {
+    expect(estimateTokens('hello world', 'openai', 'gpt-4o')).toBe(2);
+    expect(loadedTiktokenEncodingsForTests()).toEqual(['o200k_base']);
+
+    await forceTiktokenIdleUnloadForTests();
+    expect(loadedTiktokenEncodingsForTests()).toEqual([]);
+
+    expect(estimateTokens('hello world', 'openai', 'gpt-4o')).toBe(2);
+    expect(loadedTiktokenEncodingsForTests()).toEqual(['o200k_base']);
   });
 });

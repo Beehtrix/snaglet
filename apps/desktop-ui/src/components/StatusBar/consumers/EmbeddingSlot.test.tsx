@@ -1,14 +1,21 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { embeddingWorkState } from '@desktop/utils/embeddingWorkState';
+import { emitLibraryEvent } from '@desktop/utils/workspaceEvents';
 import { StatusBar } from '../StatusBar';
-import { StatusBarProvider } from '../StatusBarContext';
+import { StatusBarProvider, useStatusBarStore } from '../StatusBarContext';
 import { EmbeddingSlot } from './EmbeddingSlot';
 
-const apiMocks = vi.hoisted(() => ({ getMaintenanceStatus: vi.fn() }));
+const apiMocks = vi.hoisted(() => ({
+  getMaintenanceStatus: vi.fn(),
+  cancelMaintenanceJob: vi.fn(),
+}));
 
 vi.mock('@desktop/utils/api', () => ({
-  embeddingsApi: { getMaintenanceStatus: apiMocks.getMaintenanceStatus },
+  embeddingsApi: {
+    getMaintenanceStatus: apiMocks.getMaintenanceStatus,
+    cancelMaintenanceJob: apiMocks.cancelMaintenanceJob,
+  },
 }));
 
 const idleStatus = {
@@ -50,6 +57,7 @@ describe('EmbeddingSlot', () => {
     embeddingWorkState.finishEmbed('doc-1', 'doc');
     embeddingWorkState.finishEmbed('doc-1', 'task');
     await embeddingWorkState.refreshMaintenance();
+    vi.clearAllMocks();
   });
 
   afterEach(() => vi.clearAllMocks());
@@ -123,5 +131,102 @@ describe('EmbeddingSlot', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Embedding' }));
     await waitFor(() => expect(screen.getByText('Backfill')).toBeInTheDocument());
     expect(screen.getByText('1 error')).toBeInTheDocument();
+  });
+
+  it('stops polling and avoids StatusBar churn while idle', async () => {
+    vi.useFakeTimers();
+    try {
+      const storeListener = vi.fn();
+      const Observer = () => {
+        const store = useStatusBarStore();
+        store.subscribe(storeListener);
+        return null;
+      };
+      render(
+        <StatusBarProvider>
+          <Observer />
+          <EmbeddingSlot />
+          <StatusBar />
+        </StatusBarProvider>
+      );
+      await act(async () => {});
+      expect(apiMocks.getMaintenanceStatus).toHaveBeenCalledTimes(1);
+      const callsAfterMount = storeListener.mock.calls.length;
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(apiMocks.getMaintenanceStatus).toHaveBeenCalledTimes(1);
+      expect(storeListener).toHaveBeenCalledTimes(callsAfterMount);
+
+      // Event-driven refresh triggers on file embedding coverage changes without churning StatusBar.
+      act(() => emitLibraryEvent({ type: 'file-embedding-coverage-changed' }));
+      await act(async () => {});
+      expect(apiMocks.getMaintenanceStatus).toHaveBeenCalledTimes(2);
+      expect(storeListener).toHaveBeenCalledTimes(callsAfterMount);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('polls every 2s while maintenance is running and stops once it finishes', async () => {
+    vi.useFakeTimers();
+    try {
+      const running = {
+        ...idleStatus,
+        running: true,
+        operation: 'backfill' as const,
+        startedAt: new Date().toISOString(),
+        total: 10,
+        processed: 2,
+      };
+      apiMocks.getMaintenanceStatus.mockResolvedValue(running);
+
+      renderSlot();
+      await act(async () => {});
+      expect(apiMocks.getMaintenanceStatus).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      expect(apiMocks.getMaintenanceStatus).toHaveBeenCalledTimes(2);
+
+      apiMocks.getMaintenanceStatus.mockResolvedValue(idleStatus);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      expect(apiMocks.getMaintenanceStatus).toHaveBeenCalledTimes(3);
+
+      // Now idle again — no more 2s polling.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(apiMocks.getMaintenanceStatus).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('allows canceling a running maintenance job from the popover', async () => {
+    const running = {
+      ...idleStatus,
+      running: true,
+      jobId: 'job-1111111111111-aaaaaaaaa',
+      operation: 'backfill' as const,
+      startedAt: new Date().toISOString(),
+      total: 10,
+      processed: 2,
+    };
+    apiMocks.getMaintenanceStatus.mockResolvedValue(running);
+    apiMocks.cancelMaintenanceJob.mockResolvedValue({ ...running, cancelRequested: true });
+
+    renderSlot();
+    fireEvent.click(await screen.findByRole('button', { name: 'Embedding' }));
+    const cancelBtn = await screen.findByRole('button', { name: 'Cancel' });
+    fireEvent.click(cancelBtn);
+
+    await waitFor(() => expect(apiMocks.cancelMaintenanceJob).toHaveBeenCalledOnce());
+    expect(await screen.findByText('Stopping after current item…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Canceling…' })).toBeDisabled();
   });
 });

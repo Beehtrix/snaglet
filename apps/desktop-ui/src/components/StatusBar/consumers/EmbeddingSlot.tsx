@@ -1,19 +1,44 @@
 import { useEffect, useMemo, type FC } from 'react';
 import { Spinner } from '@desktop/components';
 import { useEmbeddingWork, embeddingWorkState } from '@desktop/utils/embeddingWorkState';
+import { onLibraryEvent } from '@desktop/utils/workspaceEvents';
 import { useStatusBarSlot } from '../StatusBarContext';
 import type { StatusBarSlot } from '../types';
 import { EmbeddingPopover } from './EmbeddingPopover';
 import styles from './EmbeddingSlot.module.scss';
 
+const ACTIVE_POLL_MS = 2000;
+
 export const EmbeddingSlot: FC = () => {
   const work = useEmbeddingWork();
+  const active = Boolean(work.maintenance?.running) || work.items.length > 0;
+
   useEffect(() => {
     void embeddingWorkState.refreshMaintenance();
-    const timer = window.setInterval(() => void embeddingWorkState.refreshMaintenance(), 2000);
-    return () => window.clearInterval(timer);
+    return onLibraryEvent((event) => {
+      if (event.type === 'file-embedding-coverage-changed') {
+        void embeddingWorkState.refreshMaintenance();
+      }
+    });
   }, []);
-  const active = Boolean(work.maintenance?.running) || work.items.length > 0;
+
+  // Poll only while maintenance or manual embeds are active; idle state stays quiet.
+  useEffect(() => {
+    if (!active) return;
+    let inflight = false;
+    const tick = async () => {
+      if (inflight) return;
+      inflight = true;
+      try {
+        await embeddingWorkState.refreshMaintenance();
+      } finally {
+        inflight = false;
+      }
+    };
+    const timer = window.setInterval(() => void tick(), ACTIVE_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [active]);
+
   const slot = useMemo<StatusBarSlot>(
     () => ({
       id: 'embeddings',

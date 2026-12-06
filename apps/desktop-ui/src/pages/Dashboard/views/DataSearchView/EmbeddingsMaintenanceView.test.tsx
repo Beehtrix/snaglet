@@ -5,6 +5,7 @@ const api = vi.hoisted(() => ({
   listMaintenanceModels: vi.fn(),
   getMaintenanceStatus: vi.fn(),
   startMaintenanceJob: vi.fn(),
+  cancelMaintenanceJob: vi.fn(),
   status: vi.fn(),
   semanticOverview: vi.fn(),
   setSemanticSearch: vi.fn(),
@@ -106,11 +107,56 @@ describe('simplified embeddings pane', () => {
     expect(button).toBeDisabled();
     expect(button.parentElement).toHaveAttribute('title', 'Nothing missing or stale');
   });
-  it('backfill all uses same progress state', async () => {
+  it('backfill all uses same progress state and shows Cancel backfill while running', async () => {
     api.getMaintenanceStatus.mockResolvedValue({ running: true, total: 9, processed: 3 });
     render(<EmbeddingsMaintenanceView />);
     expect(await screen.findByText('Backfilling 3 of 9')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Backfill all' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel backfill' })).toBeEnabled();
+  });
+
+  it('cancels a running backfill with loading state and refreshes status', async () => {
+    let resolveCancel: (value: {
+      running: boolean;
+      cancelRequested?: boolean;
+      total: number;
+      processed: number;
+    }) => void = () => {};
+    api.getMaintenanceStatus.mockResolvedValue({ running: true, total: 9, processed: 3 });
+    api.cancelMaintenanceJob.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCancel = resolve;
+        })
+    );
+    render(<EmbeddingsMaintenanceView />);
+    const cancelBtn = await screen.findByRole('button', { name: 'Cancel backfill' });
+    fireEvent.click(cancelBtn);
+
+    expect(api.cancelMaintenanceJob).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Canceling…' })).toBeDisabled();
+
+    api.getMaintenanceStatus.mockResolvedValue({
+      running: true,
+      cancelRequested: true,
+      total: 9,
+      processed: 3,
+    });
+    await act(async () => {
+      resolveCancel({ running: true, cancelRequested: true, total: 9, processed: 3 });
+    });
+    expect(await screen.findByText('Canceling backfill (3 of 9 processed)…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Canceling…' })).toBeDisabled();
+  });
+
+  it('shows an error alert if canceling backfill fails', async () => {
+    api.getMaintenanceStatus.mockResolvedValue({ running: true, total: 9, processed: 3 });
+    api.cancelMaintenanceJob.mockRejectedValueOnce(new Error('Cancel failed on server'));
+    render(<EmbeddingsMaintenanceView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel backfill' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cancel failed on server');
+    expect(screen.getByRole('button', { name: 'Cancel backfill' })).toBeEnabled();
   });
   it('updates the same overall bar from live polling coverage', async () => {
     render(<EmbeddingsMaintenanceView />);

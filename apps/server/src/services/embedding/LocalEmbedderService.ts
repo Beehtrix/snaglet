@@ -19,7 +19,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import { access, readFile, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { access, stat } from 'node:fs/promises';
 import * as ort from 'onnxruntime-node';
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { logger } from '@server/config/logger';
@@ -166,10 +167,18 @@ async function fileFingerprint(file: string): Promise<string | null> {
   }
 }
 
-async function sha256OfFile(file: string): Promise<string> {
-  return createHash('sha256')
-    .update(await readFile(file))
-    .digest('hex');
+function sha256OfFile(file: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const hash = createHash('sha256');
+    const stream = createReadStream(file);
+    stream.on('data', (chunk: Buffer | string) => {
+      hash.update(chunk);
+    });
+    stream.on('end', () => {
+      resolve(hash.digest('hex'));
+    });
+    stream.on('error', reject);
+  });
 }
 
 /** Hash the model once per fingerprint, whether or not the digest matched. */
@@ -382,46 +391,50 @@ async function embedBatch(kind: EmbedderTaskKind, texts: string[]): Promise<numb
   }
 
   // Every real embed call is "activity" — push the idle-unload deadline back
-  // out before we even resolve files, so a long-running batch never races
-  // its own idle timer mid-flight.
+  // out before we even resolve files, and again on completion so a long
+  // batch never races its own idle timer mid-flight.
   idleUnloader.touch();
-  const files = resolveFiles();
-  const [tokenizer, session] = await Promise.all([loadTokenizer(files), loadSession(files)]);
+  try {
+    const files = resolveFiles();
+    const [tokenizer, session] = await Promise.all([loadTokenizer(files), loadSession(files)]);
 
-  const vectors: number[][] = [];
-  for (let offset = 0; offset < texts.length; offset += DEFAULT_BATCH_SIZE) {
-    const slice = texts.slice(offset, offset + DEFAULT_BATCH_SIZE);
-    const encodings = slice.map((text) =>
-      tokenizer.encodeSingle(applyTaskPrefix(kind, text), LOCAL_EMBEDDER_MAX_SEQUENCE_TOKENS)
-    );
-    const { feeds, width, masks } = makeBatchTensors(
-      tokenizer.padTokenId,
-      encodings,
-      session.inputNames
-    );
-    const outputs = await session.run(feeds);
-    const output = outputs.last_hidden_state ?? outputs[session.outputNames[0]!];
-    if (!output) {
-      throw new Error(
-        `Embedder ONNX output missing. Available: ${Object.keys(outputs).join(', ')}`
+    const vectors: number[][] = [];
+    for (let offset = 0; offset < texts.length; offset += DEFAULT_BATCH_SIZE) {
+      const slice = texts.slice(offset, offset + DEFAULT_BATCH_SIZE);
+      const encodings = slice.map((text) =>
+        tokenizer.encodeSingle(applyTaskPrefix(kind, text), LOCAL_EMBEDDER_MAX_SEQUENCE_TOKENS)
       );
-    }
+      const { feeds, width, masks } = makeBatchTensors(
+        tokenizer.padTokenId,
+        encodings,
+        session.inputNames
+      );
+      const outputs = await session.run(feeds);
+      const output = outputs.last_hidden_state ?? outputs[session.outputNames[0]!];
+      if (!output) {
+        throw new Error(
+          `Embedder ONNX output missing. Available: ${Object.keys(outputs).join(', ')}`
+        );
+      }
 
-    const dims = output.dims.map(Number);
-    const hiddenSize = dims[2] ?? LOCAL_EMBEDDER_DIMENSIONS;
-    if (hiddenSize !== LOCAL_EMBEDDER_DIMENSIONS) {
-      throw new Error(
-        `Embedder produced hidden size ${hiddenSize}, expected ${LOCAL_EMBEDDER_DIMENSIONS}`
-      );
+      const dims = output.dims.map(Number);
+      const hiddenSize = dims[2] ?? LOCAL_EMBEDDER_DIMENSIONS;
+      if (hiddenSize !== LOCAL_EMBEDDER_DIMENSIONS) {
+        throw new Error(
+          `Embedder produced hidden size ${hiddenSize}, expected ${LOCAL_EMBEDDER_DIMENSIONS}`
+        );
+      }
+      const data = output.data as Float32Array;
+      for (let i = 0; i < slice.length; i += 1) {
+        const slab = data.subarray(i * width * hiddenSize, (i + 1) * width * hiddenSize);
+        const pooled = meanPool(slab as Float32Array, width, hiddenSize, masks[i]!);
+        vectors.push(l2Normalize(layerNorm(pooled)));
+      }
     }
-    const data = output.data as Float32Array;
-    for (let i = 0; i < slice.length; i += 1) {
-      const slab = data.subarray(i * width * hiddenSize, (i + 1) * width * hiddenSize);
-      const pooled = meanPool(slab as Float32Array, width, hiddenSize, masks[i]!);
-      vectors.push(l2Normalize(layerNorm(pooled)));
-    }
+    return vectors;
+  } finally {
+    if (sessionPromise) idleUnloader.touch();
   }
-  return vectors;
 }
 
 /** Embed content for ingest/indexing. Applies the `search_document: ` prefix. */

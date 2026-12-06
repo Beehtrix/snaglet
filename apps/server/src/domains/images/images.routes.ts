@@ -1,10 +1,13 @@
-import express, { Router, type RequestHandler } from 'express';
+import express, { Router, type RequestHandler, type Response } from 'express';
 import { Images } from '@snaglet/db/tables/images';
 import { Threads } from '@snaglet/db/tables/threads';
 import { getCurrentActor } from '@server/realtime/actorContext';
 import { renameRefusal } from '@server/utils/fsRefusal';
 import { asyncHandler } from '@server/middleware';
 import { sendCreated, sendOk } from '@server/utils/http';
+import { logger } from '@server/config/logger';
+import { LruByBytes } from '@server/utils/lruByBytes';
+import { createSlotLimiter } from '@server/utils/slotLimiter';
 import { ErrorCode, HTTP_STATUS } from '@snaglet/shared/types';
 import {
   AppError,
@@ -12,6 +15,7 @@ import {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_SIZE_LABEL,
   generateId,
+  getErrorMessage,
   imageNameProblem,
   imageSizeProblem,
 } from '@snaglet/shared/utils';
@@ -30,6 +34,103 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/gif',
   'image/svg+xml',
 ]);
+
+const RASTER_THUMBNAIL_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif',
+]);
+const THUMBNAIL_MAX_SIDE_PX = 800;
+const THUMBNAIL_MAX_DECODE_PIXELS = 100_000_000;
+const THUMBNAIL_WEBP_QUALITY = 80;
+const THUMBNAIL_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+const THUMBNAIL_CACHE_MAX_ENTRIES = 128;
+
+interface ThumbnailPayload {
+  data: Buffer;
+  mimeType: string;
+}
+
+const withThumbnailSlot = createSlotLimiter(2);
+const thumbnailCache = new LruByBytes<ThumbnailPayload>({
+  maxBytes: THUMBNAIL_CACHE_MAX_BYTES,
+  maxEntries: THUMBNAIL_CACHE_MAX_ENTRIES,
+  sizeOf: (entry) => entry.data.length,
+});
+
+function sendImagePayload(
+  res: Response,
+  payload: Buffer,
+  mimeType: string,
+  options: { sandboxSvg?: boolean } = {}
+): void {
+  res.setHeader('Content-Type', mimeType);
+  res.setHeader('Content-Length', String(payload.length));
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  if (options.sandboxSvg) {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (mimeType.toLowerCase() === 'image/svg+xml') {
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+      );
+    }
+  }
+  res.send(payload);
+}
+
+/**
+ * Downscale raster images to a chat-appropriate WebP thumbnail on demand.
+ * `sharp` is imported lazily so server boot never loads the native addon, and
+ * non-raster or unreadable images fall back safely to the stored payload.
+ */
+async function buildThumbnail(
+  imageId: string,
+  updatedAt: string,
+  payload: Buffer,
+  mimeType: string
+): Promise<ThumbnailPayload> {
+  if (!RASTER_THUMBNAIL_MIME_TYPES.has(mimeType.toLowerCase())) {
+    return { data: payload, mimeType };
+  }
+
+  const cacheKey = `${imageId}:${updatedAt}:${payload.length}`;
+  const cached = thumbnailCache.get(cacheKey);
+  if (cached) return cached;
+
+  return withThumbnailSlot(async () => {
+    const secondCheck = thumbnailCache.get(cacheKey);
+    if (secondCheck) return secondCheck;
+
+    try {
+      const { default: sharp } = await import('sharp');
+      const resized = await sharp(payload, {
+        failOn: 'none',
+        limitInputPixels: THUMBNAIL_MAX_DECODE_PIXELS,
+        autoOrient: true,
+      })
+        .resize({
+          width: THUMBNAIL_MAX_SIDE_PX,
+          height: THUMBNAIL_MAX_SIDE_PX,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .webp({ quality: THUMBNAIL_WEBP_QUALITY })
+        .toBuffer();
+
+      const entry: ThumbnailPayload = { data: resized, mimeType: 'image/webp' };
+      thumbnailCache.set(cacheKey, entry);
+      return entry;
+    } catch (err) {
+      logger.warn(
+        `[images] thumbnail resize failed for ${imageId} (${mimeType}), serving original: ${getErrorMessage(err)}`
+      );
+      return { data: payload, mimeType };
+    }
+  });
+}
 
 function toImageDto(row: {
   id: string;
@@ -147,10 +248,26 @@ router.get(
     }
 
     const payload = Buffer.isBuffer(image.data) ? image.data : Buffer.from(image.data);
-    res.setHeader('Content-Type', image.mimeType);
-    res.setHeader('Content-Length', String(payload.length));
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    res.send(payload);
+    sendImagePayload(res, payload, image.mimeType);
+  })
+);
+
+router.get(
+  '/:id/thumbnail',
+  asyncHandler(async (req, res) => {
+    const image = await Images.findImageById(req.params.id);
+    if (!image) {
+      throw new AppError('Image not found', ErrorCode.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
+    }
+
+    const payload = Buffer.isBuffer(image.data) ? image.data : Buffer.from(image.data);
+    const thumbnail = await buildThumbnail(
+      image.id,
+      image.updatedAt ?? '',
+      payload,
+      image.mimeType
+    );
+    sendImagePayload(res, thumbnail.data, thumbnail.mimeType, { sandboxSvg: true });
   })
 );
 

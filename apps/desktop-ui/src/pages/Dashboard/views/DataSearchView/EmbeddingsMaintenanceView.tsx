@@ -19,6 +19,7 @@ import {
   type WorkerStatusResponse,
 } from '@desktop/utils/api';
 import { getErrorMessage } from '@snaglet/shared/utils';
+import { embeddingWorkState } from '@desktop/utils/embeddingWorkState';
 import styles from './EmbeddingsMaintenanceView.module.scss';
 
 /** How often the table list is re-read while a table's index is building. */
@@ -40,6 +41,7 @@ export const EmbeddingsMaintenanceView: FC = () => {
   const [workers, setWorkers] = useState<WorkerStatusResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [canceling, setCanceling] = useState(false);
   const refresh = useCallback(async () => {
     try {
       const [models, job, policy] = await Promise.all([
@@ -49,6 +51,7 @@ export const EmbeddingsMaintenanceView: FC = () => {
       ]);
       setModel(models[0] ?? null);
       setStatus(job);
+      embeddingWorkState.setMaintenance(job);
       setWorkers(policy);
       setError(null);
     } catch (e) {
@@ -103,18 +106,33 @@ export const EmbeddingsMaintenanceView: FC = () => {
     if (!model || busy) return;
     setStarting(true);
     try {
-      setStatus(
-        await embeddingsApi.startMaintenanceJob({
-          operation: 'backfill',
-          modelId: model.id,
-          nodeType,
-        })
-      );
+      const next = await embeddingsApi.startMaintenanceJob({
+        operation: 'backfill',
+        modelId: model.id,
+        nodeType,
+      });
+      setStatus(next);
+      embeddingWorkState.setMaintenance(next);
       await refresh();
     } catch (e) {
       setError(getErrorMessage(e, 'Backfill failed'));
     } finally {
       setStarting(false);
+    }
+  };
+  const cancel = async () => {
+    if (!status?.running || canceling || status.cancelRequested) return;
+    setCanceling(true);
+    setError(null);
+    try {
+      const next = await embeddingsApi.cancelMaintenanceJob();
+      setStatus(next);
+      embeddingWorkState.setMaintenance(next);
+      await refresh();
+    } catch (e) {
+      setError(getErrorMessage(e, 'Could not cancel backfill'));
+    } finally {
+      setCanceling(false);
     }
   };
   return (
@@ -140,24 +158,44 @@ export const EmbeddingsMaintenanceView: FC = () => {
               {fresh.toLocaleString()} of {total.toLocaleString()} indexed
             </p>
           </div>
-          <span
-            title={
-              !pending
-                ? 'Everything is indexed and up to date'
-                : busy
-                  ? 'Backfill is already running'
-                  : undefined
-            }
-          >
-            <Button size="sm" disabled={!model || !pending || busy} onClick={() => void backfill()}>
-              Backfill all
-            </Button>
-          </span>
+          <div className={styles.headingActions}>
+            {status?.running && (
+              <Button
+                variant="neutral"
+                size="sm"
+                loading={canceling}
+                loadingText="Canceling…"
+                disabled={canceling || Boolean(status.cancelRequested)}
+                onClick={() => void cancel()}
+              >
+                {status.cancelRequested ? 'Canceling…' : 'Cancel backfill'}
+              </Button>
+            )}
+            <span
+              title={
+                !pending
+                  ? 'Everything is indexed and up to date'
+                  : busy
+                    ? 'Backfill is already running'
+                    : undefined
+              }
+            >
+              <Button
+                size="sm"
+                disabled={!model || !pending || busy}
+                onClick={() => void backfill()}
+              >
+                Backfill all
+              </Button>
+            </span>
+          </div>
         </div>
         <progress aria-label="Overall indexing progress" max={Math.max(total, 1)} value={fresh} />
         <p className={styles.detail} aria-live="polite">
           {status?.running
-            ? `Backfilling ${status.processed} of ${status.total}${status.failed ? ` · ${status.failed} failed` : ''}`
+            ? status.cancelRequested
+              ? `Canceling backfill (${status.processed} of ${status.total} processed)…`
+              : `Backfilling ${status.processed} of ${status.total}${status.failed ? ` · ${status.failed} failed` : ''}`
             : pending
               ? `${pending.toLocaleString()} missing or stale. Backfill also works while workers are off.`
               : 'Everything is indexed and up to date.'}
