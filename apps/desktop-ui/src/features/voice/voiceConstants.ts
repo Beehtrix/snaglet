@@ -13,6 +13,9 @@ export const VOICE_C2S = {
   playbackDone: 'voice:playback:done',
   bargein: 'voice:bargein',
   sessionStop: 'voice:session:stop',
+  // Per-utterance recipient changes. The server may ignore it; the
+  // authoritative selection rides voice:session:start.targetAgentIds.
+  targetsSet: 'voice:targets:set',
   // Live sync of the composer's attached image ids so a voice-dictated message
   // carries the user's attachments; the initial set also rides
   // voice:session:start.attachmentImageIds. The server appends the same

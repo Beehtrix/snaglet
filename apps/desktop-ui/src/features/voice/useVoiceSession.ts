@@ -38,6 +38,7 @@ import type {
   VoiceSessionEndedPayload,
   VoiceSessionStartPayload,
   VoiceSessionStartedPayload,
+  VoiceTargetsSetPayload,
   VoiceTtsChunkPayload,
   VoiceTtsEndPayload,
 } from './voiceTypes';
@@ -73,6 +74,9 @@ interface UseVoiceSessionOptions {
    */
   dictate?: boolean;
   speak?: boolean;
+  /** Pill selection (provider-owned). Rides voice:session:start and, on change
+   *  while active, the optional voice:targets:set frame. */
+  targetAgentIds?: string[];
   /** Composer image attachments (provider-owned, mirrored from the composer).
    *  Rides voice:session:start and, on change while active, voice:attachments:set,
    *  so a voice-dictated message carries the user's attachments. */
@@ -168,6 +172,7 @@ export function useVoiceSession(
   speakOptRef.current = opts.speak;
   const effectiveDictate = opts.dictate ?? true;
   const effectiveSpeak = opts.speak ?? true;
+  const targetsRef = useRef<string[]>(opts.targetAgentIds ?? []);
   const attachmentsRef = useRef<string[]>(opts.attachmentImageIds ?? []);
   const onFinalRef = useRef(opts.onFinal);
   onFinalRef.current = opts.onFinal;
@@ -616,6 +621,7 @@ export function useVoiceSession(
     // the voice:final handler + the re-handshake effect below.
     sessionDictateRef.current = dictateOptRef.current ?? true;
     sessionSpeakRef.current = speakOptRef.current ?? true;
+    const targets = targetsRef.current;
     const attachments = attachmentsRef.current;
     const requestId = newRequestId();
     pendingStartRef.current = requestId;
@@ -625,10 +631,11 @@ export function useVoiceSession(
         threadId,
         mode: modeRef.current,
         requestId,
-        // Omit when the caller never passed them, like attachmentImageIds
-        // below; the server treats an absent flag as `true`.
+        // Omit when the caller never passed them, like targetAgentIds and
+        // attachmentImageIds below; the server treats an absent flag as `true`.
         ...(dictateOptRef.current !== undefined ? { dictate: dictateOptRef.current } : {}),
         ...(speakOptRef.current !== undefined ? { speak: speakOptRef.current } : {}),
+        ...(targets.length ? { targetAgentIds: targets } : {}),
         ...(attachments.length ? { attachmentImageIds: attachments } : {}),
       } satisfies VoiceSessionStartPayload,
     });
@@ -741,7 +748,24 @@ export function useVoiceSession(
     }
   }, [send]);
 
-  // Live attachment sync (also carried on session:start). Keeps the server's pending-attachment set current so a
+  // Live pill re-targeting (optional frame; also carried on session:start).
+  const targetsKey = (opts.targetAgentIds ?? []).join(',');
+  useEffect(() => {
+    targetsRef.current = targetsKey ? targetsKey.split(',') : [];
+    const sid = voiceSessionIdRef.current;
+    if (sid) {
+      send({
+        type: VOICE_C2S.targetsSet,
+        payload: {
+          voiceSessionId: sid,
+          targetAgentIds: targetsRef.current,
+        } satisfies VoiceTargetsSetPayload,
+      });
+    }
+  }, [targetsKey, send]);
+
+  // Live attachment sync (same shape as pill re-targeting; also carried on
+  // session:start). Keeps the server's pending-attachment set current so a
   // voice-dictated message includes whatever is attached at dispatch time —
   // including images added mid-utterance.
   const attachmentsKey = (opts.attachmentImageIds ?? []).join(',');

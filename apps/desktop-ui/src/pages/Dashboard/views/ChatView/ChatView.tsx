@@ -34,6 +34,7 @@ import {
   useHelperStop,
 } from './Subagents';
 import {
+  AgentPillsRow,
   VoiceComposerDock,
   VoiceModeToggle,
   VoiceSessionProvider,
@@ -320,7 +321,12 @@ export const ChatView: FC<ChatViewProps> = ({
   }
 
   return (
-    <VoiceSessionProvider threadId={threadId}>
+    <VoiceSessionProvider
+      threadId={threadId}
+      messages={messages}
+      participantAgentIds={participantAgentIds}
+      agentNameById={agentNameById}
+    >
       <div
         ref={shellRef}
         className={[
@@ -469,6 +475,7 @@ export const ChatView: FC<ChatViewProps> = ({
                 />
               ))}
               <CursorApprovalPrompts />
+              <AgentPillsRow />
               <VoiceComposerDock />
               <SubagentStrip subagents={subagents} onOpen={openHelperThread ?? undefined} />
               <VisionSessionProvider threadId={threadId}>

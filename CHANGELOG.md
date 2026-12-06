@@ -22,9 +22,9 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Removed the **To:** agent chips above the composer in a thread with several agents. A typed
-  message is sent as written: mention an agent with `@`, or **Who replies** decides. Voice mode
-  addresses the agent who spoke last.
+- The **To:** agent chips above the composer in a thread with several agents show only in voice
+  mode and address only what voice mode hears. A typed message is sent as written: mention an
+  agent with `@`, or **Who replies** decides.
 - An agent's popover above the composer opens on its context use (click it for the token
   breakdown) with **Compact**, then **Provider** and **Model** dropdowns that save as soon as a
   model is picked, then one line for the summary model. **More settings** opens a second page

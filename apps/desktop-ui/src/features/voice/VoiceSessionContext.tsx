@@ -1,5 +1,5 @@
 // VoiceSessionProvider — composes the voice session (useVoiceSession) with the
-// thread's dispatch mode, and shares them
+// thread's dispatch mode and the voice target selection, and shares them
 // via context so the composer's Dictation and Voice-mode buttons and the voice
 // dock read one source of truth. Follows the UI convention of context (no
 // Redux/Zustand).
@@ -16,6 +16,7 @@ import {
 import { useVoiceSession, type VoiceSessionApi } from './useVoiceSession';
 import { useThreadDispatchMode, type DispatchMode } from './useThreadDispatchMode';
 import { subscribeVoiceAttachmentIds, getVoiceAttachmentIds } from './voiceAttachmentsBus';
+import { useVoiceTargets, type VoiceTargets, type VoiceTargetsInput } from './useVoiceTargets';
 import { snagletHomeApi, type VoiceModelState } from '@desktop/utils/api';
 import { getErrorMessage } from '@snaglet/shared/utils';
 
@@ -35,6 +36,8 @@ export interface VoiceSessionContextValue {
    */
   dictateOn: boolean;
   speakOn: boolean;
+  /** Who a spoken message is addressed to (the "To:" pills). */
+  targets: VoiceTargets;
   /** Voice permitted for this routing mode. All current routing modes support voice. */
   dispatchAllowed: boolean;
   /** Reason voice is blocked (for the toggle tooltip), or null when allowed. */
@@ -71,12 +74,18 @@ function modeReadyFromStatus(state: VoiceModelState, kind: 'dictate' | 'speak'):
   return cap ? cap.ready : state.state === 'ready';
 }
 
-export interface VoiceSessionProviderProps {
-  threadId: string;
+export interface VoiceSessionProviderProps extends VoiceTargetsInput {
   children: ReactNode;
 }
 
-export function VoiceSessionProvider({ threadId, children }: VoiceSessionProviderProps) {
+export function VoiceSessionProvider({
+  threadId,
+  messages,
+  participantAgentIds,
+  agentNameById,
+  children,
+}: VoiceSessionProviderProps) {
+  const targets = useVoiceTargets({ threadId, messages, participantAgentIds, agentNameById });
   const dispatchMode = useThreadDispatchMode(threadId);
   // Routing controls which agents run, not whether voice is available. The
   // server's per-thread voice floor still serializes generation/playback so
@@ -138,6 +147,7 @@ export function VoiceSessionProvider({ threadId, children }: VoiceSessionProvide
     mode: 'open',
     dictate: effectiveDictate,
     speak: effectiveSpeak,
+    targetAgentIds: targets.selectedAgentIds,
     attachmentImageIds,
     onEnded: handleEnded,
   });
@@ -277,6 +287,7 @@ export function VoiceSessionProvider({ threadId, children }: VoiceSessionProvide
       isOn,
       dictateOn,
       speakOn,
+      targets,
       dispatchAllowed,
       blockedReason,
       toggleDictate,
@@ -290,6 +301,7 @@ export function VoiceSessionProvider({ threadId, children }: VoiceSessionProvide
       isOn,
       dictateOn,
       speakOn,
+      targets,
       dispatchAllowed,
       blockedReason,
       toggleDictate,

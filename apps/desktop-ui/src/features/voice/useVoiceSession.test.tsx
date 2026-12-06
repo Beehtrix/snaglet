@@ -192,6 +192,23 @@ describe('useVoiceSession — lifecycle', () => {
     );
     expect(result.current.phase).toBe('off');
   });
+
+  it('carries selected pill targets on session:start', () => {
+    const h = makeHarness();
+    const { result } = renderHook(() =>
+      useVoiceSession(THREAD, { deps: h.deps, targetAgentIds: ['a1', 'a2'] })
+    );
+    act(() => result.current.start());
+    expect(wsHolder.send).toHaveBeenCalledWith({
+      type: 'voice:session:start',
+      payload: {
+        threadId: THREAD,
+        mode: 'ptt',
+        requestId: expect.any(String),
+        targetAgentIds: ['a1', 'a2'],
+      },
+    });
+  });
 });
 
 describe('useVoiceSession — composer attachments', () => {

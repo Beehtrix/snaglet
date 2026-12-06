@@ -74,9 +74,24 @@ function renderProvider() {
   return render(providerTree());
 }
 
+const MESSAGES = [
+  { role: 'assistant', agentId: 'agent-1' },
+  { role: 'assistant', agentId: 'agent-2' },
+];
+const PARTICIPANTS = ['agent-1', 'agent-2'];
+const NAMES = new Map([
+  ['agent-1', 'One'],
+  ['agent-2', 'Two'],
+]);
+
 function providerTree() {
   return (
-    <VoiceSessionProvider threadId="thread-1">
+    <VoiceSessionProvider
+      threadId="thread-1"
+      messages={MESSAGES}
+      participantAgentIds={PARTICIPANTS}
+      agentNameById={NAMES}
+    >
       <ContextProbe />
     </VoiceSessionProvider>
   );
@@ -113,6 +128,29 @@ describe('VoiceSessionProvider dispatch routing', () => {
       expect(mocks.start).toHaveBeenCalledOnce();
     }
   );
+
+  it('targets the last agent who spoke by default, in broadcast mode too', () => {
+    mocks.dispatchMode = 'all';
+    renderProvider();
+
+    expect(contextValue?.targets.selectedAgentIds).toEqual(['agent-2']);
+    expect(mocks.useVoiceSession).toHaveBeenLastCalledWith(
+      'thread-1',
+      expect.objectContaining({ targetAgentIds: ['agent-2'] })
+    );
+  });
+
+  it('passes a changed selection to the voice session', () => {
+    mocks.dispatchMode = 'mentioned';
+    renderProvider();
+
+    act(() => contextValue?.targets.toggleAgent('agent-1'));
+
+    expect(mocks.useVoiceSession).toHaveBeenLastCalledWith(
+      'thread-1',
+      expect.objectContaining({ targetAgentIds: ['agent-2', 'agent-1'] })
+    );
+  });
 
   it('fails closed for an unknown routing mode', () => {
     mocks.dispatchMode = 'unsupported';
