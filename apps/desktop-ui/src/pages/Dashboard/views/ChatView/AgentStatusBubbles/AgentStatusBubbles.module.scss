@@ -40,9 +40,6 @@
   &[data-status='tool_running'] {
     background: var(--color-warning);
   }
-  &[data-status='compacting'] {
-    background: var(--color-primary, var(--color-primary));
-  }
   &[data-status='queued'] {
     background: var(--color-primary);
   }
