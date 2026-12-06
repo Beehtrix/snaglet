@@ -12,19 +12,28 @@ const ACTIVE_POLL_MS = 2000;
 export const EmbeddingSlot: FC = () => {
   const work = useEmbeddingWork();
   const active = Boolean(work.maintenance?.running) || work.items.length > 0;
+  const pollMaintenance =
+    Boolean(work.maintenance?.running) || work.items.some((item) => item.nodeType !== 'project');
 
   useEffect(() => {
     void embeddingWorkState.refreshMaintenance();
     return onLibraryEvent((event) => {
-      if (event.type === 'file-embedding-coverage-changed') {
+      if (event.type === 'file-indexing-status-changed') {
+        const { projectId, runtime } = event;
+        if (runtime.activeExclusiveOp === 'backfill' || runtime.op === 'embedding') {
+          embeddingWorkState.startEmbed(projectId, 'project', 'project folder');
+        } else {
+          embeddingWorkState.finishEmbed(projectId, 'project');
+        }
+      } else if (event.type === 'file-embedding-coverage-changed') {
         void embeddingWorkState.refreshMaintenance();
       }
     });
   }, []);
 
-  // Poll only while maintenance or manual embeds are active; idle state stays quiet.
+  // Project activity arrives through lifecycle events rather than maintenance polling.
   useEffect(() => {
-    if (!active) return;
+    if (!pollMaintenance) return;
     let inflight = false;
     const tick = async () => {
       if (inflight) return;
@@ -37,7 +46,7 @@ export const EmbeddingSlot: FC = () => {
     };
     const timer = window.setInterval(() => void tick(), ACTIVE_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [active]);
+  }, [pollMaintenance]);
 
   const slot = useMemo<StatusBarSlot>(
     () => ({

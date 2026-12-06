@@ -31,6 +31,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Project-folder embedding backfills activate the status bar indicator through scanning and embedding,
+  and clear it when they finish, are canceled or fail.
 - Workspace embedding backfills appear across open tabs and can be canceled from the Workers
   controls. Cancel errors stay visible while the job runs.
 - Paging long threads preserves scroll position and restores activity details for messages brought
