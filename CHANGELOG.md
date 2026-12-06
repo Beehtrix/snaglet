@@ -17,6 +17,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Streaming voice replies keep their message ID association when persistence finishes before
+  the first audio frame, so playback and interruption tracking resolve the saved message.
 - Re-reading a file in a later message preserves earlier runs during duplicate-read cleanup,
   improving prompt cache reuse. OpenAI API requests use the supported output-token limit, and
   GPT-6 Luna tool calls use the reasoning setting required by Chat Completions.
