@@ -6,13 +6,13 @@ which teammates can't read. Knowledge to share belongs in a doc.
 ## Using it
 
 - On every wake, Snaglet hands the agent up to five memories that match the incoming message.
-- Facts about you that an agent picks up are proposals until you keep them. Patty looks for useful
+- Facts about you that an agent picks up at compaction are saved straight away. Patty looks for useful
   facts about how you work in any conversation, not just onboarding. If she spots a connection you
   haven’t confirmed, she should check with you before treating it as fact.
 - Agent page → **Memories** lists every memory the agent holds, newest first, with its thread.
 - An agent's avatar above the composer → **Memories** lists what it remembered in this thread,
-  proposals about you first: ✓ keeps one (marked **About you**, recallable in the thread), ✕
-  removes it. **Export all memories** saves all of the agent's memories as a Markdown file.
+  with facts about you marked **About you**. **Export all memories** saves all of the agent's
+  memories as a Markdown file.
 - Deleting a memory (its trash button) can't be undone.
 
 ### Summaries and compaction
@@ -58,7 +58,8 @@ Paths are relative to `apps/server/src/services/` unless they start with `apps/`
 ### Extraction
 
 - After a summary or fold, a second utility-model call reads the same span and saves at most three
-  memories (`summary/memoryExtraction.ts`). Facts about the person become proposals.
+  memories (`summary/memoryExtraction.ts`). Facts about the person are saved for that person,
+  marked **About you**, with no approval step.
 - Keys are dotted paths from general to specific, kebab-case inside a segment
   (`user.preferences.reply-tone`), at any depth; the `memory` tool and extraction share the rule
   in `memoryKey.ts`. An extracted key with no dot gets its kind as the first segment. Saves upsert
