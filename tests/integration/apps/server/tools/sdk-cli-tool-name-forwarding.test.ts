@@ -11,7 +11,7 @@ interface CapturedRequest {
   body: Record<string, unknown>;
 }
 
-describe('SDK and CLI tool-id compatibility', () => {
+describe('SDK and CLI tool name forwarding', () => {
   let server: http.Server;
   let serverUrl: string;
   let received: CapturedRequest[] = [];
@@ -75,9 +75,9 @@ describe('SDK and CLI tool-id compatibility', () => {
   async function runCliProxyCalls(): Promise<unknown> {
     const source = `
       const { tools } = await import(${JSON.stringify(cliRuntimeUrl)});
-      const canonical = await tools.search({ query: 'roadmap', kind: 'workspace' });
-      const legacy = await tools.workspace_search({ query: 'roadmap' });
-      console.log(JSON.stringify({ canonical, legacy }));
+      const search = await tools.search({ query: 'roadmap', kind: 'workspace' });
+      const doc = await tools.doc({ op: 'get', id: 'doc-1' });
+      console.log(JSON.stringify({ search, doc }));
     `;
     return new Promise((resolve, reject) => {
       execFile(
@@ -98,10 +98,10 @@ describe('SDK and CLI tool-id compatibility', () => {
     });
   }
 
-  it('CLI tools.<name> forwards canonical and legacy ids unchanged for server resolution', async () => {
+  it('CLI tools.<name> forwards the tool name and input unchanged', async () => {
     await expect(runCliProxyCalls()).resolves.toEqual({
-      canonical: { accepted: 'search' },
-      legacy: { accepted: 'workspace_search' },
+      search: { accepted: 'search' },
+      doc: { accepted: 'doc' },
     });
 
     expect(received).toEqual([
@@ -115,25 +115,26 @@ describe('SDK and CLI tool-id compatibility', () => {
       {
         url: '/api/tools/execute',
         body: {
-          name: 'workspace_search',
-          input: { query: 'roadmap' },
+          name: 'doc',
+          input: { op: 'get', id: 'doc-1' },
         },
       },
     ]);
   });
 
-  it('snaglet.tools.execute retains intentional old-id compatibility', async () => {
-    const result = await snaglet.tools.execute('memory_store', {
-      content: 'legacy note',
+  it('snaglet.tools.execute forwards the tool name and input unchanged', async () => {
+    const result = await snaglet.tools.execute('memory', {
+      op: 'create',
+      content: 'a note',
     });
 
-    expect(JSON.parse(result.output)).toEqual({ accepted: 'memory_store' });
+    expect(JSON.parse(result.output)).toEqual({ accepted: 'memory' });
     expect(received).toEqual([
       {
         url: '/api/tools/execute',
         body: {
-          name: 'memory_store',
-          input: { content: 'legacy note' },
+          name: 'memory',
+          input: { op: 'create', content: 'a note' },
           agent_id: 'agent-sdk-compat',
         },
       },

@@ -57,6 +57,7 @@ const EMPTY_NODE_INDEX: Map<string, LibraryTreeChild> = new Map();
 
 interface ContainerViewProps {
   container: ContainerTreeNode;
+  propertiesRequestId?: number;
   /**
    * Fires when the user clicks any non-folder node (doc, thread,
    * project-root container, orphan project). The parent swaps the pane's
@@ -93,6 +94,7 @@ interface ContainerViewProps {
  */
 const ContainerView: FC<ContainerViewProps> = ({
   container,
+  propertiesRequestId,
   onOpenNode,
   hideOverview = false,
   onOpenTable,
@@ -475,6 +477,7 @@ const ContainerView: FC<ContainerViewProps> = ({
     <PropertiesPanel
       ariaLabel={isProject ? 'Project properties' : 'Container properties'}
       panel={propertiesPanel}
+      openRequestId={propertiesRequestId}
     >
       {shell}
     </PropertiesPanel>

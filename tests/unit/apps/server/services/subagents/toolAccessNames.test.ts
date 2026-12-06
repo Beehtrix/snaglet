@@ -1,14 +1,12 @@
 /**
  * Subagent narrowing reads entries the way the permission engine does: a
- * tool's id, its display name (exactly on the allow side, in
- * any case on the deny side), and an old id through the alias map with its
- * pins. Every case also holds the safety rule: a helper never ends up with
+ * tool's id and its display name (exactly on the allow side, in any case on
+ * the deny side). Every case also holds the safety rule: a helper never ends up with
  * more than its orchestrator has, and anything unprovable narrows.
  */
 import { describe, expect, it } from '@jest/globals';
 import {
   accessAllowsTool,
-  EMPTY_TOOL_NAME_CATALOG,
   helperMcpLimit,
   helperToolAccess,
   narrowToolAccess,
@@ -116,75 +114,17 @@ describe('narrowing by display name', () => {
   });
 });
 
-describe('narrowing by old id (alias map, with pins)', () => {
-  it('a helper listing an old id gets only that op of a tool-wide orchestrator entry', () => {
-    const narrowed = narrowToolAccess(
-      allow(['google_gmail', 'doc']),
-      allow(['google_gmail_search']),
-      CATALOG
-    );
-    expect(narrowed.allowList).toEqual(['google_gmail_search']);
-    const options = { activeToolIds: CATALOG.activeToolIds };
-    expect(
-      evaluateToolPermission(narrowed, 'google_gmail', { operation: 'search' }, options).decision
-    ).toBe('allow');
-    expect(
-      evaluateToolPermission(narrowed, 'google_gmail', { operation: 'send' }, options).decision
-    ).not.toBe('allow');
-  });
-
-  it('an orchestrator old id stays pinned when the helper lists the whole tool', () => {
-    const narrowed = narrowToolAccess(allow(['get_doc']), allow(['doc']), CATALOG);
-    expect(narrowed.allowList).toEqual(['get_doc']);
-  });
-
-  it('two different ops of one tool keep neither (cannot prove either is within the other)', () => {
-    const narrowed = narrowToolAccess(
-      allow(['google_gmail_send']),
-      allow(['google_gmail_search']),
-      CATALOG
-    );
-    expect(narrowed.allowList).toEqual([]);
-  });
-
-  it('the same old id on both sides is kept', () => {
-    expect(narrowToolAccess(allow(['get_doc']), allow(['get_doc']), CATALOG).allowList).toEqual([
-      'get_doc',
-    ]);
-  });
-
-  it('an op-scoped orchestrator deny does not remove the whole tool from the list', () => {
-    const narrowed = narrowToolAccess(
-      deny(['memory_forget']),
-      allow(['memory', 'search']),
-      CATALOG
-    );
-    expect(narrowed.allowList).toEqual(['memory', 'search']);
-    expect(narrowed.denyList).toEqual(['memory_forget']);
-  });
-
-  it('reads old ids through the static alias map even with no catalog', () => {
-    expect(
-      narrowToolAccess(
-        allow(['google_gmail']),
-        allow(['google_gmail_search']),
-        EMPTY_TOOL_NAME_CATALOG
-      ).allowList
-    ).toEqual(['google_gmail_search']);
-  });
-});
-
 describe('never wider than the orchestrator', () => {
   const bases: ToolAccessConfig[] = [
-    allow(['Fetch URL', 'shell(git:*)', 'get_doc']),
+    allow(['Fetch URL', 'shell(git:*)', 'doc']),
     allow(['search'], ['web_fetch']),
-    deny(['SHELL', 'memory_forget']),
+    deny(['SHELL', 'memory']),
     ALL,
   ];
   const owns: ToolAccessConfig[] = [
     allow(['web_fetch', 'shell', 'doc', 'git']),
     allow(['Shell', 'Fetch URL', 'search']),
-    allow(['google_gmail_search', 'delete_doc']),
+    allow(['google_gmail', 'doc']),
   ];
 
   it('every tool a narrowed helper sees, its orchestrator and its own list both allow', () => {
@@ -211,15 +151,9 @@ describe('the start-time check', () => {
     ).toEqual(['web_fetch']);
   });
 
-  it('refuses a listed tool only a pinned old id of the orchestrator could allow differently', () => {
-    expect(() =>
-      helperToolAccess(allow(['google_gmail_send']), ['google_gmail_search'], { catalog: CATALOG })
-    ).toThrow(SubagentError);
-  });
-
-  it('drops a helper-denied tool named by display name or old id', () => {
+  it('drops a helper-denied tool named by display name or id', () => {
     expect(
-      helperToolAccess(ALL, ['Subagent', 'memory_save', 'search'], { catalog: CATALOG })
+      helperToolAccess(ALL, ['Subagent', 'memory', 'search'], { catalog: CATALOG })
         .toolAccessAllowList
     ).toEqual(['search']);
   });
@@ -272,34 +206,5 @@ describe('whether the orchestrator already has a tool (grant target)', () => {
   it('reads a display name on either side', () => {
     expect(accessAllowsTool(allow(['Fetch URL']), 'web_fetch', CATALOG)).toBe(true);
     expect(accessAllowsTool(deny(['fetch url']), 'web_fetch', CATALOG)).toBe(false);
-  });
-
-  it('an old id that allows one op is not the whole tool', () => {
-    expect(accessAllowsTool(allow(['google_gmail_search']), 'google_gmail', CATALOG)).toBe(false);
-    expect(accessAllowsTool(deny(['memory_forget']), 'memory', CATALOG)).toBe(true);
-  });
-});
-
-describe('doc history family narrowing', () => {
-  it('retains a single history op within the family in either intersection order', () => {
-    expect(
-      narrowToolAccess(allow(['doc_history']), allow(['snapshot_doc']), CATALOG).allowList
-    ).toEqual(['snapshot_doc']);
-    expect(
-      narrowToolAccess(allow(['snapshot_doc']), allow(['doc_history']), CATALOG).allowList
-    ).toEqual(['snapshot_doc']);
-  });
-  it('never widens a history grant to all doc operations', () => {
-    expect(narrowToolAccess(allow(['doc_history']), allow(['doc']), CATALOG).allowList).toEqual([
-      'doc_history',
-    ]);
-    expect(
-      narrowToolAccess(allow(['doc_history']), allow(['delete_doc']), CATALOG).allowList
-    ).toEqual([]);
-  });
-  it('keeps non-history doc access when history is denied', () => {
-    const result = narrowToolAccess(deny(['doc_history']), allow(['doc']), CATALOG);
-    expect(result.allowList).toEqual(['doc']);
-    expect(result.denyList).toContain('doc_history');
   });
 });

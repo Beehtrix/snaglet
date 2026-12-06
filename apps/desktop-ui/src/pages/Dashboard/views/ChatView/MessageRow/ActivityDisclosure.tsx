@@ -11,9 +11,11 @@ import {
 } from 'react';
 import { setActiveDragChip, writeChipDragData } from '@desktop/utils/nodeChip/payload';
 import { shortRunId } from '@desktop/utils/nodeChip/runChip';
-import { canonicalToolName, readToolOp, resolveToolId } from '@snaglet/shared/utils';
+import { threadsApi } from '@desktop/utils/api/threads';
+import { byCreatedAt } from '@desktop/utils/chronology';
+import { getErrorMessage, readToolOp } from '@snaglet/shared/utils';
 import type { ActivityStep, RunActivity } from '../hooks/types';
-import { activityStepsSignature } from '../hooks/chatStreamHelpers';
+import { activityStepsSignature, groupActivityRows } from '../hooks/chatStreamHelpers';
 import styles from './MessageRow.module.scss';
 
 const ACTIVITY_NEAR_BOTTOM_PX = 16;
@@ -66,6 +68,7 @@ function groupActivitySteps(steps: ActivityStep[]): ActivityRenderItem[] {
  */
 export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agentName }) => {
   const isLive = activity.status === 'live';
+  const wasLiveRef = useRef(isLive);
   const [open, setOpen] = useState(isLive);
   // While the run is live, `now` ticks every second so the duration shows total
   // elapsed time; once it completes the duration is finishedAt - startedAt.
@@ -78,6 +81,65 @@ export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agen
   const userToggledRef = useRef(false);
   const activityBodyRef = useRef<HTMLDivElement>(null);
   const activityAutoFollowRef = useRef(true);
+  const needsLazyFetch =
+    activity.detailsLoaded === false && activity.steps.some((s) => s.kind !== 'note');
+  const [fetchedSteps, setFetchedSteps] = useState<ActivityStep[] | null>(null);
+  const [loadingSteps, setLoadingSteps] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchNonce, setFetchNonce] = useState(0);
+
+  useEffect(() => {
+    if (!open) {
+      setFetchedSteps(null);
+      setLoadingSteps(false);
+      setFetchError(null);
+      return;
+    }
+    if (!needsLazyFetch) {
+      setFetchedSteps(null);
+      setLoadingSteps(false);
+      setFetchError(null);
+      return;
+    }
+    if (!isLive && wasLiveRef.current && !userToggledRef.current) return;
+    if (fetchedSteps !== null) return;
+    if (!activity.threadId || !activity.runId) return;
+
+    let canceled = false;
+    setLoadingSteps(true);
+    setFetchError(null);
+    threadsApi
+      .getRunActivity(activity.threadId, activity.runId)
+      .then((rows) => {
+        if (canceled) return;
+        const loaded =
+          groupActivityRows(rows).get(activity.runId)?.steps ??
+          activity.steps.filter((s) => s.kind !== 'note');
+        const notes = activity.steps.filter((s) => s.kind === 'note');
+        const merged = notes.length > 0 ? [...loaded, ...notes].sort(byCreatedAt) : loaded;
+        setFetchedSteps(merged);
+      })
+      .catch((err: unknown) => {
+        if (canceled) return;
+        setFetchError(getErrorMessage(err));
+      })
+      .finally(() => {
+        if (!canceled) setLoadingSteps(false);
+      });
+
+    return () => {
+      canceled = true;
+    };
+  }, [
+    open,
+    isLive,
+    needsLazyFetch,
+    fetchedSteps,
+    fetchNonce,
+    activity.threadId,
+    activity.runId,
+    activity.steps,
+  ]);
 
   const isActivityNearBottom = useCallback((el: HTMLDivElement) => {
     return el.scrollHeight - el.scrollTop - el.clientHeight <= ACTIVITY_NEAR_BOTTOM_PX;
@@ -107,7 +169,6 @@ export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agen
   // has already chosen an open/closed state for this run. Track previous
   // isLive in a ref so we only fire on the live->complete edge, not on
   // every render where isLive is false.
-  const wasLiveRef = useRef(isLive);
   useEffect(() => {
     if (wasLiveRef.current && !isLive && !userToggledRef.current) {
       setOpen(false);
@@ -126,9 +187,11 @@ export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agen
     setOpen(next);
   };
 
+  const displaySteps = open && needsLazyFetch ? (fetchedSteps ?? activity.steps) : activity.steps;
+
   const activityScrollSignature = useMemo(
-    () => activityStepsSignature(activity.steps),
-    [activity.steps]
+    () => (open ? activityStepsSignature(displaySteps) : ''),
+    [open, displaySteps]
   );
 
   // Follow the tail: open (or reopen) at the newest step, not the first one.
@@ -165,7 +228,10 @@ export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agen
   if (toolCount > 0) parts.push(`${toolCount} tool call${toolCount === 1 ? '' : 's'}`);
   if (runMs > 0) parts.push(`${(runMs / 1000).toFixed(1)}s`);
   const summary = parts.length > 0 ? parts.join(' · ') : isLive ? 'starting…' : 'no steps';
-  const renderItems = useMemo(() => groupActivitySteps(activity.steps), [activity.steps]);
+  const renderItems = useMemo(
+    () => (open ? groupActivitySteps(displaySteps) : []),
+    [open, displaySteps]
+  );
 
   return (
     <details className={styles.activity} open={open} onToggle={onToggle}>
@@ -174,20 +240,41 @@ export const ActivityDisclosure: FC<ActivityDisclosureProps> = ({ activity, agen
         {summary}
         <RunChip runId={activity.runId} agentName={agentName ?? activity.agentId} />
       </summary>
-      <div ref={activityBodyRef} className={styles.activityBody} onScroll={handleActivityScroll}>
-        {renderItems.map((item) =>
-          item.kind === 'tool_bundle' ? (
-            <ToolBundleView key={item.id} steps={item.steps} />
+      {open && (
+        <div ref={activityBodyRef} className={styles.activityBody} onScroll={handleActivityScroll}>
+          {loadingSteps ? (
+            <div className={styles.activityLine}>
+              <span className={styles.activityLabel}>loading…</span>
+            </div>
+          ) : fetchError ? (
+            <div className={`${styles.activityLine} ${styles.activityErrored}`}>
+              <span className={styles.activityLabel}>Couldn’t load activity: {fetchError}</span>
+              <button
+                type="button"
+                className={styles.activityRunChip}
+                onClick={() => setFetchNonce((n) => n + 1)}
+              >
+                Retry
+              </button>
+            </div>
           ) : (
-            <ActivityStepView key={item.step.id} step={item.step} transient={isLive} />
-          )
-        )}
-        {activity.steps.length === 0 && (
-          <div className={styles.activityLine}>
-            <span className={styles.activityLabel}>waiting…</span>
-          </div>
-        )}
-      </div>
+            <>
+              {renderItems.map((item) =>
+                item.kind === 'tool_bundle' ? (
+                  <ToolBundleView key={item.id} steps={item.steps} />
+                ) : (
+                  <ActivityStepView key={item.step.id} step={item.step} transient={isLive} />
+                )
+              )}
+              {displaySteps.length === 0 && (
+                <div className={styles.activityLine}>
+                  <span className={styles.activityLabel}>waiting…</span>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </details>
   );
 };
@@ -316,37 +403,13 @@ const ToolBundleView: FC<{ steps: ToolCallStep[] }> = ({ steps }) => {
   );
 };
 
-/** Prefix the chat log puts on calls routed through the `action` gateway. */
-const ACTION_PREFIX = 'action__';
-
-/**
- * A logged tool call as people read it: the canonical id, the op a merged tool
- * ran (`shell(op:run)`), plus the alias id when the call was logged under one
- * (`exec_command` reads as `shell`). An alias id pins its op, so a call logged
- * under one shows that op even though its input carries none.
- */
-function displayToolName(
-  name: string,
-  input: Record<string, unknown>
-): { id: string; op: string | null; aliasedFrom: string | null } {
-  const prefix = name.startsWith(ACTION_PREFIX) ? ACTION_PREFIX : '';
-  const bare = name.slice(prefix.length);
-  const shown = canonicalToolName(bare);
-  const op = resolveToolId(bare).op ?? readToolOp(input);
-  return { id: `${prefix}${shown.id}`, op, aliasedFrom: shown.aliasedFrom };
-}
-
 const ToolNameLabel: FC<{ step: ToolCallStep }> = ({ step }) => {
-  const { id, op, aliasedFrom } = displayToolName(step.toolName, step.input);
+  const op = readToolOp(step.input);
   const opLabel = op ? `(op:${op})` : '';
   return (
-    <span
-      className={styles.toolName}
-      title={`${id}${opLabel}${aliasedFrom ? ` (was ${aliasedFrom})` : ''}`}
-    >
-      {id}
+    <span className={styles.toolName} title={`${step.toolName}${opLabel}`}>
+      {step.toolName}
       {opLabel && <span className={styles.toolOp}>{opLabel}</span>}
-      {aliasedFrom && <span className={styles.toolNameWas}>was {aliasedFrom}</span>}
     </span>
   );
 };

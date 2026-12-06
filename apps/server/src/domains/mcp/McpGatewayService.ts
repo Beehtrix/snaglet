@@ -14,14 +14,7 @@ import { Projects } from '@snaglet/db';
 import { Agents } from '@snaglet/db/tables/agents';
 import { Automations } from '@snaglet/db/tables/automations';
 import type { ToolRow } from '@snaglet/db';
-import {
-  isRecord,
-  readToolOp,
-  resolveToolId,
-  safeJsonParse,
-  transformToolAliasParams,
-  type ResolvedToolId,
-} from '@snaglet/shared/utils';
+import { isRecord, readToolOp, safeJsonParse } from '@snaglet/shared/utils';
 import { runWithActor } from '@server/realtime/actorContext';
 import { toolRegistry } from '@server/services/ToolService/ToolRegistry';
 import { toolExecutor } from '@server/services/ToolService/ToolExecutor';
@@ -123,26 +116,12 @@ const EXTERNAL_SCHEMA_OPS_ALLOWED: ReadonlySet<string> = new Set(EXTERNAL_TABLE_
 const EXTERNAL_AUTOMATION_OPEN_OPS: ReadonlySet<string> = new Set(EXTERNAL_AUTOMATION_OPS.open);
 
 /**
- * The params an old tool id's transform copies `name` into (snaglet_move's
- * new_parent_id -> parent_id), read off the transform itself with a probe
- * value, so the external shape check accepts an old name exactly where it
- * stands for an allowed param.
- */
-function renamedBy(resolution: ResolvedToolId | null, name: string): string[] {
-  if (!resolution?.transformParams) return [];
-  const probe = {};
-  const out = resolution.transformParams({ [name]: probe });
-  return Object.keys(out).filter((key) => key !== name && out[key] === probe);
-}
-
-/**
- * True when `mcpName` names a Snaglet tool, or an old id of one, that MCP clients
- * cannot use (create_image), as opposed to a name Snaglet does not know.
+ * True when `mcpName` names a Snaglet tool that MCP clients cannot use
+ * (create_image), as opposed to a name Snaglet does not know.
  */
 function isAppLocalName(mcpName: string): boolean {
   if (!mcpName.startsWith(MCP_TOOL_PREFIX)) return false;
-  const resolution = resolveToolId(mcpName.slice(MCP_TOOL_PREFIX.length));
-  return toolRegistry.getDefinition(resolution.id) !== undefined;
+  return toolRegistry.getDefinition(mcpName.slice(MCP_TOOL_PREFIX.length)) !== undefined;
 }
 
 /** Deeper wrapping than this is refused rather than unwrapped. */
@@ -219,18 +198,11 @@ class McpGatewayService {
           : `Unknown tool: ${mcpName}. Call tools/list for the available Snaglet tools.`
       );
     }
-    const exactDef = toolRegistry.getDefinition(toolId);
-    const aliasResolution = resolveToolId(toolId);
-    const def = exactDef ?? toolRegistry.getDefinition(aliasResolution.id);
+    const def = toolRegistry.getDefinition(toolId);
     if (!def) {
       return denial(`Tool ${mcpName} is unavailable on this server.`);
     }
-    const executionArgs = this.prepareExecutionArgs(
-      args,
-      [toolId, aliasResolution.id, def.id],
-      exactDef ? null : aliasResolution,
-      def
-    );
+    const executionArgs = this.prepareExecutionArgs(args, [toolId, def.id], def);
     if (!executionArgs) {
       return denial(
         'Denied: tool arguments are nested too deeply. Send the arguments object directly.'
@@ -239,25 +211,16 @@ class McpGatewayService {
     const executionToolId = def.id;
 
     // op tools: the curated tier may expose only some ops. Checked on the
-    // final (alias-pinned) args, so neither an alias id nor a raw `op` can
-    // reach an op that is not curated. An op the tool does not have at
-    // all is named as such (not as a policy denial) with the external ops.
+    // final args, so a raw `op` cannot reach an op that is not curated. An op
+    // the tool does not have at all is named as such (not as a policy denial)
+    // with the external ops.
     const op = readToolOp(executionArgs);
     const toolOps = toolOpEnum({ parametersSchema: def.parameters_schema });
     if (op !== null && toolOps.length > 0 && !toolOps.includes(op)) {
-      // A family alias (snaglet_calendar_read) turns an op outside its family into
-      // a sentinel: name what the caller sent, and only the family's ops.
-      const family = exactDef ? null : (aliasResolution.ops ?? null);
-      const external = toolOps.filter(
-        (candidate) =>
-          (!family || family.includes(candidate)) && isExternalOpAllowed(executionToolId, candidate)
+      const external = toolOps.filter((candidate) =>
+        isExternalOpAllowed(executionToolId, candidate)
       );
-      const requested = family ? readToolOp(args) : op;
-      return denial(
-        requested === null
-          ? `${mcpName} needs an op; external ops: ${external.join(', ')}.`
-          : `\`${requested}\` is not an op of ${mcpName}; external ops: ${external.join(', ')}.`
-      );
+      return denial(`\`${op}\` is not an op of ${mcpName}; external ops: ${external.join(', ')}.`);
     }
     if (!isExternalOpAllowed(executionToolId, op)) {
       return denial(
@@ -266,9 +229,7 @@ class McpGatewayService {
     }
     // The published schema is the external contract: a param, object field or
     // enum value it leaves out is refused here, before any policy or handler.
-    const shapeError = externalArgsError(def, op, executionArgs, mcpName, (name) =>
-      renamedBy(exactDef ? null : aliasResolution, name)
-    );
+    const shapeError = externalArgsError(def, op, executionArgs, mcpName);
     if (shapeError) return denial(`Denied: ${shapeError}`);
 
     const policy = await this.checkExternalPolicy(executionToolId, executionArgs, caller);
@@ -303,17 +264,15 @@ class McpGatewayService {
 
   /**
    * Reproduce the executor's argument pipeline — unwrap a double-wrapped
-   * `{function_name, arguments}` envelope, apply the alias transform, fill
-   * `param_aliases` — so every policy check below inspects the exact input
-   * the handler will receive. Without this, `{ container_id }` on
-   * snaglet_update_container (arriving as `container` op update) or a wrapped `{ arguments: { kind:"code" } }`
-   * would pass the checks and only become dangerous inside the executor.
+   * `{function_name, arguments}` envelope, fill `param_aliases` — so every
+   * policy check below inspects the exact input the handler will receive.
+   * Without this, a wrapped `{ arguments: { kind:"code" } }` would pass the
+   * checks and only become dangerous inside the executor.
    * Returns null when the input is wrapped deeper than MAX_UNWRAP_DEPTH.
    */
   private prepareExecutionArgs(
     args: Record<string, unknown>,
     invokedIds: string[],
-    aliasResolution: ResolvedToolId | null,
     def: ToolDefinition
   ): Record<string, unknown> | null {
     let current = args;
@@ -323,8 +282,7 @@ class McpGatewayService {
       if (depth >= MAX_UNWRAP_DEPTH) return null;
       current = unwrapped.input;
     }
-    const aliased = aliasResolution ? transformToolAliasParams(aliasResolution, current) : current;
-    return { ...normalizeToolParams(aliased, def.param_aliases) };
+    return { ...normalizeToolParams(current, def.param_aliases) };
   }
 
   /**

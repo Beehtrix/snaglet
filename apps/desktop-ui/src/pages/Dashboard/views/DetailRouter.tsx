@@ -249,6 +249,9 @@ const DetailRouter: FC<DetailRouterProps> = ({ selection, onReplaceSelection, on
         <ContainerView
           key={selection.node.id}
           container={selection.node}
+          propertiesRequestId={
+            selection.focusTab === 'properties' ? selection.focusRequestId : undefined
+          }
           onOpenNode={(node) => onReplaceSelection?.(selectionFromWorkspaceNode(node))}
         />
       );

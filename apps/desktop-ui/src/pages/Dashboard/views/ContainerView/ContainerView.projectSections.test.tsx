@@ -306,3 +306,13 @@ it('keeps the icon/list view toggle in the Properties panel, not the pane bar', 
   expect(within(toggle).getByRole('radio', { name: 'List view' })).toBeInTheDocument();
   expect(screen.getAllByRole('radiogroup', { name: 'View mode' })).toHaveLength(1);
 });
+
+it('opens the project settings sidebar when reached from an embedding activity link', async () => {
+  render(
+    <DashboardNavigationProvider value={navigation}>
+      <ContainerView container={project} propertiesRequestId={1} />
+    </DashboardNavigationProvider>
+  );
+  const properties = await screen.findByRole('region', { name: 'Project properties' });
+  expect(within(properties).getByTestId('project-details')).toBeInTheDocument();
+});

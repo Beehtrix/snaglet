@@ -17,7 +17,7 @@ import { ToolAccessEditor, type ToolOption } from './ToolAccessEditor';
 const TOOLS: ToolOption[] = [
   { id: 'shell', name: 'Shell', categoryPath: 'shell', aliases: ['terminal', 'bash'] },
   { id: 'search', name: 'Search', categoryPath: 'search', aliases: [] },
-  { id: 'table', name: 'Table', categoryPath: 'database', aliases: ['table_read'] },
+  { id: 'table', name: 'Table', categoryPath: 'database', aliases: [] },
 ];
 
 const allow = (...allowList: string[]): ToolAccessConfig => ({
@@ -52,7 +52,6 @@ describe('ToolAccessEditor — definition names', () => {
 
     expect(box(/^shell/i).checked).toBe(true);
     expect(screen.getByTestId('other-names-shell')).toHaveTextContent('saved as bash');
-    expect(screen.queryByTestId('scoped-ops-shell')).toBeNull();
     expect(screen.getByText(/blocked entirely/i)).toBeInTheDocument();
     expect(unmatchedGroup()).toBeNull();
   });
@@ -100,12 +99,15 @@ describe('ToolAccessEditor — definition names', () => {
     expect(onSave).toHaveBeenCalledWith(deny('shell(git push:*)'));
   });
 
-  it('a definition name that is an old id keeps its pins, not the name rule', () => {
-    render(<ToolAccessEditor value={deny('table_read')} tools={TOOLS} onSave={vi.fn()} />);
+  it('a definition name that is also a listed tool id keeps its own meaning', () => {
+    const tools: ToolOption[] = [
+      ...TOOLS,
+      { id: 'bash', name: 'Bash Tool', categoryPath: 'x', aliases: [] },
+    ];
+    render(<ToolAccessEditor value={deny('bash')} tools={tools} onSave={vi.fn()} />);
 
-    expect(screen.getByTestId('scoped-ops-table')).toHaveTextContent(/^ops: read$/);
-    expect(screen.getByTestId('old-ids-table')).toHaveTextContent('was table_read');
-    expect(screen.queryByTestId('other-names-table')).toBeNull();
+    expect(box(/^bash tool/i).checked).toBe(true);
+    expect(box(/^shell/i).checked).toBe(false);
   });
 
   it('shows allow: bash as allowing nothing, never as Shell, and lets it be removed', async () => {
@@ -143,6 +145,19 @@ describe('ToolAccessEditor — definition names', () => {
 
     expect(box(/^shell/i).checked).toBe(true);
     expect(screen.getByTestId('other-names-shell')).toHaveTextContent('saved as Shell');
+  });
+
+  it('a new rule supersedes a bare entry stored under a display name', async () => {
+    const onSave = vi.fn(async () => {});
+    render(<ToolAccessEditor value={allow('Shell')} tools={TOOLS} onSave={onSave} autosave />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: /add command rule for shell/i }), {
+      target: { value: 'git:*' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await advance(500);
+
+    expect(onSave).toHaveBeenCalledWith(allow('shell(git:*)'));
   });
 
   // The server reads ids and display names one way everywhere

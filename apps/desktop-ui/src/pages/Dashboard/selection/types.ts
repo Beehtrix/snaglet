@@ -86,6 +86,9 @@ export type DetailSelection =
   | {
       kind: 'container';
       container_id: string;
+      /** One-shot navigation into the project's properties sidebar. */
+      focusTab?: 'properties';
+      focusRequestId?: number;
       /** Hydrated workspace node used by the container surface. */
       node?: Extract<LibraryTreeChild, { kind: 'container' }>;
     }

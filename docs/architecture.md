@@ -95,8 +95,8 @@ WebSocket services, connects the database and starts background work.
 | Hook, skill and custom-tool folder scanners | Build and register what is saved under the Snaglet home |
 
 Only one server should run background work against a database; set
-`RUN_BACKGROUND_WORKERS=false` on any second one. Automatic local model work (loading the local
-embedder at boot, embedding as content changes) is a separate opt-in, `SNAGLET_LOCAL_INTELLIGENCE=true`
+`RUN_BACKGROUND_WORKERS=false` on any second one. Automatic local model work (periodic sweeps and
+embedding as content changes) is a separate opt-in, `SNAGLET_LOCAL_INTELLIGENCE=true`
 (`apps/server/src/config/localIntelligencePolicy.ts`). The packaged app turns it on.
 
 ### The UI
@@ -414,7 +414,7 @@ Agents are not tree nodes, so they have their own event: `agent.updated`
 changed, `skills` for the agent's general skills, or `created` / `deleted`) and `updatedAt`, the
 agent row's revision after the write. It carries no field values: receivers refetch the agent.
 Every write that changes an agent sends it, whichever path made it: the agent pane, the
-`update_agent` tool, the tool assignment routes, an "Always allow" answer
+`agent` tool, the tool assignment routes, an "Always allow" answer
 (`services/agentToolAllowList.ts`), credential and MCP server changes, and skill assignments. A
 new agent write path must send it too. Use `emitAgentRowChanges` with the row read back after the
 write, so the revision is the new one; leave the revision out when the write does not bump
@@ -477,7 +477,10 @@ Ranking is deterministic, so a ranking change needs a regression case in
 nodes. Snaglet embeds with one engine, a built-in local ONNX model
 (`apps/server/src/services/embedding/LocalEmbedderService.ts`) downloaded into
 `<SNAGLET_HOME>/models`; it needs no credential. With `SNAGLET_LOCAL_INTELLIGENCE=true`, content embeds as
-it is written and `workers/EmbeddingWorker.ts` sweeps every minute for anything missing or stale.
+it is written and `workers/EmbeddingWorker.ts` sweeps on the background worker policy cadence for
+anything missing or stale. At startup, the worker waits for its first scheduled tick; changing
+the policy to an active mode starts work immediately. The model loads on its first embedding
+request and unloads after inactivity, once all in-flight requests finish.
 
 ## Feature flags
 

@@ -6,11 +6,9 @@
  * under `shell` and `file`. The migration deletes the old-id keys wherever
  * that changes nothing, and leaves every other row alone.
  *
- * Two kinds of checks:
- *   - named rows with the exact JSON expected after it runs;
- *   - every combination of unset / true / false across a tool's own key and
- *     its old keys, at agent and thread level, resolved by the real
- *     AgentToolResolver before and after: the answers must not change.
+ * Checks the stored JSON after it runs: named rows with the exact result
+ * expected, plus every combination of unset / true / false across a tool's own
+ * key and its old keys, at agent and thread level.
  */
 
 import { readFileSync } from 'node:fs';
@@ -21,13 +19,6 @@ import { Agents } from '@snaglet/db/tables/agents';
 import { Threads } from '@snaglet/db/tables/threads';
 import { ThreadParticipants } from '@snaglet/db/tables/thread_participants';
 import { resolveMigrationsDir } from '@snaglet/db/migration-files';
-import type { ToolOverride } from '@snaglet/shared/types';
-import { confirmationForCall, resolveAgentTools } from '@server/services/AgentToolResolver';
-import {
-  syncToolCatalog,
-  toolDefinitionToCreateInput,
-} from '@server/services/ToolService/lib/syncToolCatalog';
-import { loadAllToolDefinitions } from '@server/services/ToolService/scripts/lib/tool-metadata';
 
 const MIGRATION = '0003_strip_alias_override_keys.sql';
 const PREFIX = 'strip-alias-keys-it';
@@ -153,7 +144,7 @@ const expected = (row: Case, table: 'agent' | 'thread'): Overrides | null => {
   return want === 'same' ? row.before : want;
 };
 
-// The equivalence matrix: every combination of unset / true / false.
+// Every combination of unset / true / false.
 const FLAGS = [undefined, true, false] as const;
 const SHELL_KEYS = ['shell', 'exec_command', 'shell_exec'];
 const FILE_KEYS = ['file', 'file_write', 'file_edit', 'apply_patch'];
@@ -172,41 +163,12 @@ function combinations(keys: string[]): Overrides[] {
 const MATRIX: Overrides[] = [...combinations(SHELL_KEYS), ...combinations(FILE_KEYS)];
 const matrixAgentId = (index: number) => `${PREFIX}-matrix-${index}`;
 
-/** Agent-level setups a thread-level override is resolved on top of. None of them is changed by the migration. */
+/** Rows with no key the migration acts on. */
 const BASES: Array<{ id: string; overrides: Overrides | null }> = [
   { id: `${PREFIX}-base-none`, overrides: null },
   { id: `${PREFIX}-base-guarded`, overrides: { shell: ASK, file: ASK } },
   { id: `${PREFIX}-base-pinned`, overrides: { file_read: ASK, write_stdin: DONT_ASK } },
 ];
-
-const SHELL_CALLS: Array<Record<string, unknown>> = [
-  { op: 'run', cmd: 'ls' },
-  { op: 'write', session_id: 1, chars: 'y\n' },
-  { op: 'write', session_id: 1 },
-  {},
-];
-const FILE_CALLS: Array<Record<string, unknown>> = [
-  ...['read', 'list', 'info', 'create', 'update', 'diff'].map((op) => ({ op })),
-  {},
-];
-
-/** What the resolver answers for shell and file: ask-first per call, and the merged settings. */
-async function resolved(agentId: string, threadOverrides?: Overrides | null): Promise<unknown> {
-  const tools = await resolveAgentTools(
-    agentId,
-    threadOverrides ? { threadOverrides: threadOverrides as Record<string, ToolOverride> } : {}
-  );
-  const pick = (id: string, calls: Array<Record<string, unknown>>) => {
-    const tool = tools.find((candidate) => candidate.tool.id === id);
-    if (!tool) throw new Error(`the test database has no ${id} tool`);
-    return {
-      asks: calls.map((call) => confirmationForCall(tool, call)),
-      opConfirmation: tool.opConfirmation,
-      settings: tool.settings,
-    };
-  };
-  return { shell: pick('shell', SHELL_CALLS), file: pick('file', FILE_CALLS) };
-}
 
 async function storedAgentOverrides(id: string): Promise<Overrides | null> {
   const { rows } = await getDb().query<{ tool_overrides: Overrides | null }>(
@@ -232,17 +194,8 @@ async function cleanup(): Promise<void> {
 }
 
 describe('0003_strip_alias_override_keys (real DB)', () => {
-  const agentBefore: unknown[] = [];
-  const threadBefore: unknown[][] = [];
-
   beforeAll(async () => {
     await cleanup();
-    // The resolver reads the tools table: give it the real builtin catalog.
-    await syncToolCatalog(
-      (await loadAllToolDefinitions()).map((tool) =>
-        toolDefinitionToCreateInput(tool.definition, tool.toolId)
-      )
-    );
     await Threads.create({ id: THREAD_ID, title: `${PREFIX} thread` });
     for (const base of BASES) {
       await Agents.create({ id: base.id, name: base.id, toolOverrides: base.overrides });
@@ -261,13 +214,6 @@ describe('0003_strip_alias_override_keys (real DB)', () => {
         toolOverrides: row.overrides,
       });
     }
-    for (const [index, overrides] of MATRIX.entries()) {
-      agentBefore.push(await resolved(matrixAgentId(index)));
-      const perBase: unknown[] = [];
-      for (const base of BASES) perBase.push(await resolved(base.id, overrides));
-      threadBefore.push(perBase);
-    }
-
     await runMigration();
   }, 300_000);
 
@@ -291,33 +237,11 @@ describe('0003_strip_alias_override_keys (real DB)', () => {
     }
   );
 
-  it('leaves the agent-level setups used below untouched', async () => {
+  it('leaves rows with no key it acts on untouched', async () => {
     for (const base of BASES) {
       expect(await storedAgentOverrides(base.id)).toEqual(base.overrides);
     }
   });
-
-  it('never changes what an agent-level override resolves to', async () => {
-    for (const [index, overrides] of MATRIX.entries()) {
-      expect({ overrides, resolved: await resolved(matrixAgentId(index)) }).toEqual({
-        overrides,
-        resolved: agentBefore[index],
-      });
-    }
-  }, 300_000);
-
-  it('never changes what a thread-level override resolves to, on any agent-level setup', async () => {
-    for (const [index, overrides] of MATRIX.entries()) {
-      const migrated = await storedThreadOverrides(matrixAgentId(index));
-      for (const [baseIndex, base] of BASES.entries()) {
-        expect({ overrides, base: base.id, resolved: await resolved(base.id, migrated) }).toEqual({
-          overrides,
-          base: base.id,
-          resolved: threadBefore[index]![baseIndex],
-        });
-      }
-    }
-  }, 300_000);
 
   it('removes every old key that sits next to a flag on the tool itself', async () => {
     const { rows } = await getDb().query<{ leftover: string }>(
