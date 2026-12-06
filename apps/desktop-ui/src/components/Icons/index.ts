@@ -52,7 +52,6 @@ export { ProvidersViewIcon } from './ProvidersViewIcon';
 export { RefreshIcon } from './RefreshIcon';
 export { SearchIcon } from './SearchIcon';
 export { SettingsViewIcon } from './SettingsViewIcon';
-export { SpeakerIcon } from './SpeakerIcon';
 export { SwirlIcon } from './SwirlIcon';
 export { TableIcon } from './TableIcon';
 export { ToolIcon } from './ToolIcon';

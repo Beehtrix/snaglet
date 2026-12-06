@@ -31,18 +31,12 @@ export interface VoiceSessionStartPayload {
    */
   dictate?: boolean;
   speak?: boolean;
-  targetAgentIds?: string[];
   /** Image ids attached in the composer, carried so a voice-dictated message
    *  includes the user's attachments (server appends `<image id/>` markers). */
   attachmentImageIds?: string[];
   /** Fresh per start; the server echoes it on the started/error frame that
    *  answers this start, so the client knows which handshake a reply is for. */
   requestId: string;
-}
-/** Optional frame for live recipient changes; the server may ignore it. */
-export interface VoiceTargetsSetPayload {
-  voiceSessionId: string;
-  targetAgentIds: string[];
 }
 /** Live sync of the composer's attached image ids mid-session. The initial set
  *  rides voice:session:start.attachmentImageIds. */

@@ -35,8 +35,6 @@ import {
 } from '@desktop/features/voice/voiceComposerDraft';
 import { VOICE_SETTLE_MS } from '@desktop/features/voice/voiceConstants';
 import { getErrorMessage, imageSizeProblem } from '@snaglet/shared/utils';
-import { appendSelectedAgentMentions } from '@desktop/utils/agentMentionMarkdown';
-import { useThreadRecipientContext } from '@desktop/features/voice/ThreadRecipientContext';
 
 export interface ComposerProps {
   placeholder?: string;
@@ -122,7 +120,6 @@ export const Composer: FC<ComposerProps> = ({
   fillRequest = null,
 }) => {
   const { draftText: value, setDraftText: setValue, clearDraft } = useDraftPersistence(threadId);
-  const recipients = useThreadRecipientContext();
 
   // Image attachments (id + preview url). Declared above the restore and
   // voice-bus effects, which both put attachments back or clear them.
@@ -310,22 +307,8 @@ export const Composer: FC<ComposerProps> = ({
       // Expand transclusions (`![](doc-x)`) into the doc content,
       // wrapped in `<doc>…</doc>` tags, so the sent message carries the text.
       const expanded = await expandTransclusions(trimmed);
-      // Recipient pills are a group-thread control. A solo thread retains
-      // the voice default target internally, but typed sends must not gain
-      // an invisible @mention for a pill the composer does not render.
-      const selectedAgents =
-        recipients && recipients.participantAgentIds.length > 1
-          ? recipients.selectedAgentIds.map((agentId) => ({
-              id: agentId,
-              name: recipients.agentName(agentId),
-            }))
-          : [];
-      // Empty selection deliberately leaves a typed send unaddressed. In a
-      // group thread using `mentioned` routing, the server keeps the message
-      // but dispatches nobody and returns its existing visible dispatch hint.
-      const addressed = appendSelectedAgentMentions(expanded, selectedAgents);
       const markers = attachments.map((a) => `<image id="${a.id}"/>`).join(' ');
-      const outbound = [addressed, markers].filter(Boolean).join(addressed ? '\n\n' : '');
+      const outbound = [expanded, markers].filter(Boolean).join(expanded ? '\n\n' : '');
       if (!outbound) return;
       lastSentRef.current = { outbound, draft: value, attachments };
       onSubmit(outbound);
@@ -335,7 +318,7 @@ export const Composer: FC<ComposerProps> = ({
       sendingRef.current = false;
       setSending(false);
     }
-  }, [value, attachments, onSubmit, clearDraft, clearAttachments, recipients, uploading]);
+  }, [value, attachments, onSubmit, clearDraft, clearAttachments, uploading]);
 
   const uploadFiles = useCallback(
     async (files: File[]) => {

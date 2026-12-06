@@ -108,6 +108,9 @@ Bracketed lines in the chat say why agents stopped:
   a declined camera in **System Settings → Privacy & Security → Camera**.
 - **Voice mode (early beta)** sends what it hears automatically and reads replies aloud. If you
   want to check the wording before sending, use **Dictation** (microphone) instead.
+- In a thread with several agents, voice mode addresses what it hears to the agent who spoke
+  last. Before any agent has spoken, **Who replies** decides, as for a typed message with no
+  mention.
 - Use the waveform button for voice mode. On macOS 26 or later, Snaglet uses Apple's on-device
   speech recognition; otherwise it uses its own voice models.
 - Voice mode needs a voice from **Settings → Local storage → Voices**. An agent speaks with its
