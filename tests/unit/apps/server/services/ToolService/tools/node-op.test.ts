@@ -1,9 +1,7 @@
 /**
- * node(op). Each op hands its handler exactly the input that alias validates.
- * move and rename are separate ops (so each alias id pins one op and access
- * rules stay op-level); a field belonging to the other op is refused before
- * anything runs. The permission block uses the real alias registry: allow/deny
- * naming move never covers rename and vice versa.
+ * node(op). Each op hands its handler exactly the input it validates. move
+ * and rename are separate ops; a field belonging to the other op is refused
+ * before anything runs.
  */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
@@ -46,7 +44,6 @@ jest.mock('@server/services/ToolService/handlers/workspace/renameNode', () => ({
 
 import nodeTool from '@server/services/ToolService/tools/workspace/node/tool';
 import definition from '@server/services/ToolService/tools/workspace/node/definition';
-import { evaluateOpAccess, resolveToolId, transformToolAliasParams } from '@snaglet/shared/utils';
 
 const run = (input: Record<string, unknown>) => nodeTool(input, {}, undefined);
 
@@ -152,39 +149,6 @@ describe('node(op:rename)', () => {
       'docs, containers and images, not a thread'
     );
     expect(log).toEqual([]);
-  });
-});
-
-describe('node access rules stay op-level (real alias registry)', () => {
-  const opOf = (oldId: string, params: Record<string, unknown> = {}) =>
-    transformToolAliasParams(resolveToolId(oldId), params).op as string;
-  const MOVE_CALL = 'move';
-  const RENAME_CALL = 'rename';
-  const allowOnly = (entry: string) => ({ mode: 'allow_list', allowList: [entry], denyList: [] });
-  const denyOnly = (entry: string) => ({ mode: 'deny_list', allowList: [], denyList: [entry] });
-
-  it('old ids pin the split ops', () => {
-    expect(opOf('move')).toBe(MOVE_CALL);
-    expect(opOf('rename', { new_title: 'T' })).toBe(RENAME_CALL);
-  });
-
-  it('allow move → move allowed, rename refused', () => {
-    const entry = 'move';
-    expect(evaluateOpAccess(allowOnly(entry), 'node', MOVE_CALL).decision).toBe('allow');
-    expect(evaluateOpAccess(allowOnly(entry), 'node', RENAME_CALL).decision).not.toBe('allow');
-  });
-
-  it('allow rename → rename allowed, move refused', () => {
-    const entry = 'rename';
-    expect(evaluateOpAccess(allowOnly(entry), 'node', RENAME_CALL).decision).toBe('allow');
-    expect(evaluateOpAccess(allowOnly(entry), 'node', MOVE_CALL).decision).not.toBe('allow');
-  });
-
-  it('deny rename → moves still work; deny move → renames still work', () => {
-    expect(evaluateOpAccess(denyOnly('rename'), 'node', RENAME_CALL).decision).toBe('deny');
-    expect(evaluateOpAccess(denyOnly('rename'), 'node', MOVE_CALL).decision).toBe('allow');
-    expect(evaluateOpAccess(denyOnly('move'), 'node', MOVE_CALL).decision).toBe('deny');
-    expect(evaluateOpAccess(denyOnly('move'), 'node', RENAME_CALL).decision).toBe('allow');
   });
 });
 

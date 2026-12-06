@@ -362,22 +362,6 @@ describe('op:start tools read by name (real catalog)', () => {
     expect(ids).not.toContain('doc');
   });
 
-  it('keeps an old id pinned inside a tool-wide orchestrator entry', async () => {
-    await callAs(ORCH, PARENT, 'subagent', {
-      op: 'start',
-      name: 'Reader',
-      model,
-      brief: 'Read the doc.',
-      tools: ['get_doc'],
-    });
-    const reader = (await Subagents.findLiveByName(PARENT, 'Reader'))!;
-    const policy = await resolveHelperToolPolicy(reader.agentId);
-    expect(policy?.access.allowList).toEqual(['get_doc']);
-    expect((await resolveAgentTools(reader.agentId)).map((entry) => entry.tool.id)).toContain(
-      'doc'
-    );
-  });
-
   it('refuses a list that names nothing the orchestrator has', async () => {
     const refused = await callAs(ORCH, PARENT, 'subagent', {
       op: 'start',

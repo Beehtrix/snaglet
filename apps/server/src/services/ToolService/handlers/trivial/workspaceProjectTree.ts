@@ -23,7 +23,7 @@ const tool: ToolHandler = async (input, settings, context) => {
 
   const ancestor = await findProjectAncestor(threadId);
   if (!ancestor) {
-    return 'This thread is not in a project. Use `workspace_tree` to browse the full library, or navigate to a project thread.';
+    return 'This thread is not in a project. Use `node` op `tree` to browse the full library, or navigate to a project thread.';
   }
 
   // Delegate to workspace_tree with the resolved container_id. Pass through

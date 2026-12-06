@@ -5,9 +5,8 @@ const KEEPALIVE_MS = 60_000;
 
 /**
  * Keep the calling run off the zombie reaper's stall clock (15 min by
- * default) while a shell call deliberately blocks: a long `yield_time_ms`, or
- * the shell_exec alias contract waiting for the command to exit. The wait is
- * bounded by the session's own lifetime, so this is not a way to hang a run.
+ * default) while a shell call deliberately blocks on a long `yield_time_ms`.
+ * The wait is bounded by the session's own lifetime, so this is not a way to hang a run.
  *
  * Pinned to the run that holds the thread now, like ask's
  * keep-alive, so it can never mask a newer, stuck run. Returns the stop
