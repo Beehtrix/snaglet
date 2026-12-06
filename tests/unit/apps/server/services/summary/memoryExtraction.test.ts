@@ -4,8 +4,7 @@
  * Provider call, DB models, and MemoryService are all mocked; these tests
  * pin the module's contracts:
  *  - agent facts auto-save active with verified=false
- *  - member facts save only as inert proposals (status='proposed'), never
- *    as an active member memory
+ *  - member facts auto-save active too, owned by the thread's human
  *  - the compacted span is the slice between summary-version boundaries
  *  - malformed model output degrades to zero candidates, never an error
  *  - the 3-candidate cap (enforced in code), strict scope validation,
@@ -145,10 +144,10 @@ describe('extractMemoriesFromCompaction', () => {
     listKeyed.mockResolvedValue([]);
   });
 
-  it('saves agent facts as active verified=false memories and member facts as inert proposals', async () => {
+  it('saves agent facts and facts about the human as active verified=false memories', async () => {
     const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-    expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+    expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
     expect(storeMemory).toHaveBeenCalledTimes(2);
     expect(storeMemory).toHaveBeenCalledWith({
       agentId: AGENT,
@@ -166,14 +165,11 @@ describe('extractMemoriesFromCompaction', () => {
       key: 'user.short-reports',
       content: 'Test User prefers short reports in plain language.',
       verified: false,
-      status: 'proposed',
+      status: 'active',
     });
 
-    // The invariant: no store call ever writes an active member memory.
-    for (const [input] of storeMemory.mock.calls as Array<
-      [{ memberId?: string; status?: string }]
-    >) {
-      if (input.memberId) expect(input.status).toBe('proposed');
+    for (const [input] of storeMemory.mock.calls as Array<[{ status?: string }]>) {
+      expect(input.status).toBe('active');
     }
   });
 
@@ -289,7 +285,7 @@ describe('extractMemoriesFromCompaction', () => {
 
     const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-    expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+    expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
     const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
     expect(args.userMessage).not.toContain('EXISTING MEMORY BRANCHES');
   });
@@ -309,7 +305,7 @@ describe('extractMemoriesFromCompaction', () => {
 
       const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-      expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+      expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
       expect(generateUtilityText).toHaveBeenCalledTimes(2);
       const [, firstArgs] = generateUtilityText.mock.calls[0] as [
         unknown,
@@ -360,7 +356,7 @@ describe('extractMemoriesFromCompaction', () => {
 
       const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-      expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+      expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
       expect(generateUtilityText).toHaveBeenCalledTimes(2);
     });
 
