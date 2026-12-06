@@ -27,8 +27,9 @@ function info(extra: Partial<ThreadWorkingDirectory> = {}): ThreadWorkingDirecto
   };
 }
 
+// Ends at the path, or at the note after it, so a folder inside `path` is no match.
 const trigger = (path: string = PROJECT) =>
-  screen.findByRole('button', { name: new RegExp(`^Thread folder: ${path}`) });
+  screen.findByRole('button', { name: new RegExp(`^Thread folder: ${path}($| \\()`) });
 const open = async (path?: string) => {
   fireEvent.click(await trigger(path));
   return screen.findByRole('dialog', { name: 'Thread folder' });
