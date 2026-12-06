@@ -1,5 +1,7 @@
 import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { emitLibraryEvent } from '@desktop/utils/workspaceEvents';
+import { embeddingWorkState } from '@desktop/utils/embeddingWorkState';
 import { EmbeddingsMaintenanceView } from './EmbeddingsMaintenanceView';
 const api = vi.hoisted(() => ({
   listMaintenanceModels: vi.fn(),
@@ -61,6 +63,7 @@ const coverage = [
 ];
 beforeEach(() => {
   vi.clearAllMocks();
+  embeddingWorkState.setMaintenance(null);
   api.listMaintenanceModels.mockResolvedValue([{ id: 'local', nodeTypeCoverage: coverage }]);
   api.getMaintenanceStatus.mockResolvedValue({ running: false });
   api.startMaintenanceJob.mockResolvedValue({ running: true, total: 3, processed: 0 });
@@ -157,6 +160,32 @@ describe('simplified embeddings pane', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Cancel failed on server');
     expect(screen.getByRole('button', { name: 'Cancel backfill' })).toBeEnabled();
+    await act(async () => {
+      await polling.ticks.get(1500)?.tick();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Cancel failed on server');
+  });
+  it('stops idle coverage polling and refreshes for externally started backfills', async () => {
+    render(<EmbeddingsMaintenanceView />);
+    await screen.findByText('6 of 9 indexed');
+    expect(polling.ticks.get(1500)?.enabled).toBe(false);
+    api.getMaintenanceStatus.mockResolvedValue({
+      running: true,
+      jobId: 'job-a',
+      total: 9,
+      processed: 1,
+    });
+    await act(async () => emitLibraryEvent({ type: 'file-embedding-coverage-changed' }));
+    expect(screen.getByText('Backfilling 1 of 9')).toBeInTheDocument();
+    expect(polling.ticks.get(1500)?.enabled).toBe(true);
+    api.getMaintenanceStatus.mockResolvedValue({
+      running: false,
+      jobId: 'job-a',
+      total: 9,
+      processed: 9,
+    });
+    await act(async () => emitLibraryEvent({ type: 'file-embedding-coverage-changed' }));
+    expect(polling.ticks.get(1500)?.enabled).toBe(false);
   });
   it('updates the same overall bar from live polling coverage', async () => {
     render(<EmbeddingsMaintenanceView />);

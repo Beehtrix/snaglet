@@ -80,6 +80,34 @@ describe('AgentPopups', () => {
     dropFromFeed('call-2222222222222-bbbbbbbbb');
   });
 
+  it('keeps only one native ask status request in flight', async () => {
+    vi.useFakeTimers();
+    let resolveStatus: (response: {
+      ok: boolean;
+      json: () => Promise<{ active: boolean }>;
+    }) => void = () => {};
+    const fetchMock = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveStatus = resolve;
+        })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    applyFrameToFeed({ type: 'socket:tool:confirmation_request', payload: makeConfirmation() });
+    render(<AgentPopups />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(12_000);
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    await act(async () => {
+      resolveStatus({ ok: true, json: async () => ({ active: false }) });
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('does not poll /computer/ask-overlay-status while idle', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockResolvedValue({

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { embeddingWorkState } from '@desktop/utils/embeddingWorkState';
 import type { EmbeddingMaintenanceStatus } from '@desktop/utils/api/types';
 import { EmbeddingPopover } from './EmbeddingPopover';
 
@@ -58,6 +59,8 @@ describe('EmbeddingPopover', () => {
     );
 
     const running = makeStatus({ running: true });
+    embeddingWorkState.setMaintenance(running);
+    apiMocks.getMaintenanceStatus.mockResolvedValue(running);
     render(<EmbeddingPopover maintenance={running} items={[]} />);
 
     const cancelButton = screen.getByRole('button', { name: 'Cancel' });
@@ -77,7 +80,10 @@ describe('EmbeddingPopover', () => {
   it('shows an error message and allows retrying if canceling fails', async () => {
     apiMocks.cancelMaintenanceJob.mockRejectedValueOnce(new Error('Cancel request failed'));
 
-    render(<EmbeddingPopover maintenance={makeStatus({ running: true })} items={[]} />);
+    const running = makeStatus({ running: true });
+    embeddingWorkState.setMaintenance(running);
+    apiMocks.getMaintenanceStatus.mockResolvedValue(running);
+    render(<EmbeddingPopover maintenance={running} items={[]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Cancel request failed');

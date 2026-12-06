@@ -35,8 +35,11 @@ function useAskWindowActive(poll: boolean): boolean | null {
       return undefined;
     }
     let live = true;
+    let inflight = false;
     setActive(null);
     const check = (): void => {
+      if (inflight) return;
+      inflight = true;
       fetch(getApiUrl('/computer/ask-overlay-status'))
         .then((r) => (r.ok ? r.json() : null))
         .then((body: { active?: boolean } | null) => {
@@ -47,6 +50,9 @@ function useAskWindowActive(poll: boolean): boolean | null {
         .catch((err) => {
           console.debug('[ask] overlay status check failed', err);
           if (live) setActive((prev) => (prev === false ? prev : false));
+        })
+        .finally(() => {
+          inflight = false;
         });
     };
     check();

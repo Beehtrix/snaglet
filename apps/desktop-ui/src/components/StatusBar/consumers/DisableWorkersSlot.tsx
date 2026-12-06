@@ -3,7 +3,17 @@ import { Button } from '@desktop/components';
 import { automaticIndexingMessage } from '@desktop/utils/automaticIndexing';
 import { workersApi } from '@desktop/utils/api';
 import type { WorkerStatusResponse } from '@desktop/utils/api';
-import { useCancelMaintenance, useEmbeddingWork } from '@desktop/utils/embeddingWorkState';
+import {
+  embeddingWorkState,
+  useCancelMaintenance,
+  useEmbeddingWork,
+} from '@desktop/utils/embeddingWorkState';
+import { useWs } from '@desktop/ws/useWs';
+import {
+  SETTINGS_CHANGED_EVENT,
+  SETTINGS_EVENT_CHANNEL,
+  type SettingsChangedEvent,
+} from '@snaglet/shared/types';
 import type { ResolvedWorkerPolicy } from '@snaglet/shared/types';
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { useStatusBarSlot } from '../StatusBarContext';
@@ -80,6 +90,7 @@ const DisableWorkersPopover: FC<{
 
   useEffect(() => {
     void onRefresh();
+    void embeddingWorkState.refreshMaintenance();
     const handle = window.setInterval(() => void onRefresh(), POLL_INTERVAL_MS);
     return () => window.clearInterval(handle);
   }, [onRefresh]);
@@ -113,7 +124,7 @@ const DisableWorkersPopover: FC<{
                 type="checkbox"
                 aria-label={label}
                 checked={disabledChecked}
-                disabled={!envEnabled || saving === key}
+                disabled={!policy || !envEnabled || saving === key}
                 onChange={(e) => void onSetEnabled(key, !e.target.checked)}
               />
               <span className={styles.copy}>
@@ -125,8 +136,8 @@ const DisableWorkersPopover: FC<{
         })}
       </div>
       {maintenance?.running && (
-        <div className={styles.backfillNote} role="status">
-          <div className={styles.backfillCopy}>
+        <div className={styles.backfillNote}>
+          <div className={styles.backfillCopy} role="status">
             <strong>
               Backfill running ({maintenance.processed}/{maintenance.total || '—'})
             </strong>
@@ -148,7 +159,7 @@ const DisableWorkersPopover: FC<{
           </Button>
         </div>
       )}
-      {cancelError && (
+      {maintenance?.running && cancelError && (
         <div className={styles.error} role="alert">
           {cancelError}
         </div>
@@ -158,6 +169,7 @@ const DisableWorkersPopover: FC<{
 };
 
 export const DisableWorkersSlot: FC = () => {
+  const { subscribe, unsubscribe, addMessageListener, connectionState } = useWs();
   const [status, setStatus] = useState<WorkerStatusResponse | null>(null);
   const [saving, setSaving] = useState<PolicyKey | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -194,7 +206,25 @@ export const DisableWorkersSlot: FC = () => {
 
   useEffect(() => {
     void load();
-  }, [load]);
+    subscribe(SETTINGS_EVENT_CHANNEL);
+    const remove = addMessageListener((message) => {
+      const change = message.payload as Partial<SettingsChangedEvent> | null;
+      if (
+        message.channel === SETTINGS_EVENT_CHANNEL &&
+        message.type === SETTINGS_CHANGED_EVENT &&
+        change?.category === 'workers'
+      )
+        void load();
+    });
+    return () => {
+      remove();
+      unsubscribe(SETTINGS_EVENT_CHANNEL);
+    };
+  }, [load, subscribe, unsubscribe, addMessageListener]);
+
+  useEffect(() => {
+    if (connectionState === 'open') void load();
+  }, [connectionState, load]);
 
   const setEnabled = useCallback(async (key: PolicyKey, enabled: boolean) => {
     saves.current += 1;
@@ -202,15 +232,16 @@ export const DisableWorkersSlot: FC = () => {
     setError(null);
     try {
       const next = await workersApi.savePolicy({ [key]: enabled });
+      if (!mountedRef.current) return;
       setStatus((current) => {
         if (!current || isSamePolicy(current.policy, next)) return current;
         return { ...current, policy: next };
       });
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't save the worker setting"));
+      if (mountedRef.current) setError(getErrorMessage(err, "Couldn't save the worker setting"));
     } finally {
       saves.current += 1;
-      setSaving(null);
+      if (mountedRef.current) setSaving(null);
     }
   }, []);
 

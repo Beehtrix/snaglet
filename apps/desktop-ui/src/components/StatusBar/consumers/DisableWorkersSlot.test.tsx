@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WsMessage } from '@snaglet/shared/types';
 import type { EmbeddingMaintenanceStatus, WorkerStatusResponse } from '@desktop/utils/api';
 import { embeddingWorkState } from '@desktop/utils/embeddingWorkState';
 import { StatusBar } from '../StatusBar';
@@ -10,6 +11,13 @@ import { DisableWorkersSlot } from './DisableWorkersSlot';
 const status = vi.fn();
 const savePolicy = vi.fn();
 const cancelMaintenanceJob = vi.fn();
+const getMaintenanceStatus = vi.fn();
+const ws = vi.hoisted(() => ({
+  subscribe: vi.fn(),
+  unsubscribe: vi.fn(),
+  addMessageListener: vi.fn((_listener: (message: WsMessage) => void) => () => {}),
+}));
+vi.mock('@desktop/ws/useWs', () => ({ useWs: () => ({ ...ws, connectionState: 'closed' }) }));
 vi.mock('@desktop/utils/api', () => ({
   workersApi: {
     status: () => status(),
@@ -17,6 +25,7 @@ vi.mock('@desktop/utils/api', () => ({
   },
   embeddingsApi: {
     cancelMaintenanceJob: () => cancelMaintenanceJob(),
+    getMaintenanceStatus: () => getMaintenanceStatus(),
   },
 }));
 
@@ -44,6 +53,8 @@ beforeEach(() => {
   status.mockReset();
   savePolicy.mockReset();
   cancelMaintenanceJob.mockReset();
+  getMaintenanceStatus.mockReset();
+  getMaintenanceStatus.mockImplementation(async () => embeddingWorkState.getSnapshot().maintenance);
   embeddingWorkState.setMaintenance(null);
 });
 afterEach(() => {
@@ -276,4 +287,38 @@ it('shows an error alert if canceling the running backfill fails in the workers 
   fireEvent.click(screen.getByRole('button', { name: 'Cancel backfill' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Network down');
   expect(screen.getByRole('button', { name: 'Cancel backfill' })).toBeEnabled();
+});
+
+it('discovers a backfill started elsewhere when worker controls open', async () => {
+  status.mockResolvedValue(statusResponse());
+  getMaintenanceStatus.mockResolvedValue({
+    running: true,
+    jobId: 'external-job',
+    processed: 2,
+    total: 7,
+  });
+  renderSlot();
+  fireEvent.click(await screen.findByText('Workers'));
+  expect(await screen.findByText('Backfill running (2/7)')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Cancel backfill' })).toBeEnabled();
+});
+
+it('refreshes closed worker tone after a settings websocket event', async () => {
+  status.mockResolvedValue(statusResponse());
+  renderSlot();
+  const button = await screen.findByRole('button', { name: /Workers/ });
+  await waitFor(() => expect(status).toHaveBeenCalledOnce());
+  const before = button.className;
+  status.mockResolvedValue(statusResponse({ hooksEnabled: false }));
+  await act(async () => {
+    const listener =
+      ws.addMessageListener.mock.calls[ws.addMessageListener.mock.calls.length - 1]?.[0];
+    listener?.({
+      channel: 'settings',
+      type: 'settings:changed',
+      payload: { category: 'workers', key: 'hooks_enabled' },
+    });
+  });
+  expect(status).toHaveBeenCalledTimes(2);
+  expect(button.className).not.toBe(before);
 });
