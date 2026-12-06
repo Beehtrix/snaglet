@@ -185,7 +185,7 @@ const PROPOSED = [
   ),
 ];
 
-/** The panel wired to the real proposals hook, as AgentsSection wires it. */
+/** The panel wired to the real proposals hook, as AgentPopover wires it. */
 function Harness({ agentId = 'a1' }: { agentId?: string }) {
   const { proposed, proposedError, loadProposed, resolveProposed } = useProposedMemories('t1');
   return (

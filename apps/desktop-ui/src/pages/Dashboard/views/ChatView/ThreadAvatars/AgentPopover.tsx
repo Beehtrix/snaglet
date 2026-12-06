@@ -1,0 +1,160 @@
+import { useEffect, useRef, type FC } from 'react';
+import { Button } from '@desktop/components';
+import { ExportButton } from '@desktop/components/ExportButton';
+import type { ThreadParticipant } from '@desktop/utils/api';
+import { AgentDetail } from '../settings/AgentDetail';
+import { AgentThreadMemoriesPanel } from '../settings/AgentThreadMemoriesPanel';
+import type { AgentEntry } from '../settings/settings-types';
+import { agentEntryRole } from '../settings/threadAgents';
+import { useProposedMemories } from '../settings/useProposedMemories';
+import { AvatarSurface } from './AvatarSurface';
+import styles from './ThreadAvatars.module.scss';
+
+/** Which list fills the body, or null for the agent's settings form. */
+export type AgentPopoverView = 'memories' | 'summaries' | null;
+
+export function agentEntryName({ agent, participant }: AgentEntry): string {
+  return agent ? agent.name || 'Untitled agent' : participant.agentId.slice(0, 8);
+}
+
+interface AgentPopoverProps {
+  anchor: HTMLElement;
+  threadId: string;
+  entry: AgentEntry;
+  view: AgentPopoverView;
+  onViewChange: (view: AgentPopoverView) => void;
+  /** False hides "Remove from thread" (a DM's membership is fixed). */
+  canRemove: boolean;
+  focusMemoryId: string | null;
+  focusSummaryId: string | null;
+  /** Changes when a memory notice is clicked: the proposals are read again. */
+  memoryNoticeN: number | null;
+  onParticipantUpdated: (next: ThreadParticipant) => void;
+  onParticipantRemoved: (agentId: string) => void;
+  onClose: () => void;
+}
+
+/** One agent's settings, memories and summaries in this thread, above its avatar. */
+export const AgentPopover: FC<AgentPopoverProps> = ({
+  anchor,
+  threadId,
+  entry,
+  view,
+  onViewChange,
+  canRemove,
+  focusMemoryId,
+  focusSummaryId,
+  memoryNoticeN,
+  onParticipantUpdated,
+  onParticipantRemoved,
+  onClose,
+}) => {
+  const { participant, agent } = entry;
+  const name = agentEntryName(entry);
+  const role = agentEntryRole(entry);
+
+  // Proposals recorded in this thread belong to the person, not to one agent:
+  // every agent's Memories list shows them first.
+  const { proposed, proposedError, loadProposed, resolveProposed } = useProposedMemories(threadId);
+  const seenNoticeN = useRef(memoryNoticeN);
+  useEffect(() => {
+    if (seenNoticeN.current === memoryNoticeN) return;
+    seenNoticeN.current = memoryNoticeN;
+    if (memoryNoticeN !== null) loadProposed();
+  }, [memoryNoticeN, loadProposed]);
+
+  return (
+    <AvatarSurface anchor={anchor} label={`${name} in this thread`} width={460} onDismiss={onClose}>
+      <header className={styles.popoverHeader}>
+        <div className={styles.popoverHeading}>
+          <h3 className={styles.popoverName}>{name}</h3>
+          {role && <span className={styles.popoverRole}>{role}</span>}
+        </div>
+        <Button variant="ghost" size="sm" iconOnly aria-label="Close" onClick={onClose}>
+          ×
+        </Button>
+      </header>
+      <div className={styles.viewNav} role="group" aria-label="Agent settings sections">
+        <Button
+          variant="ghost"
+          size="sm"
+          className={styles.viewNavBtn}
+          aria-pressed={view === null}
+          title="Model, budget, tool access and thread prompt"
+          onClick={() => onViewChange(null)}
+        >
+          Settings
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={styles.viewNavBtn}
+          aria-pressed={view === 'memories'}
+          aria-label={proposed.length > 0 ? `Memories, ${proposed.length} proposed` : undefined}
+          title={
+            proposed.length > 0
+              ? `Show this agent's memories in this thread, and ${proposed.length} proposed for your approval`
+              : "Show this agent's memories in this thread"
+          }
+          onClick={() => {
+            onViewChange('memories');
+            loadProposed();
+          }}
+        >
+          Memories
+          {proposed.length > 0 && (
+            <span className={styles.viewNavCount} aria-hidden>
+              {proposed.length}
+            </span>
+          )}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={styles.viewNavBtn}
+          aria-pressed={view === 'summaries'}
+          title="Show this agent's thread summaries"
+          onClick={() => onViewChange('summaries')}
+        >
+          Summaries
+        </Button>
+      </div>
+      {/* Exports every memory the agent holds, not only this thread's. */}
+      {view === 'memories' && (
+        <div className={styles.exportRow}>
+          <ExportButton
+            kind="agent_memories"
+            id={participant.agentId}
+            suggestedName={`${agent?.name ?? 'agent'} memories.md`}
+            label="Export all memories"
+          />
+        </div>
+      )}
+      <div className={styles.popoverBody}>
+        {view ? (
+          <AgentThreadMemoriesPanel
+            tab={view}
+            agentId={participant.agentId}
+            agentName={agent?.name ?? null}
+            threadId={threadId}
+            focusMemoryId={focusMemoryId}
+            focusSummaryId={focusSummaryId}
+            proposed={proposed}
+            proposedError={proposedError}
+            onResolveProposed={resolveProposed}
+          />
+        ) : (
+          <div className={styles.detail}>
+            <AgentDetail
+              entry={entry}
+              threadId={threadId}
+              onParticipantUpdated={onParticipantUpdated}
+              onParticipantRemoved={onParticipantRemoved}
+              canRemove={canRemove}
+            />
+          </div>
+        )}
+      </div>
+    </AvatarSurface>
+  );
+};

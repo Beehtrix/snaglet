@@ -1,16 +1,14 @@
 /**
- * DmView — a home thread's Settings: ChatView's settings panel narrowed to
- * the Agents section only, opened beside the chat from the header. With one
- * section left it shows no tab strip; Maintenance is gone (clearing lives on
- * the header, history is preserved by "Fork thread to workspace"). An
- * agent-to-agent DM has no Settings.
+ * DmView — a home thread's agent settings: the agent's avatar sits above the
+ * composer, as in a workspace thread, and opens the agent's settings for this
+ * thread. A DM is between exactly its two parties, so there is no add chip
+ * and no "Remove from thread". An agent-to-agent DM shows no avatar row.
  *
- * The settings panel, its Agents section, the agent detail form
- * and the Clear dialog are the real shared components; the agent form's
- * heavy editors and the realtime transcript are stubbed, as in the chat
- * settings suites.
+ * The avatar row, its popover and the agent detail form are the real shared
+ * components; the agent form's heavy editors and the realtime transcript are
+ * stubbed, as in the chat settings suites.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SnagletAgent } from '@snaglet/shared/types';
@@ -28,6 +26,7 @@ const api = vi.hoisted(() => ({
   deleteThread: vi.fn(),
   updateParticipantOverrides: vi.fn(),
   clear: vi.fn(),
+  getContextUsage: vi.fn(),
   listAgents: vi.fn(),
   getUser: vi.fn(),
 }));
@@ -44,9 +43,15 @@ vi.mock('@desktop/utils/api', async (importOriginal) => {
       delete: (threadId: string) => api.deleteThread(threadId),
       updateParticipantOverrides: (...a: unknown[]) => api.updateParticipantOverrides(...a),
       clear: (...a: unknown[]) => api.clear(...a),
+      getContextUsage: (...a: unknown[]) => api.getContextUsage(...a),
     },
+    memoriesApi: { ...actual.memoriesApi, listProposed: async () => [] },
   };
 });
+
+vi.mock('@desktop/ws/useWs', () => ({
+  useWs: () => ({ addMessageListener: () => () => undefined }),
+}));
 
 const stream = vi.hoisted(() => ({ current: null as UseChatStreamResult | null }));
 vi.mock('../ChatView/hooks/useChatStream', () => ({
@@ -161,8 +166,6 @@ function chatStream(over: Partial<UseChatStreamResult> = {}): UseChatStreamResul
   } as UseChatStreamResult;
 }
 
-const settingsPanel = (): HTMLElement => screen.getByTestId('dm-settings');
-
 beforeEach(() => {
   vi.clearAllMocks();
   stream.current = chatStream();
@@ -180,56 +183,30 @@ beforeEach(() => {
     })
   );
   api.clear.mockResolvedValue({ deletedMessages: 4 });
+  api.getContextUsage.mockResolvedValue({ percent: 35 });
 });
 
-describe('DmView — home thread settings', () => {
-  it('the Settings toggle opens the sidebar with only Agents and no tab strip', async () => {
+describe('DmView — the agent avatar above the composer', () => {
+  it('a home thread shows its agent’s avatar with the context ring and no add chip', async () => {
     render(<DmView threadId={THREAD} />);
 
-    const toggle = await screen.findByRole('button', { name: 'Home thread settings' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByTestId('dm-settings')).toBeNull();
-
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    const panel = settingsPanel();
-    // A home thread narrows to Agents alone, so there is no chooser at all.
-    expect(within(panel).queryByRole('tab')).toBeNull();
-    expect(within(panel).queryByRole('tab', { name: 'Maintenance' })).toBeNull();
-    // The one section still renders — the agent's detail heading is present.
-    await within(panel).findByRole('heading', { name: 'Test Agent A' });
-    // Resizable like the chat's settings panel.
+    const row = await screen.findByRole('group', { name: 'Agents in this thread' });
     expect(
-      within(panel).getByRole('separator', { name: 'Resize settings panel' })
+      await within(row).findByRole('button', { name: 'Test Agent A, 35% of context used' })
     ).toBeInTheDocument();
-
-    fireEvent.click(toggle);
-    expect(screen.queryByTestId('dm-settings')).toBeNull();
+    expect(within(row).getAllByRole('button')).toHaveLength(1);
   });
 
-  it('the agent card is static (no combobox/button) when the thread holds one agent', async () => {
-    render(<DmView threadId={THREAD} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Home thread settings' }));
-    const panel = settingsPanel();
-    await within(panel).findByRole('heading', { name: 'Test Agent A' });
-    // No switch affordance: not a combobox, and no "Agent, selected …" trigger.
-    expect(within(panel).queryByRole('combobox')).toBeNull();
-    expect(within(panel).queryByRole('button', { name: /Agent, selected/ })).toBeNull();
-    expect(within(panel).queryByTitle('Switch to another agent in this thread')).toBeNull();
-  });
-
-  it('the Agents tab edits the agent through the chat settings API, with no add or remove', async () => {
+  it('the avatar opens the agent’s settings, edited through the chat settings API, with no remove', async () => {
     const user = userEvent.setup();
     render(<DmView threadId={THREAD} />);
-    await user.click(await screen.findByRole('button', { name: 'Home thread settings' }));
+    await user.click(await screen.findByRole('button', { name: /^Test Agent A,/ }));
 
-    const panel = settingsPanel();
-    await within(panel).findByRole('heading', { name: 'Test Agent A' });
-    // A DM is between exactly its two parties.
-    expect(within(panel).queryByRole('button', { name: /\+ agent/i })).toBeNull();
-    expect(within(panel).queryByRole('button', { name: 'Remove from thread' })).toBeNull();
+    const popover = await screen.findByRole('dialog', { name: 'Test Agent A in this thread' });
+    expect(within(popover).getByRole('heading', { name: 'Test Agent A' })).toBeInTheDocument();
+    expect(within(popover).queryByRole('button', { name: 'Remove from thread' })).toBeNull();
 
-    await user.click(within(panel).getByRole('radio', { name: 'Limited' }));
+    await user.click(within(popover).getByRole('radio', { name: 'Limited' }));
     await waitFor(() =>
       expect(api.updateParticipantOverrides).toHaveBeenCalledWith(THREAD, AGENT_A, {
         maxToolCallsPerTurn: null,
@@ -238,7 +215,7 @@ describe('DmView — home thread settings', () => {
     );
   });
 
-  it('an agent-to-agent thread has no Settings', async () => {
+  it('an agent-to-agent thread has no avatar row', async () => {
     api.listParticipants.mockResolvedValue([
       participant('agent', AGENT_A),
       participant('agent', AGENT_B),
@@ -247,8 +224,7 @@ describe('DmView — home thread settings', () => {
     render(<DmView threadId={THREAD} />);
 
     await screen.findByText(/read only/i);
-    expect(screen.queryByRole('button', { name: 'Home thread settings' })).toBeNull();
-    expect(screen.queryByTestId('dm-settings')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Agents in this thread' })).toBeNull();
     // The header carries Clear; Trim older messages is gone.
     expect(screen.getByRole('button', { name: 'Clear' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Trim older messages' })).toBeNull();

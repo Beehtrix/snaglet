@@ -759,8 +759,8 @@ export const threadsApi = {
     ),
   /**
    * Full history of summary versions a given agent has compacted in
-   * this thread, newest first. Backs the per-agent "Thread summaries"
-   * tab in thread settings → Agents.
+   * this thread, newest first. Backs the Summaries list in the agent's
+   * popover above the thread composer.
    */
   listAgentSummaries: (threadId: string, agentId: string) =>
     fetchData<ThreadSummaryRecord[]>(getApiUrl(`/threads/${threadId}/agents/${agentId}/summaries`)),

@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
     setParticipantModel: vi.fn(),
     removeParticipant: vi.fn(),
     updateParticipantOverrides: vi.fn(),
+    getContextUsage: vi.fn(),
   },
   agentsList: vi.fn(),
   tablesList: vi.fn(),
@@ -56,12 +57,15 @@ vi.mock('@desktop/components/AgentConfigCard/index.js', () => ({
 vi.mock('@desktop/features/skills/index.js', () => ({
   ThreadSkillsSection: () => null,
 }));
+vi.mock('@desktop/ws/useWs', () => ({
+  useWs: () => ({ addMessageListener: () => () => undefined }),
+}));
 vi.mock('./ThreadUtilityModelOverride', () => ({
   ThreadUtilityModelOverride: () => null,
 }));
 
 import { AgentDetail } from './AgentDetail';
-import { AgentsSection } from './AgentsSection';
+import { ThreadAvatars } from '../ThreadAvatars/ThreadAvatars';
 
 const THREAD_ID = 'thread-1111111111111-aaaaaaaaa';
 const DOC: NodeChipData = { id: 'doc-1111111111111-aaaaaaaaa', kind: 'doc', title: 'Doc A' };
@@ -302,7 +306,7 @@ describe("AgentDetail a subagent's instructions", () => {
   });
 });
 
-describe('AgentsSection switching agents while a save is in flight', () => {
+describe('switching agent popovers while a save is in flight', () => {
   it("leaves the next agent's instructions alone when the first agent's save finishes after the switch", async () => {
     api.agentsList.mockResolvedValue([AGENT_A, AGENT_B]);
     api.threads.listParticipants.mockResolvedValue([
@@ -316,15 +320,16 @@ describe('AgentsSection switching agents while a save is in flight', () => {
           finishSave = () => resolve({ ...participant(agentId), ...patch });
         })
     );
-    render(<AgentsSection threadId={THREAD_ID} />);
+    api.threads.getContextUsage.mockResolvedValue({ percent: 10 });
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+    await userEvent.click(await screen.findByRole('button', { name: /^Test Agent A,/ }));
     await screen.findByRole('heading', { name: 'Test Agent A' });
 
     typeAtEnd(await openInstructions(), 'Only for agent A.');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(api.threads.updateParticipantOverrides).toHaveBeenCalledTimes(1);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Agent, selected Test Agent A' }));
-    await userEvent.click(screen.getByRole('option', { name: /Test Agent B/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Test Agent B,/ }));
     await screen.findByRole('heading', { name: 'Test Agent B' });
     const inputB = await openInstructions();
     await waitFor(() => expect(editorOf(inputB).getText()).toBe('Agent B rules.'));

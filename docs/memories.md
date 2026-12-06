@@ -10,7 +10,7 @@ which teammates can't read. Knowledge to share belongs in a doc.
   facts about how you work in any conversation, not just onboarding. If she spots a connection you
   haven’t confirmed, she should check with you before treating it as fact.
 - Agent page → **Memories** lists every memory the agent holds, newest first, with its thread.
-- Thread settings → **Agents** → **Memories** lists what that agent remembered in this thread,
+- An agent's avatar above the composer → **Memories** lists what it remembered in this thread,
   proposals about you first: ✓ keeps one (marked **About you**, recallable in the thread), ✕
   removes it. **Export all memories** saves all of the agent's memories as a Markdown file.
 - Deleting a memory (its trash button) can't be undone.
@@ -19,9 +19,9 @@ which teammates can't read. Knowledge to share belongs in a doc.
 
 Long threads are folded: older turns become a summary so the model can keep going.
 
-- Thread settings → **Agents**: **Summaries** lists an agent's summaries, and **Compact** folds
-  right away. **Compress all contexts** on the **General** tab does every agent.
-- The **Summary model** (agent page **Overview**, or per thread on **Agents**) writes summaries. By
+- An agent's avatar above the composer: **Summaries** lists its summaries, and **Compact** folds
+  right away. **Compress all contexts** on the **General** tab of thread settings does every agent.
+- The **Summary model** (agent page **Overview**, or per thread on the agent's avatar) writes summaries. By
   default the agent's own model does.
 - An agent new to a thread sees only the newest history that fits 30% of its context window, never
   a summary of what it missed.

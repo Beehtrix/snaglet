@@ -1,0 +1,435 @@
+/**
+ * The avatar row above the composer: one avatar per agent with its context
+ * ring, the popover each opens, the add chip and "Remove from thread".
+ */
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SnagletAgent } from '@snaglet/shared/types';
+import type { ThreadParticipant } from '@desktop/utils/api';
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_API_BASE_URL', '/api');
+  vi.stubEnv('VITE_APP_NAME', 'Snaglet');
+});
+
+const api = vi.hoisted(() => ({
+  threads: {
+    listParticipants: vi.fn(),
+    addParticipant: vi.fn(),
+    removeParticipant: vi.fn(),
+    getContextUsage: vi.fn(),
+  },
+  agents: { list: vi.fn(), get: vi.fn() },
+  listProposed: vi.fn(),
+}));
+const ws = vi.hoisted(() => ({ listeners: new Set<(msg: unknown) => void>() }));
+
+vi.mock('@desktop/utils/api', () => ({
+  threadsApi: api.threads,
+  agentsApi: api.agents,
+  memoriesApi: { listProposed: (threadId: string) => api.listProposed(threadId) },
+}));
+vi.mock('@desktop/ws/useWs', () => ({
+  useWs: () => ({
+    addMessageListener: (fn: (msg: unknown) => void) => {
+      ws.listeners.add(fn);
+      return () => ws.listeners.delete(fn);
+    },
+  }),
+}));
+vi.mock('@desktop/hooks/useToolOptions.js', () => ({
+  useToolOptions: () => [],
+  toolAccessOf: () => ({ mode: 'all', allowList: [], denyList: [] }),
+}));
+vi.mock('@desktop/features/rich-markdown/workspace-editor/index.js', () => ({
+  WorkspaceEditor: () => null,
+  EditorSaveHint: () => null,
+  useEditorSaveStatus: () => ({
+    status: { state: 'idle', error: null },
+    onSaveStateChange: vi.fn(),
+  }),
+}));
+vi.mock('@desktop/features/skills', () => ({ ThreadSkillsSection: () => null }));
+vi.mock('@desktop/components/BudgetControl/BudgetControl.js', () => ({
+  BudgetControl: () => null,
+}));
+vi.mock('@desktop/components/ToolAccessEditor/index.js', () => ({
+  ToolAccessEditor: () => null,
+}));
+vi.mock('@desktop/components/AgentConfigCard/index.js', () => ({
+  ContextWindowPanel: () => null,
+}));
+vi.mock('@desktop/components/AgentModelEditor/index.js', () => ({
+  AgentModelEditor: () => <button type="button">Model control</button>,
+}));
+vi.mock('@desktop/components/ExportButton', () => ({ ExportButton: () => null }));
+vi.mock('../settings/ThreadUtilityModelOverride', () => ({
+  ThreadUtilityModelOverride: () => null,
+}));
+vi.mock('../settings/AgentThreadMemoriesPanel', () => ({
+  AgentThreadMemoriesPanel: ({ tab, agentId }: { tab: string; agentId: string }) => (
+    <div data-testid="context-list">{`${tab}:${agentId}`}</div>
+  ),
+}));
+
+import { ThreadAvatars } from './ThreadAvatars';
+
+const THREAD_ID = 'thread-1111111111111-aaaaaaaaa';
+
+function agent(id: string, name: string, role?: string): SnagletAgent {
+  return { id, name, role, provider: 'provider-a', modelId: 'model-a' } as unknown as SnagletAgent;
+}
+
+function participant(agentId: string): ThreadParticipant {
+  return {
+    id: `participant-${agentId}`,
+    threadId: THREAD_ID,
+    memberId: `member-${agentId}`,
+    kind: 'agent',
+    agentId,
+    role: 'participant',
+    credentialId: null,
+    providerId: null,
+    modelId: null,
+    addedAt: '',
+    systemPromptAddendum: null,
+    toolAccessMode: null,
+    toolAccessAllowList: null,
+    toolAccessDenyList: null,
+    toolOverrides: null,
+    maxToolCallsPerTurn: null,
+    maxDurationSeconds: null,
+    autoRespond: true,
+    disableFallback: false,
+  } as ThreadParticipant;
+}
+
+const ALPHA = agent('a1', 'Alpha', 'Researcher');
+const BETA = agent('a2', 'Beta', 'Builder');
+const GAMMA = agent('a3', 'Gamma', 'Reviewer');
+
+const avatar = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name},`) });
+const popover = (name: string) => screen.queryByRole('dialog', { name: `${name} in this thread` });
+
+beforeEach(() => {
+  ws.listeners.clear();
+  for (const fn of [...Object.values(api.threads), ...Object.values(api.agents)]) fn.mockReset();
+  api.listProposed.mockReset().mockResolvedValue([]);
+  api.agents.list.mockResolvedValue([ALPHA, BETA, GAMMA]);
+  api.threads.listParticipants.mockResolvedValue([participant('a1'), participant('a2')]);
+  api.threads.getContextUsage.mockImplementation(async (_threadId: string, agentId: string) => ({
+    percent: agentId === 'a1' ? 41.6 : 80,
+  }));
+});
+
+describe('the avatar row', () => {
+  it('shows one avatar per agent, labeled with its name and context use', async () => {
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+
+    const row = await screen.findByRole('group', { name: 'Agents in this thread' });
+    const alpha = await within(row).findByRole('button', { name: 'Alpha, 42% of context used' });
+    const beta = await within(row).findByRole('button', { name: 'Beta, 80% of context used' });
+    expect(api.threads.getContextUsage).toHaveBeenCalledWith(THREAD_ID, 'a1');
+    expect(api.threads.getContextUsage).toHaveBeenCalledWith(THREAD_ID, 'a2');
+
+    // The ring sweeps the used share; from 80% it takes the warning colour.
+    expect(alpha.style.getPropertyValue('--ring-deg')).toBe(`${41.6 * 3.6}deg`);
+    expect(alpha).not.toHaveAttribute('data-warning');
+    expect(beta.style.getPropertyValue('--ring-deg')).toBe('288deg');
+    expect(beta).toHaveAttribute('data-warning', 'true');
+  });
+
+  it('says so when an agent’s context use is unknown', async () => {
+    api.threads.getContextUsage.mockRejectedValue(new Error('no model'));
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+    const alpha = await screen.findByRole('button', { name: 'Alpha, context usage unknown' });
+    expect(alpha.style.getPropertyValue('--ring-deg')).toBe('0deg');
+  });
+
+  it('reads an agent’s context use again when its run ends', async () => {
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+    await screen.findByRole('button', { name: 'Alpha, 42% of context used' });
+
+    api.threads.getContextUsage.mockResolvedValue({ percent: 91 });
+    act(() => {
+      for (const listener of ws.listeners) {
+        listener({ type: 'socket:done', channel: THREAD_ID, payload: { agentId: 'a1' } });
+        listener({ type: 'socket:done', channel: 'another-thread', payload: { agentId: 'a2' } });
+      }
+    });
+
+    const alpha = await screen.findByRole('button', { name: 'Alpha, 91% of context used' });
+    expect(alpha).toHaveAttribute('data-warning', 'true');
+    expect(screen.getByRole('button', { name: 'Beta, 80% of context used' })).toBeInTheDocument();
+  });
+
+  it('reloads when the thread’s agents change, keeping an open popover', async () => {
+    const { rerender } = render(
+      <ThreadAvatars threadId={THREAD_ID} participantAgentIds={['a1', 'a2']} />
+    );
+    await userEvent.click(await avatar('Beta'));
+    expect(popover('Beta')).toBeInTheDocument();
+
+    api.threads.listParticipants.mockResolvedValue([
+      participant('a1'),
+      participant('a2'),
+      participant('a3'),
+    ]);
+    rerender(<ThreadAvatars threadId={THREAD_ID} participantAgentIds={['a1', 'a2', 'a3']} />);
+
+    expect(await avatar('Gamma')).toBeInTheDocument();
+    expect(popover('Beta')).toBeInTheDocument();
+  });
+});
+
+describe('an agent’s popover', () => {
+  it('opens above its avatar with the name, role and the agent’s settings', async () => {
+    const user = userEvent.setup();
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+    const alpha = await avatar('Alpha');
+    expect(alpha).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(alpha);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Alpha in this thread' });
+    expect(alpha).toHaveAttribute('aria-expanded', 'true');
+    expect(within(dialog).getByRole('heading', { name: 'Alpha' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Researcher')).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Model' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Settings' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await waitFor(() => expect(dialog).toHaveFocus());
+  });
+
+  it('closes on its close button, on Escape and on a press outside, returning focus', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <ThreadAvatars threadId={THREAD_ID} />
+        <p>elsewhere</p>
+      </>
+    );
+    const alpha = await avatar('Alpha');
+
+    await user.click(alpha);
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close' })
+    );
+    expect(popover('Alpha')).toBeNull();
+    expect(alpha).toHaveFocus();
+
+    await user.click(alpha);
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Model control' }));
+    await user.keyboard('{Escape}');
+    expect(popover('Alpha')).toBeNull();
+    expect(alpha).toHaveFocus();
+
+    await user.click(alpha);
+    await screen.findByRole('dialog');
+    await user.click(screen.getByText('elsewhere'));
+    expect(popover('Alpha')).toBeNull();
+  });
+
+  it('closes when its avatar is clicked again, and switches to another agent’s', async () => {
+    const user = userEvent.setup();
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+    const alpha = await avatar('Alpha');
+
+    await user.click(alpha);
+    expect(popover('Alpha')).toBeInTheDocument();
+    await user.click(alpha);
+    expect(popover('Alpha')).toBeNull();
+
+    await user.click(alpha);
+    await user.click(await avatar('Beta'));
+    expect(popover('Alpha')).toBeNull();
+    expect(popover('Beta')).toBeInTheDocument();
+  });
+
+  it('switches between the settings, memories and summaries of that agent', async () => {
+    const user = userEvent.setup();
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+    await user.click(await avatar('Beta'));
+
+    await user.click(screen.getByRole('button', { name: 'Memories' }));
+    expect(screen.getByTestId('context-list')).toHaveTextContent('memories:a2');
+    await user.click(screen.getByRole('button', { name: 'Summaries' }));
+    expect(screen.getByTestId('context-list')).toHaveTextContent('summaries:a2');
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.queryByTestId('context-list')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Model' })).toBeInTheDocument();
+  });
+
+  it('opens for a deep-linked agent, on the list a memory or summary link names', async () => {
+    const { rerender } = render(<ThreadAvatars threadId={THREAD_ID} focusAgentId="a2" />);
+    expect(await screen.findByRole('dialog', { name: 'Beta in this thread' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Model' })).toBeInTheDocument();
+
+    rerender(<ThreadAvatars threadId={THREAD_ID} focusAgentId="a1" focusSummaryId="s1" />);
+    expect(await screen.findByRole('dialog', { name: 'Alpha in this thread' })).toBeInTheDocument();
+    expect(screen.getByTestId('context-list')).toHaveTextContent('summaries:a1');
+
+    // A link that names no agent opens on the first one.
+    rerender(<ThreadAvatars threadId={THREAD_ID} focusMemoryId="m1" />);
+    await waitFor(() =>
+      expect(screen.getByTestId('context-list')).toHaveTextContent('memories:a1')
+    );
+  });
+
+  it('stays closed after the user closes a deep-linked popover', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ThreadAvatars threadId={THREAD_ID} focusAgentId="a2" />);
+    await screen.findByRole('dialog', { name: 'Beta in this thread' });
+    await user.keyboard('{Escape}');
+    rerender(<ThreadAvatars threadId={THREAD_ID} focusAgentId="a2" participantAgentIds={['a1']} />);
+    await waitFor(() => expect(api.threads.listParticipants).toHaveBeenCalledTimes(2));
+    expect(popover('Beta')).toBeNull();
+  });
+
+  it('opens an agent’s memories for each click on a memory notice', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ThreadAvatars threadId={THREAD_ID} />);
+    await avatar('Alpha');
+
+    rerender(<ThreadAvatars threadId={THREAD_ID} memoryNoticeRequest={{ agentId: 'a2', n: 1 }} />);
+    expect(await screen.findByRole('dialog', { name: 'Beta in this thread' })).toBeInTheDocument();
+    expect(screen.getByTestId('context-list')).toHaveTextContent('memories:a2');
+
+    await user.keyboard('{Escape}');
+    expect(popover('Beta')).toBeNull();
+    rerender(<ThreadAvatars threadId={THREAD_ID} memoryNoticeRequest={{ agentId: 'a2', n: 2 }} />);
+    expect(await screen.findByRole('dialog', { name: 'Beta in this thread' })).toBeInTheDocument();
+  });
+});
+
+describe('the add chip', () => {
+  it('lists the agents not in the thread, filters them, and adds the one picked', async () => {
+    const user = userEvent.setup();
+    const onAgentAdded = vi.fn();
+    api.agents.list.mockResolvedValue([ALPHA, BETA, GAMMA, agent('a4', 'Delta', 'Writer')]);
+    api.threads.addParticipant.mockResolvedValue(participant('a3'));
+    render(<ThreadAvatars threadId={THREAD_ID} onAgentAdded={onAgentAdded} />);
+
+    const chip = await screen.findByRole('button', { name: 'Add an agent' });
+    await user.click(chip);
+    const menu = await screen.findByRole('dialog', { name: 'Add an agent' });
+    const search = within(menu).getByRole('searchbox', { name: 'Search agents' });
+    await waitFor(() => expect(search).toHaveFocus());
+    expect(
+      (await within(menu).findAllByRole('button')).map((button) =>
+        button.getAttribute('aria-label')
+      )
+    ).toEqual(['Add Gamma', 'Add Delta']);
+
+    await user.type(search, 'review');
+    expect(within(menu).queryByRole('button', { name: 'Add Delta' })).toBeNull();
+
+    api.threads.listParticipants.mockResolvedValue([
+      participant('a1'),
+      participant('a2'),
+      participant('a3'),
+    ]);
+    await user.click(within(menu).getByRole('button', { name: 'Add Gamma' }));
+
+    expect(api.threads.addParticipant).toHaveBeenCalledWith(THREAD_ID, 'a3');
+    await waitFor(() => expect(onAgentAdded).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog', { name: 'Add an agent' })).toBeNull();
+    expect(await avatar('Gamma')).toBeInTheDocument();
+  });
+
+  it('says so when a search matches nothing or every agent is already in', async () => {
+    const user = userEvent.setup();
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+    await user.click(await screen.findByRole('button', { name: 'Add an agent' }));
+    await user.type(await screen.findByRole('searchbox', { name: 'Search agents' }), 'zzz');
+    expect(await screen.findByText('No agents match your search.')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    api.agents.list.mockResolvedValue([ALPHA, BETA]);
+    await user.click(screen.getByRole('button', { name: 'Add an agent' }));
+    expect(await screen.findByText('Every agent is already in this thread.')).toBeInTheDocument();
+  });
+
+  it('keeps the list open and reports a failed add', async () => {
+    const user = userEvent.setup();
+    const onAgentAdded = vi.fn();
+    api.threads.addParticipant.mockRejectedValue(new Error('Thread is full'));
+    render(<ThreadAvatars threadId={THREAD_ID} onAgentAdded={onAgentAdded} />);
+    await user.click(await screen.findByRole('button', { name: 'Add an agent' }));
+    await user.click(await screen.findByRole('button', { name: 'Add Gamma' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Thread is full');
+    expect(onAgentAdded).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Add Gamma' })).toBeEnabled();
+  });
+
+  it('is the way in when the thread has no agents, and is absent where none can join', async () => {
+    api.threads.listParticipants.mockResolvedValue([]);
+    const { unmount } = render(<ThreadAvatars threadId={THREAD_ID} />);
+    expect(await screen.findByRole('button', { name: 'Add an agent' })).toBeInTheDocument();
+    unmount();
+
+    api.threads.listParticipants.mockResolvedValue([participant('a1')]);
+    render(<ThreadAvatars threadId={THREAD_ID} canAdd={false} />);
+    await avatar('Alpha');
+    expect(screen.queryByRole('button', { name: 'Add an agent' })).toBeNull();
+  });
+});
+
+describe('"Remove from thread"', () => {
+  it('asks first, then removes the agent, its avatar and its popover', async () => {
+    const user = userEvent.setup();
+    const onAgentRemoved = vi.fn();
+    const onAgentAdded = vi.fn();
+    api.threads.removeParticipant.mockResolvedValue(undefined);
+    render(
+      <ThreadAvatars
+        threadId={THREAD_ID}
+        onAgentAdded={onAgentAdded}
+        onAgentRemoved={onAgentRemoved}
+      />
+    );
+    await user.click(await avatar('Alpha'));
+
+    await user.click(screen.getByRole('button', { name: 'Remove from thread' }));
+    expect(api.threads.removeParticipant).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Remove from thread' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove from thread' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm remove' }));
+
+    expect(api.threads.removeParticipant).toHaveBeenCalledWith(THREAD_ID, 'a1');
+    await waitFor(() => expect(onAgentRemoved).toHaveBeenCalledTimes(1));
+    expect(onAgentAdded).not.toHaveBeenCalled();
+    expect(popover('Alpha')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Alpha,/ })).toBeNull();
+    // Focus lands on what is left of the row, not on the page.
+    expect(await avatar('Beta')).toHaveFocus();
+  });
+
+  it('is offered for the last agent too: a thread may be left with none', async () => {
+    const user = userEvent.setup();
+    api.threads.listParticipants.mockResolvedValue([participant('a1')]);
+    api.threads.removeParticipant.mockResolvedValue(undefined);
+    render(<ThreadAvatars threadId={THREAD_ID} />);
+    await user.click(await avatar('Alpha'));
+    await user.click(screen.getByRole('button', { name: 'Remove from thread' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm remove' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Alpha,/ })).toBeNull());
+    expect(screen.getByRole('button', { name: 'Add an agent' })).toHaveFocus();
+  });
+
+  it('is absent where the thread’s agents are fixed (a DM)', async () => {
+    const user = userEvent.setup();
+    render(<ThreadAvatars threadId={THREAD_ID} canAdd={false} canRemove={false} />);
+    await user.click(await avatar('Alpha'));
+    await screen.findByRole('heading', { name: 'Model' });
+    expect(screen.queryByRole('button', { name: 'Remove from thread' })).toBeNull();
+  });
+});

@@ -20,7 +20,6 @@ import {
 } from '@desktop/utils/api';
 import { onLibraryEvent } from '@desktop/utils/workspaceEvents';
 import { getErrorMessage } from '@snaglet/shared/utils';
-import { useElementWidth } from '@desktop/hooks/useElementWidth';
 import { MessageList } from '../ChatView/MessageList/MessageList';
 import type { MessageAuthor } from '../ChatView/MessageRow/MessageRow';
 import { Composer } from '../ChatView/Composer/Composer';
@@ -33,12 +32,9 @@ import { ForkThreadModal } from './ForkThreadModal';
 import { showToast } from '@desktop/utils/toast';
 import { requestOpenThread } from '@desktop/utils/openThread';
 import { useDashboardNavigation } from '@desktop/pages/Dashboard/selection/DashboardNavigationContext';
-import { ChatSettings, type ChatSettingsSection } from '../ChatView/settings/ChatSettings';
-import { useSettingsPanelSize } from '../ChatView/useSettingsPanelSize';
+import { ThreadAvatars } from '../ChatView/ThreadAvatars/ThreadAvatars';
 import { useChatStream } from '../ChatView/hooks/useChatStream';
 import type { RunActivity } from '../ChatView/hooks/types';
-// The settings sidebar / drawer frame and its resize handles are ChatView's own.
-import chatStyles from '../ChatView/ChatView.module.scss';
 import styles from './DmView.module.scss';
 
 interface DmViewProps {
@@ -48,19 +44,6 @@ interface DmViewProps {
   /** Close the pane this view renders in (the conversation was deleted). */
   onClosePane?: () => void;
 }
-
-/**
- * A home thread's settings: its agent's per-thread settings (model, budget,
- * tool access, instructions, memories, summaries, compaction) only. No
- * context, routing — and no Maintenance tab: a home thread keeps a
- * single party, so clearing lives on the header (Clear) and its history is
- * preserved instead by "Fork thread to workspace". With one section left,
- * ChatSettings renders no tab strip.
- */
-const HOME_THREAD_SETTINGS: readonly ChatSettingsSection[] = ['agents'];
-
-/** Pane width (px) below which settings open as a top drawer, as in ChatView. */
-const NARROW_THRESHOLD = 520;
 
 /** Newest message the server has stored (not an optimistic or streaming row). */
 function newestStoredId(messages: readonly ThreadMessage[]): string | null {
@@ -91,9 +74,10 @@ function agentAuthor(agentId: string, agent: SnagletAgent | null): MessageAuthor
  * One direct-message conversation, read like a chat app (each bubble shows
  * its author's avatar and name) on top of the ordinary thread transcript,
  * stream and composer. The user's DM with an agent is its "home thread" and
- * sends through the normal chat path, so the agent answers; it also has
- * Settings (ChatView's panel narrowed to the Agents tab). An agent-to-agent
- * DM ("A ↔ B") is read-only for the user.
+ * sends through the normal chat path, so the agent answers; the agent's
+ * avatar above the composer opens its settings for this thread, with no way
+ * to add or remove an agent. An agent-to-agent DM ("A ↔ B") is read-only for
+ * the user.
  *
  * The open pane keeps the thread marked read. With the agent's DMs off the
  * composer gives way to a note. A home thread has Clear (it permanently
@@ -281,18 +265,11 @@ export const DmView: FC<DmViewProps> = ({ threadId, title = null, onClosePane })
     [nav]
   );
 
-  // Settings, for a home thread only.
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const showSettings = settingsOpen && userIsParty;
   const [showClear, setShowClear] = useState(false);
   const [showFork, setShowFork] = useState(false);
   // Fork needs history to copy. The server refuses an empty thread too; this
   // just keeps the button honest while the page is loaded.
   const hasMessages = !loading && messages.length > 0;
-  const shellRef = useRef<HTMLDivElement>(null);
-  const paneWidth = useElementWidth(shellRef);
-  const isNarrow = paneWidth !== null && paneWidth < NARROW_THRESHOLD;
-  const { drawerStyle, sidebarStyle, drawerHandle, sidebarHandle } = useSettingsPanelSize(shellRef);
 
   if (gone) {
     return (
@@ -325,14 +302,6 @@ export const DmView: FC<DmViewProps> = ({ threadId, title = null, onClosePane })
             </Fragment>
           ))
       : title;
-  const settingsPanel = showSettings ? (
-    <ChatSettings
-      threadId={threadId}
-      sections={HOME_THREAD_SETTINGS}
-      fixedParticipants
-      participantAgentIds={agentIds}
-    />
-  ) : null;
   const replyTo = agentIds[0] ? (agentNameById.get(agentIds[0]) ?? 'the agent') : 'the agent';
   // The other party turned DMs off: the history stays, sending stops.
   const dmsOffFor = userIsParty
@@ -347,7 +316,7 @@ export const DmView: FC<DmViewProps> = ({ threadId, title = null, onClosePane })
         : `Message ${replyTo}`;
 
   return (
-    <div ref={shellRef} className={styles.shell}>
+    <div className={styles.shell}>
       <header className={styles.header}>
         <span className={styles.parties} aria-hidden>
           {agentIds.map((id) => {
@@ -368,18 +337,6 @@ export const DmView: FC<DmViewProps> = ({ threadId, title = null, onClosePane })
         </span>
         <h2 className={styles.title}>{heading || 'Direct messages'}</h2>
         <span className={styles.actions}>
-          {userIsParty && (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={showSettings}
-              aria-label="Home thread settings"
-              title="Agent settings for this home thread"
-              onClick={() => setSettingsOpen((open) => !open)}
-            >
-              Settings
-            </Button>
-          )}
           {userIsParty && (
             <Button
               variant="ghost"
@@ -429,105 +386,77 @@ export const DmView: FC<DmViewProps> = ({ threadId, title = null, onClosePane })
         </p>
       )}
 
-      {/* Narrow pane: settings drop down over the top of the chat. */}
-      {settingsPanel && isNarrow && (
-        <div className={chatStyles.topDrawer} style={drawerStyle} data-testid="dm-settings">
-          {settingsPanel}
-          <div
-            className={chatStyles.drawerResizeHandle}
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Resize settings panel"
-            {...drawerHandle}
+      <div className={styles.chat}>
+        <MessageList
+          messages={messages}
+          activities={activities}
+          agentNameById={agentNameById}
+          loading={loading}
+          failed={historyError !== null}
+          renderMode="md"
+          hasMoreOlder={hasMoreOlder}
+          hasMoreNewer={hasMoreNewer}
+          paginating={paginating}
+          pageError={pageError}
+          onLoadOlder={loadOlder}
+          onLoadNewer={loadNewer}
+          memoryExtractions={memoryExtractions}
+          authorFor={authorFor}
+        />
+        {!loading && historyError && (
+          <EmptyState
+            layout="inline"
+            role="alert"
+            title="Couldn’t load this conversation"
+            body={historyError}
+            action={
+              <Button variant="neutral" size="sm" onClick={retryHistory}>
+                Retry
+              </Button>
+            }
           />
-        </div>
-      )}
-
-      <div className={styles.body}>
-        <div className={styles.main}>
-          <div className={styles.chat}>
-            <MessageList
-              messages={messages}
-              activities={activities}
-              agentNameById={agentNameById}
-              loading={loading}
-              failed={historyError !== null}
-              renderMode="md"
-              hasMoreOlder={hasMoreOlder}
-              hasMoreNewer={hasMoreNewer}
-              paginating={paginating}
-              pageError={pageError}
-              onLoadOlder={loadOlder}
-              onLoadNewer={loadNewer}
-              memoryExtractions={memoryExtractions}
-              authorFor={authorFor}
-            />
-            {!loading && historyError && (
-              <EmptyState
-                layout="inline"
-                role="alert"
-                title="Couldn’t load this conversation"
-                body={historyError}
-                action={
-                  <Button variant="neutral" size="sm" onClick={retryHistory}>
-                    Retry
-                  </Button>
-                }
-              />
-            )}
-            {pendingClarification && (
-              <ClarificationPrompt
-                key={pendingClarification.callId}
-                request={pendingClarification}
-                onRespond={respondToClarification}
-              />
-            )}
-            {pendingToolConfirmations.map((request) => (
-              <ToolConfirmationPrompt
-                key={request.callId}
-                request={request}
-                agentName={request.agentId ? agentNameById.get(request.agentId) : undefined}
-                onRespond={respondToToolConfirmation}
-              />
-            ))}
-            <CursorApprovalPrompts />
-            {userIsParty && dmsOffFor ? (
-              <p className={styles.readOnly}>DMs are off for {dmsOffFor.name}.</p>
-            ) : userIsParty && agentsSettled ? (
-              <Composer
-                placeholder={placeholder}
-                threadId={threadId}
-                onSubmit={ready ? sendMessage : undefined}
-                working={working}
-                onStop={stopGeneration}
-                restoreText={lastSendError?.text ?? null}
-                onRestored={clearSendError}
-              />
-            ) : participants && !userIsParty ? (
-              <p className={styles.readOnly}>
-                Read only: a conversation between two agents. You can read or delete it.
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Wide pane: settings beside the chat, resizable from their left edge. */}
-        {settingsPanel && !isNarrow && (
-          <div
-            className={chatStyles.settingsSidebar}
-            style={sidebarStyle}
-            data-testid="dm-settings"
-          >
-            <div
-              className={chatStyles.sidebarResizeHandle}
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Resize settings panel"
-              {...sidebarHandle}
-            />
-            {settingsPanel}
-          </div>
         )}
+        {pendingClarification && (
+          <ClarificationPrompt
+            key={pendingClarification.callId}
+            request={pendingClarification}
+            onRespond={respondToClarification}
+          />
+        )}
+        {pendingToolConfirmations.map((request) => (
+          <ToolConfirmationPrompt
+            key={request.callId}
+            request={request}
+            agentName={request.agentId ? agentNameById.get(request.agentId) : undefined}
+            onRespond={respondToToolConfirmation}
+          />
+        ))}
+        <CursorApprovalPrompts />
+        {userIsParty && (
+          <ThreadAvatars
+            threadId={threadId}
+            participantAgentIds={agentIds}
+            canAdd={false}
+            canRemove={false}
+          />
+        )}
+        {userIsParty && dmsOffFor ? (
+          <p className={styles.readOnly}>DMs are off for {dmsOffFor.name}.</p>
+        ) : userIsParty && agentsSettled ? (
+          <Composer
+            placeholder={placeholder}
+            threadId={threadId}
+            onSubmit={ready ? sendMessage : undefined}
+            working={working}
+            onStop={stopGeneration}
+            restoreText={lastSendError?.text ?? null}
+            onRestored={clearSendError}
+          />
+        ) : participants && !userIsParty ? (
+          <p className={styles.readOnly}>
+            Read only: a conversation between two agents. You can read or delete it.
+          </p>
+        ) : null}
       </div>
 
       {showFork && (

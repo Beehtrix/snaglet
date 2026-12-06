@@ -37,7 +37,7 @@ the change at once.
 
 ### Per-thread setup
 
-A thread's settings → **Agents** tab can give one agent its own model, tool access, skills and
+An agent's avatar above a thread's composer can give it its own model, tool access, skills and
 limits in that thread, plus extra instructions added to its own (never replacing them).
 
 ### Skills

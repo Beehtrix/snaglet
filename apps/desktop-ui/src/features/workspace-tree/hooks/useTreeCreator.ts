@@ -47,7 +47,7 @@ const KINDS_IN_FOLDER: readonly TreePickerKind[] = TREE_PICKER_KINDS.filter(
 /** The error surfaced when a thread was created but some agents did not join it. */
 function missingAgentsMessage(failedAgentIds: string[]): string {
   const count = failedAgentIds.length;
-  return `Thread created without ${count} agent${count === 1 ? '' : 's'} — add them from the thread's Agents tab`;
+  return `Thread created without ${count} agent${count === 1 ? '' : 's'} — add them with + above the thread's composer`;
 }
 
 /**
@@ -242,7 +242,7 @@ export function useTreeCreator({
       agentIds
     );
     setPendingThread(null);
-    // Opened even when an agent did not join: its Agents tab is the fix.
+    // Opened even when an agent did not join: its add chip is the fix.
     onCreated?.(thread.id);
     setReloadKey((v) => v + 1);
     if (failedAgentIds.length > 0) reportError(missingAgentsMessage(failedAgentIds));
