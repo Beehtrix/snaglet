@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FC } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FC } from 'react';
 import { Select } from '@desktop/components';
 import { projectOptionLabel, useProjectList } from '@desktop/features/database';
 import { threadsApi } from '@desktop/utils/api';
@@ -10,12 +10,7 @@ interface ThreadProjectSelectProps {
   threadId: string;
 }
 
-/**
- * The thread's project, in the thread top bar. Choosing one is the same as
- * dragging the thread onto a project in the sidebar. The project is re-read
- * whenever the tree is reshaped, so the picker follows the thread; a change
- * applies optimistically and rolls back on failure.
- */
+/** Choosing a project is the same as dragging the thread onto it in the sidebar. */
 export const ThreadProjectSelect: FC<ThreadProjectSelectProps> = ({ threadId }) => {
   const { projects, error: projectsError } = useProjectList();
   // `undefined` until the thread has loaded.
@@ -65,32 +60,29 @@ export const ThreadProjectSelect: FC<ThreadProjectSelectProps> = ({ threadId }) 
     };
   }, [threadId]);
 
-  const handleChange = useCallback(
-    async (e: ChangeEvent<HTMLSelectElement>) => {
-      if (projectId === undefined) return;
-      const target = threadId;
-      const next = e.target.value || null;
-      const previous = projectId;
-      if (next === previous) return;
-      setProjectId(next);
-      setSaving(true);
-      setError(null);
-      try {
-        await threadsApi.setProject(target, next);
-        emitLibraryEvent({
-          type: 'tree-invalidated',
-          ids: [target, previous, next].filter((id): id is string => id !== null),
-        });
-      } catch (err: unknown) {
-        if (threadIdRef.current !== target) return;
-        setProjectId(previous);
-        setError(getErrorMessage(err, 'Failed to move thread'));
-      } finally {
-        if (threadIdRef.current === target) setSaving(false);
-      }
-    },
-    [projectId, threadId]
-  );
+  const handleChange = async (e: ChangeEvent<HTMLSelectElement>) => {
+    if (projectId === undefined) return;
+    const target = threadId;
+    const next = e.target.value || null;
+    const previous = projectId;
+    if (next === previous) return;
+    setProjectId(next);
+    setSaving(true);
+    setError(null);
+    try {
+      await threadsApi.setProject(target, next);
+      emitLibraryEvent({
+        type: 'tree-invalidated',
+        ids: [target, previous, next].filter((id): id is string => id !== null),
+      });
+    } catch (err: unknown) {
+      if (threadIdRef.current !== target) return;
+      setProjectId(previous);
+      setError(getErrorMessage(err, 'Failed to move thread'));
+    } finally {
+      if (threadIdRef.current === target) setSaving(false);
+    }
+  };
 
   const shownError = error ?? projectsError;
 
