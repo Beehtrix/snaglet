@@ -104,6 +104,7 @@ $composer-overlap: 8px + 6px;
 
 // Below modals (1050 and up) and the pickers a form inside may open.
 .surface {
+  position: fixed;
   z-index: 1000;
   box-sizing: border-box;
   display: flex;
