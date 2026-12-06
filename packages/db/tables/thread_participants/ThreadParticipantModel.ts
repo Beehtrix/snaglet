@@ -361,35 +361,6 @@ class ThreadParticipantModelClass extends Model<ThreadParticipantRow> {
   }
 
   /**
-   * Atomically append text to one agent's thread-specific system-prompt
-   * addendum. The concat happens in-SQL to avoid a read-then-write race;
-   * when the existing addendum is NULL the appended text becomes the whole
-   * value (no leading separator). Returns null when the agent is not in
-   * the thread.
-   */
-  async appendSystemPromptAddendum(
-    threadId: string,
-    agentId: string,
-    text: string
-  ): Promise<ThreadParticipantRow | null> {
-    return this.queryOne<ThreadParticipantRow>(
-      `UPDATE public.thread_participants tp
-          SET system_prompt_addendum =
-                CASE
-                  WHEN tp.system_prompt_addendum IS NULL OR tp.system_prompt_addendum = ''
-                    THEN $3
-                  ELSE tp.system_prompt_addendum || $3
-                END,
-              updated_at = NOW()
-         FROM public.members m
-        WHERE m.id = tp.member_id
-          AND tp.thread_id = $1 AND m.agent_id = $2
-        RETURNING tp.*, m.kind, m.agent_id, m.user_id::text AS user_id`,
-      [threadId, agentId, text]
-    );
-  }
-
-  /**
    * True when the agent is currently a participant of the thread. Cheap
    * membership predicate (SELECT 1 … LIMIT 1) used at message-post time to
    * mute an in-flight run whose agent was removed mid-run: a removed agent is
