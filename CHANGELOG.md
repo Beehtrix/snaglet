@@ -34,6 +34,7 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Failed voice downloads keep their error message and Retry button visible.
 - File preview errors explain unavailable, inaccessible and oversized files, and failed clipboard copies show a message.
 - Canceling a project-folder backfill stops the job promptly, skips remaining chunks and files,
   and keeps completed file embeddings.

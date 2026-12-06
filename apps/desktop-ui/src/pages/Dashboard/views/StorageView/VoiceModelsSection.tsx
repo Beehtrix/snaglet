@@ -76,6 +76,8 @@ export const VoiceModelsSection: FC<VoiceModelsSectionProps> = ({
   const seededRef = useRef(false);
   const [uninstalling, setUninstalling] = useState<string | null>(null);
   const [note, setNote] = useState<VoiceRowNote | null>(null);
+  // Status reads must not replace the result of a newer install.
+  const readVersion = useRef(0);
 
   useEffect(() => {
     if (seededRef.current || !voice.voices) return;
@@ -89,9 +91,11 @@ export const VoiceModelsSection: FC<VoiceModelsSectionProps> = ({
   // alone — the polling effect below owns it until it settles.
   useEffect(() => {
     let canceled = false;
+    const version = readVersion.current;
     void Promise.resolve(snagletHomeApi.voiceModels.get())
       .then((state) => {
-        if (!canceled && state) setVoice((prev) => (prev.state === 'downloading' ? prev : state));
+        if (!canceled && version === readVersion.current && state)
+          setVoice((prev) => (prev.state === 'downloading' ? prev : state));
       })
       .catch((err: unknown) => {
         console.error(
@@ -108,10 +112,13 @@ export const VoiceModelsSection: FC<VoiceModelsSectionProps> = ({
   // refresh storage so the installed sizes render, and tell open voice pickers.
   useEffect(() => {
     if (voice.state !== 'downloading') return;
+    let canceled = false;
+    const version = readVersion.current;
     const timer = window.setInterval(() => {
+      if (canceled || version !== readVersion.current) return;
       void Promise.resolve(snagletHomeApi.voiceModels.get())
         .then((state) => {
-          if (!state) return;
+          if (canceled || version !== readVersion.current || !state) return;
           setVoice(state);
           if (state.state !== 'downloading') {
             void refreshStorage();
@@ -122,12 +129,16 @@ export const VoiceModelsSection: FC<VoiceModelsSectionProps> = ({
           console.error('[VoiceModelsSection] voice model poll failed:', getErrorMessage(err));
         });
     }, 1_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      canceled = true;
+      window.clearInterval(timer);
+    };
   }, [voice.state, refreshStorage]);
 
   /** Install the base pieces plus `voiceIds` (no ids: the server's default choice). */
   const onInstallVoice = useCallback(
     async (voiceIds?: string[]) => {
+      readVersion.current++;
       setNote(null);
       setVoice((prev) => ({
         ...prev,
@@ -141,12 +152,14 @@ export const VoiceModelsSection: FC<VoiceModelsSectionProps> = ({
       }));
       try {
         const result = await snagletHomeApi.voiceModels.install(voiceIds);
+        if (result.state !== 'downloading') readVersion.current++;
         setVoice(result);
         if (voiceIds) {
           setSelected((prev) => new Set([...prev].filter((id) => !voiceIds.includes(id))));
         }
         if (result.state !== 'downloading') await refreshStorage();
       } catch (err) {
+        readVersion.current++;
         const error = getErrorMessage(err, 'Voice model download failed');
         setVoice((prev) => ({
           ...prev,
