@@ -4,8 +4,8 @@
  * Provider call, DB models, and MemoryService are all mocked; these tests
  * pin the module's contracts:
  *  - agent facts auto-save active with verified=false
- *  - member facts save only as inert proposals (status='proposed'), never
- *    as an active member memory
+ *  - member facts auto-save active too, owned by the thread's human: its
+ *    human participant, or the one person who wrote its user messages
  *  - the compacted span is the slice between summary-version boundaries
  *  - malformed model output degrades to zero candidates, never an error
  *  - the 3-candidate cap (enforced in code), strict scope validation,
@@ -20,13 +20,32 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 const listByThreadId = jest.fn();
 const getHistoryByThreadAndAgent = jest.fn();
 const listByThread = jest.fn();
+const findSoleHumanAuthorId = jest.fn();
+const findMemberByUser = jest.fn();
+const logInfo = jest.fn();
 const storeMemory = jest.fn();
 const listKeyed = jest.fn();
 const resolveUtilityModel = jest.fn();
 const generateUtilityText = jest.fn();
 
 jest.mock('@snaglet/db/tables/messages', () => ({
-  Messages: { listByThreadId: (...args: unknown[]) => listByThreadId(...args) },
+  Messages: {
+    listByThreadId: (...args: unknown[]) => listByThreadId(...args),
+    findSoleHumanAuthorId: (...args: unknown[]) => findSoleHumanAuthorId(...args),
+  },
+}));
+
+jest.mock('@snaglet/db/tables/members', () => ({
+  Members: { findByUser: (...args: unknown[]) => findMemberByUser(...args) },
+}));
+
+jest.mock('@server/config/logger', () => ({
+  logger: {
+    info: (...args: unknown[]) => logInfo(...args),
+    warn: jest.fn(),
+    error: jest.fn(),
+    debug: jest.fn(),
+  },
 }));
 
 jest.mock('@snaglet/db/tables/thread_summaries', () => ({
@@ -141,14 +160,16 @@ describe('extractMemoriesFromCompaction', () => {
       { id: 'tp-1', threadId: THREAD, memberId: 'member-user-1', kind: 'user', agentId: null },
       { id: 'tp-2', threadId: THREAD, memberId: 'member-agent-1', kind: 'agent', agentId: AGENT },
     ]);
+    findSoleHumanAuthorId.mockResolvedValue(null);
+    findMemberByUser.mockResolvedValue(null);
     storeMemory.mockResolvedValue({ id: 'memory-x', key: 'k', isDuplicate: false });
     listKeyed.mockResolvedValue([]);
   });
 
-  it('saves agent facts as active verified=false memories and member facts as inert proposals', async () => {
+  it('saves agent facts and facts about the human as active verified=false memories', async () => {
     const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-    expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+    expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
     expect(storeMemory).toHaveBeenCalledTimes(2);
     expect(storeMemory).toHaveBeenCalledWith({
       agentId: AGENT,
@@ -166,14 +187,11 @@ describe('extractMemoriesFromCompaction', () => {
       key: 'user.short-reports',
       content: 'Test User prefers short reports in plain language.',
       verified: false,
-      status: 'proposed',
+      status: 'active',
     });
 
-    // The invariant: no store call ever writes an active member memory.
-    for (const [input] of storeMemory.mock.calls as Array<
-      [{ memberId?: string; status?: string }]
-    >) {
-      if (input.memberId) expect(input.status).toBe('proposed');
+    for (const [input] of storeMemory.mock.calls as Array<[{ status?: string }]>) {
+      expect(input.status).toBe('active');
     }
   });
 
@@ -289,7 +307,7 @@ describe('extractMemoriesFromCompaction', () => {
 
     const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-    expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+    expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
     const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
     expect(args.userMessage).not.toContain('EXISTING MEMORY BRANCHES');
   });
@@ -309,7 +327,7 @@ describe('extractMemoriesFromCompaction', () => {
 
       const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-      expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+      expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
       expect(generateUtilityText).toHaveBeenCalledTimes(2);
       const [, firstArgs] = generateUtilityText.mock.calls[0] as [
         unknown,
@@ -360,7 +378,7 @@ describe('extractMemoriesFromCompaction', () => {
 
       const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-      expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+      expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
       expect(generateUtilityText).toHaveBeenCalledTimes(2);
     });
 
@@ -482,8 +500,30 @@ describe('extractMemoriesFromCompaction', () => {
     expect(storeMemory).not.toHaveBeenCalled();
   });
 
+  it('saves facts about the human for the one person who wrote, when no human is a participant', async () => {
+    listByThread.mockResolvedValue([
+      { id: 'tp-2', threadId: THREAD, memberId: 'member-agent-1', kind: 'agent', agentId: AGENT },
+    ]);
+    findSoleHumanAuthorId.mockResolvedValue('user-1');
+    findMemberByUser.mockResolvedValue({ id: 'member-user-1', kind: 'user', userId: 'user-1' });
+
+    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+
+    expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
+    expect(findSoleHumanAuthorId).toHaveBeenCalledWith(THREAD);
+    expect(findMemberByUser).toHaveBeenCalledWith('user-1');
+    expect(storeMemory).toHaveBeenCalledWith({
+      memberId: 'member-user-1',
+      threadId: THREAD,
+      key: 'user.short-reports',
+      content: 'Test User prefers short reports in plain language.',
+      verified: false,
+      status: 'active',
+    });
+  });
+
   it.each([
-    ['no human participant', []],
+    ['no human participant and no single human author', []],
     [
       'multiple human participants',
       [
@@ -501,6 +541,13 @@ describe('extractMemoriesFromCompaction', () => {
     for (const [input] of storeMemory.mock.calls as Array<[{ memberId?: string }]>) {
       expect(input.memberId).toBeUndefined();
     }
+    const dropLines = (logInfo.mock.calls as Array<[string]>)
+      .map(([line]) => line)
+      .filter((line) => line.includes('dropped member fact'));
+    expect(dropLines).toHaveLength(1);
+    expect(dropLines[0]).toContain("'user.short-reports'");
+    expect(dropLines[0]).toContain('no single human');
+    expect(dropLines[0]).not.toContain('prefers short reports');
   });
 
   it('resolves empty when no utility model is available, without calling the provider', async () => {

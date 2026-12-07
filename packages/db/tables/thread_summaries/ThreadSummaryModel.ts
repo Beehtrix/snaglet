@@ -182,8 +182,8 @@ class ThreadSummaryModelClass extends Model<ThreadSummaryRow> {
 
   /**
    * Get the full history of summaries scoped to a single (thread, agent)
-   * pair, newest first. Backs the per-agent "thread summaries" panel in
-   * thread settings → Agents tab. Distinct from `getHistoryByThread`
+   * pair, newest first. Backs the Summaries list in the agent's popover
+   * above the thread's composer. Distinct from `getHistoryByThread`
    * because that one returns every summary across all participating
    * agents; this one narrows by agent_id (and excludes the shared,
    * agent_id IS NULL summaries by design — the panel is the *agent's*

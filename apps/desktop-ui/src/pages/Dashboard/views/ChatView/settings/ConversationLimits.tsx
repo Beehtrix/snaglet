@@ -15,8 +15,7 @@ interface ConversationLimitsProps {
 
 /**
  * How far one message may run in this thread: the max dispatch waves and the
- * conversation output-token budget. Shown in the Context tab of every
- * thread's settings, a subagent's thread included (it has no Routing tab).
+ * conversation output-token budget.
  */
 export const ConversationLimits: FC<ConversationLimitsProps> = ({ threadId }) => {
   const [loading, setLoading] = useState(true);
@@ -207,18 +206,15 @@ export const ConversationLimits: FC<ConversationLimitsProps> = ({ threadId }) =>
   );
 
   return (
-    <Stack gap={4}>
-      <Section
-        label={
-          <span className={styles.labelWithHint}>
-            <label htmlFor="max-waves-input">Max dispatch waves</label>
-            <InfoHint
-              topic="max dispatch waves"
-              text={`Limits how many dispatch waves one message can trigger. Default No limit; explicit values are honored exactly. In all or @mention mode, every eligible agent runs per wave. No limit removes only this brake—the conversation still stops at the configured output-token budget or another stopping condition.`}
-            />
-          </span>
-        }
-      >
+    <Section label="Limits">
+      <Stack gap={1}>
+        <span className={styles.fieldLabel}>
+          <label htmlFor="max-waves-input">Max dispatch waves</label>
+          <InfoHint
+            topic="max dispatch waves"
+            text={`Limits how many dispatch waves one message can trigger. Default No limit; explicit values are honored exactly. In all or @mention mode, every eligible agent runs per wave. No limit removes only this brake—the conversation still stops at the configured output-token budget or another stopping condition.`}
+          />
+        </span>
         <Cluster gap={2}>
           <TextInput
             id="max-waves-input"
@@ -244,19 +240,16 @@ export const ConversationLimits: FC<ConversationLimitsProps> = ({ threadId }) =>
             No limit
           </Checkbox>
         </Cluster>
-      </Section>
+      </Stack>
 
-      <Section
-        label={
-          <span className={styles.labelWithHint}>
-            Conversation budget
-            <InfoHint
-              topic="conversation budget"
-              text="Caps total output tokens across all agents for one message. A runaway guard: once reached, no further agents or waves run. It never shortens a single reply. Leave blank to use the default; values above the server ceiling are capped and logged."
-            />
-          </span>
-        }
-      >
+      <Stack gap={1}>
+        <span className={styles.fieldLabel}>
+          Conversation budget
+          <InfoHint
+            topic="conversation budget"
+            text="Caps total output tokens across all agents for one message. A runaway guard: once reached, no further agents or waves run. It never shortens a single reply. Leave blank to use the default; values above the server ceiling are capped and logged."
+          />
+        </span>
         <Cluster gap={2}>
           <label htmlFor="budget-tokens-input" className={styles.dispatchesInfiniteLabel}>
             Output tokens
@@ -276,7 +269,7 @@ export const ConversationLimits: FC<ConversationLimitsProps> = ({ threadId }) =>
             containerClassName={styles.dispatchesInput}
           />
         </Cluster>
-      </Section>
+      </Stack>
 
       {error && (
         <div className={styles.error} role="alert">
@@ -287,6 +280,6 @@ export const ConversationLimits: FC<ConversationLimitsProps> = ({ threadId }) =>
       <span className={styles.statusText} aria-live="polite">
         {saving ? 'Saving…' : savedAt ? 'Saved' : loading || loadFailed ? '' : 'Up to date'}
       </span>
-    </Stack>
+    </Section>
   );
 };

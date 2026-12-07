@@ -1,5 +1,13 @@
 // Tokens only — no raw color literals, so this inherits every theme.
 
+@mixin card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-foreground);
+  color: var(--color-text);
+  box-shadow: var(--shadow-md);
+}
+
 // Shared by both placements: just the reveal. Chrome is placement-specific
 // below, because an inline surface must look like the panel it sits in while a
 // floating one must read as a card above it.
@@ -19,11 +27,8 @@
   z-index: 2000;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-foreground);
-  color: var(--color-text);
-  box-shadow: var(--shadow-md);
+
+  @include card;
 
   :focus-visible {
     outline: 2px solid var(--color-primary);
@@ -39,6 +44,21 @@
 .inline {
   position: relative;
   width: 100%;
+}
+
+// AnchoredDialog: card chrome only; the caller's class sets the layer,
+// overflow, spacing and type.
+.anchored {
+  position: fixed;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+
+  @include card;
+
+  &:focus {
+    outline: none;
+  }
 }
 
 @keyframes reveal {

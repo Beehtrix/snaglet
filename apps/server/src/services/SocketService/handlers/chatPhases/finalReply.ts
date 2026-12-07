@@ -114,7 +114,11 @@ export async function handleFinalReply(input: HandleFinalReplyInput): Promise<vo
     threadId: session.threadId,
     runId,
   });
-  const isContinuationRound = input.shared.conversationRound > 0;
+  // A wake inside the first wave (a peer's reply or mention) is a continuation
+  // too: without it a re-woken agent's [PASS] posts as text and wakes its peer.
+  const isContinuationRound =
+    input.shared.conversationRound > 0 ||
+    (input.shared.agentDispatchCount.get(input.replyAgentId) ?? 0) > 1;
   const passSignal = detectPassSignal(finalReply, isContinuationRound);
   const { trimmedReply, isExplicitPass, strippedReply } = passSignal;
   // A pure pass is token-only; a trailing token after real content is a

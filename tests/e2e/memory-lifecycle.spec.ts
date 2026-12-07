@@ -10,13 +10,12 @@
  *   seed thread → force compaction → summary (utility model) succeeds →
  *   extraction (utility model) returns agent + member + invalid candidates →
  *   agent memory lands verified=false/status='active' with provenance,
- *   member fact lands status='proposed' (inert), invalid candidate vanishes →
- *   socket:thread:memory-extraction broadcasts {saved:1, proposed:1} →
+ *   member fact lands status='active' for the thread's human, invalid candidate vanishes →
+ *   socket:thread:memory-extraction broadcasts {saved:2, proposed:0} →
  *   the next turn's ephemeral turn-context tail carries the recalled memory
  *   line (keyword-only FTS admission — the scratch SNAGLET_HOME has no embedder
  *   model files, so every embed attempt fails and recall runs the
- *   keyword-only hybridSearch arm) → the proposed member fact appears in NO
- *   surface (not the tail, not memory_search).
+ *   keyword-only hybridSearch arm) → the member fact is found by memory_search.
  *
  * Word choice is load-bearing: the keyword recall arm is
  * `search_text @@ plainto_tsquery('english', query)` with AND semantics over
@@ -56,7 +55,7 @@ const AGENT_MEMORY_KEY = 'quokka-fluxcapacitor-toggle';
 const AGENT_MEMORY_CONTENT =
   'Quokka chat deployment note: the deployment rollout requires the fluxcapacitor toggle.';
 
-/** Member-scoped candidate: must land status='proposed', inert everywhere. */
+/** Member-scoped candidate: saved active, owned by the thread's human. */
 const MEMBER_MEMORY_KEY = 'user-prefers-terse-updates';
 const MEMBER_MEMORY_CONTENT = 'The user prefers terse status updates in chat.';
 
@@ -223,7 +222,7 @@ function turnContextTail(body: ChatCompletionRequest): string {
 }
 
 test.describe('memory lifecycle: compaction extraction → recall tail (isolated managed server)', () => {
-  test('extracts at compaction, recalls in the next tail, never surfaces proposals', async () => {
+  test('extracts at compaction, recalls in the next tail, finds the member fact by search', async () => {
     test.setTimeout(300_000);
 
     const agentTurnRequests: ChatCompletionRequest[] = [];
@@ -276,14 +275,14 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
         // Turn 4 (post-compaction) is content-routed so provider retries can
         // never shift a fixed request index: probe message present → search
         // for the agent memory; first result present → search for the
-        // proposal; second result present → finish.
+        // member fact; member fact present → finish.
         if (transcript.includes(TURN4_MESSAGE)) {
-          if (transcript.includes('No memories found')) {
+          if (transcript.includes('prefers terse')) {
             sendSse(res, { kind: 'text', text: FINAL_REPLY });
           } else if (transcript.includes('Found 1 memor')) {
             sendSse(res, {
               kind: 'tool',
-              id: 'call-search-proposal',
+              id: 'call-search-member',
               name: 'memory_search',
               arguments: { query: 'terse status updates' },
             });
@@ -480,8 +479,8 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
       expect((await extractionEvent).payload).toEqual({
         threadId,
         agentId,
-        saved: 1,
-        proposed: 1,
+        saved: 2,
+        proposed: 0,
         dropped: 0,
       });
 
@@ -542,7 +541,7 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
         owner_kind: 'user',
         content: MEMBER_MEMORY_CONTENT,
         verified: false,
-        status: 'proposed',
+        status: 'active',
         source_thread_id: threadId,
       });
 
@@ -610,8 +609,7 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
       expect(agentTurnRequests.length).toBe(6);
 
       // The provider-bound ephemeral tail of the post-extraction
-      // turn carries the recalled memory as a one-liner — and never the
-      // proposed member fact.
+      // turn carries the recalled memory as a one-liner.
       const turn4Requests = agentTurnRequests.filter((r) =>
         stringifiedMessages(r).includes(TURN4_MESSAGE)
       );
@@ -621,7 +619,6 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
       expect(tail).toContain(AGENT_MEMORY_CONTENT);
       expect(tail).toContain(`(${AGENT_NAME}, today)`);
       expect(tail).toContain(`Chat with ${AGENT_NAME}`); // title reached the turn coords
-      expect(tail).not.toContain('terse');
 
       // memory_search #1 (matches the active memory) → found it.
       const afterFirstSearch = turn4Requests.find((r) =>
@@ -631,15 +628,13 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
       const firstSearchTranscript = stringifiedMessages(afterFirstSearch!);
       expect(firstSearchTranscript).toContain(AGENT_MEMORY_KEY);
 
-      // memory_search #2 (query lexically matches only the proposal) → the
-      // proposal never surfaces: 'No memories found'.
+      // memory_search #2 (query lexically matches only the member fact) finds
+      // it. 'prefers terse' is unique to its content (the search QUERY string
+      // is 'terse status updates', which never contains 'prefers').
       const afterSecondSearch = turn4Requests.find((r) =>
-        stringifiedMessages(r).includes('No memories found')
+        stringifiedMessages(r).includes('prefers terse')
       );
       expect(afterSecondSearch).toBeTruthy();
-      // 'prefers terse' is unique to the proposal content (the search QUERY
-      // string is 'terse status updates', which never contains 'prefers').
-      expect(stringifiedMessages(afterSecondSearch!)).not.toContain('prefers terse');
 
       // Loop hygiene
       expect(unexpectedRequests).toHaveLength(0);

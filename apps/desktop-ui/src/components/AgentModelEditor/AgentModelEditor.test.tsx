@@ -1,7 +1,7 @@
 /**
  * AgentModelEditor — pins summary-model credential behavior: provider changes
  * select that provider's declared primary credential, cloud providers without
- * one cannot save, and manual/autosave paths persist the exact selected id.
+ * one cannot save, and a save persists the exact selected id.
  */
 
 import { render, screen, waitFor } from '@testing-library/react';
@@ -54,11 +54,11 @@ const baseValue: AgentModelEditorValue = {
   disableFallback: false,
 };
 
-describe('AgentModelEditor — autosave mode', () => {
+describe('AgentModelEditor — saving', () => {
   it('persists the exact selected credential with a model change', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(async () => {});
-    render(<AgentModelEditor value={baseValue} onSave={onSave} autosave />);
+    render(<AgentModelEditor value={baseValue} onSave={onSave} />);
 
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
     await user.selectOptions(screen.getByLabelText('Model'), 'm2');
@@ -75,7 +75,7 @@ describe('AgentModelEditor — autosave mode', () => {
   it("selects the new provider's primary credential before the model is chosen", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(async () => {});
-    render(<AgentModelEditor value={baseValue} onSave={onSave} autosave />);
+    render(<AgentModelEditor value={baseValue} onSave={onSave} />);
 
     await user.selectOptions(screen.getByLabelText('Provider'), 'p2');
 
@@ -96,7 +96,7 @@ describe('AgentModelEditor — autosave mode', () => {
   it('holds a credential change made before a model is chosen, then saves it with the model', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(async () => {});
-    render(<AgentModelEditor value={baseValue} onSave={onSave} autosave />);
+    render(<AgentModelEditor value={baseValue} onSave={onSave} />);
 
     await user.selectOptions(screen.getByLabelText('Provider'), 'p2');
     await user.selectOptions(screen.getByLabelText('Credential'), 'cred-p2-secondary');
@@ -121,7 +121,6 @@ describe('AgentModelEditor — autosave mode', () => {
       <AgentModelEditor
         value={{ providerId: 'p2', modelId: 'm-p2', credentialId: 'cred-p2' }}
         onSave={onSave}
-        autosave
       />
     );
 
@@ -139,7 +138,7 @@ describe('AgentModelEditor — autosave mode', () => {
   it('blocks a cloud provider with no primary credential instead of borrowing another key', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(async () => {});
-    render(<AgentModelEditor value={baseValue} onSave={onSave} autosave />);
+    render(<AgentModelEditor value={baseValue} onSave={onSave} />);
 
     await user.selectOptions(screen.getByLabelText('Provider'), 'p3');
 
@@ -154,7 +153,7 @@ describe('AgentModelEditor — autosave mode', () => {
     const onSave = vi.fn(async () => {
       throw new Error('server said no');
     });
-    render(<AgentModelEditor value={baseValue} onSave={onSave} autosave />);
+    render(<AgentModelEditor value={baseValue} onSave={onSave} />);
 
     await user.selectOptions(screen.getByLabelText('Model'), 'm2');
 
@@ -182,7 +181,6 @@ describe('AgentModelEditor — inherited display (fallback + primary credential)
       <AgentModelEditor
         value={{ providerId: 'p1', modelId: 'm1', credentialId: null }}
         onSave={vi.fn(async () => {})}
-        autosave
       />
     );
 
@@ -201,7 +199,6 @@ describe('AgentModelEditor — inherited display (fallback + primary credential)
         fallback={{ providerId: 'p1', modelId: 'm1', credentialId: null }}
         onSave={vi.fn(async () => {})}
         allowNull
-        autosave
       />
     );
 
@@ -222,7 +219,6 @@ describe('AgentModelEditor — inherited display (fallback + primary credential)
         fallback={{ providerId: 'p1', modelId: 'm1', credentialId: null }}
         onSave={onSave}
         allowNull
-        autosave
       />
     );
 
@@ -254,7 +250,6 @@ describe('AgentModelEditor — inherited display (fallback + primary credential)
         fallback={{ providerId: 'p1', modelId: 'm1', credentialId: 'cred-p1' }}
         onSave={onSave}
         allowNull
-        autosave
       />
     );
 
@@ -264,28 +259,6 @@ describe('AgentModelEditor — inherited display (fallback + primary credential)
     expect((screen.getByLabelText('Provider') as HTMLSelectElement).value).toBe('p1');
     expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe('m1');
     expect((screen.getByLabelText('Credential') as HTMLSelectElement).value).toBe('cred-p1');
-  });
-});
-
-describe('AgentModelEditor — manual mode', () => {
-  it('persists the selected credential only when Save is clicked', async () => {
-    const user = userEvent.setup();
-    const onSave = vi.fn(async () => {});
-    render(<AgentModelEditor value={baseValue} onSave={onSave} />);
-
-    const saveBtn = screen.getByRole('button', { name: /save/i });
-    await user.selectOptions(screen.getByLabelText('Credential'), 'cred-p1');
-    await user.selectOptions(screen.getByLabelText('Model'), 'm2');
-    expect(onSave).not.toHaveBeenCalled();
-
-    await user.click(saveBtn);
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave).toHaveBeenCalledWith({
-      providerId: 'p1',
-      modelId: 'm2',
-      credentialId: 'cred-p1',
-      disableFallback: false,
-    });
   });
 });
 
@@ -331,10 +304,81 @@ describe('AgentModelEditor — model labels and a fresh list', () => {
   it('reads the model list again when another provider is picked', async () => {
     const user = userEvent.setup();
     refreshModelData.mockClear();
-    render(<AgentModelEditor value={baseValue} onSave={vi.fn(async () => {})} autosave />);
+    render(<AgentModelEditor value={baseValue} onSave={vi.fn(async () => {})} />);
 
     await user.selectOptions(screen.getByLabelText('Provider'), 'p2');
 
     expect(refreshModelData).toHaveBeenCalled();
+  });
+});
+
+describe('AgentModelEditor — ids the loaded lists do not hold', () => {
+  it('keeps an unknown provider and model visible as options', () => {
+    render(
+      <AgentModelEditor
+        value={{ providerId: 'p-gone', modelId: 'm-gone', credentialId: null }}
+        onSave={vi.fn(async () => {})}
+      />
+    );
+
+    expect((screen.getByLabelText('Provider') as HTMLSelectElement).value).toBe('p-gone');
+    expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe('m-gone');
+  });
+
+  it("falls back to the provider's primary credential when the pinned one belongs to another provider", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => {});
+    render(
+      <AgentModelEditor
+        value={{ providerId: 'p1', modelId: 'm1', credentialId: 'cred-p2' }}
+        onSave={onSave}
+      />
+    );
+
+    expect((screen.getByLabelText('Credential') as HTMLSelectElement).value).toBe('cred-p1');
+    await user.selectOptions(screen.getByLabelText('Model'), 'm2');
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ credentialId: 'cred-p1' }))
+    );
+  });
+});
+
+describe('AgentModelEditor — compact layout', () => {
+  it('is a named group that offers a credential only where the provider has several', async () => {
+    const user = userEvent.setup();
+    render(
+      <AgentModelEditor
+        compact={{ label: 'Thread model' }}
+        value={baseValue}
+        onSave={vi.fn(async () => {})}
+      />
+    );
+
+    expect(screen.getByRole('group', { name: 'Thread model' })).toBeTruthy();
+    expect(screen.queryByLabelText('Credential')).toBeNull();
+
+    await user.selectOptions(screen.getByLabelText('Provider'), 'p2');
+
+    const credential = screen.getByLabelText('Credential') as HTMLSelectElement;
+    expect(credential.value).toBe('cred-p2');
+    expect(Array.from(credential.options, (o) => o.value)).toEqual([
+      'cred-p2',
+      'cred-p2-secondary',
+    ]);
+  });
+
+  it('locks the selects while the caller is saving', () => {
+    render(
+      <AgentModelEditor
+        compact={{ label: 'Thread model' }}
+        value={baseValue}
+        disabled
+        onSave={vi.fn(async () => {})}
+      />
+    );
+
+    expect(screen.getByLabelText('Provider')).toBeDisabled();
+    expect(screen.getByLabelText('Model')).toBeDisabled();
   });
 });

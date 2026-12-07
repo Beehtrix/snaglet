@@ -1,5 +1,5 @@
 /**
- * CompactAllAgentsPanel — the thread Context tab's "Compress all" affordance.
+ * CompactAllAgentsPanel — "Compact all" in thread settings.
  *
  * Two layers under test:
  *   1. `runCompactAll` — the pure fan-out orchestration. Pins that it hits
@@ -166,7 +166,7 @@ describe('CompactAllAgentsPanel (UI)', () => {
     render(<CompactAllAgentsPanel threadId="t1" />);
 
     // Human participant excluded → count is 2, not 3.
-    expect(await screen.findByRole('button', { name: /compress all \(2\)/i })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /compact all \(2\)/i })).toBeTruthy();
   });
 
   it('shows an empty hint when the thread has no agent participants', async () => {
@@ -174,8 +174,8 @@ describe('CompactAllAgentsPanel (UI)', () => {
     listAgents.mockResolvedValue([]);
     render(<CompactAllAgentsPanel threadId="t1" />);
 
-    expect(await screen.findByText(/no agents in this thread to compress/i)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /compress all/i })).toBeNull();
+    expect(await screen.findByText(/no agents in this thread to compact/i)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /compact all/i })).toBeNull();
   });
 
   it('opens a confirmation dialog; Cancel closes it without compacting', async () => {
@@ -183,13 +183,13 @@ describe('CompactAllAgentsPanel (UI)', () => {
     setupAgents([['a1', 'Alpha']]);
     render(<CompactAllAgentsPanel threadId="t1" />);
 
-    await user.click(await screen.findByRole('button', { name: /compress all \(1\)/i }));
-    expect(screen.getByText(/compress all agent contexts\?/i)).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: /compact all \(1\)/i }));
+    expect(screen.getByText(/compact all agent contexts\?/i)).toBeTruthy();
     // Confirm copy is dialog-unique ("can take a while" only appears in the modal).
     expect(screen.getByText(/can take a while/i)).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: /cancel/i }));
-    await waitFor(() => expect(screen.queryByText(/compress all agent contexts\?/i)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/compact all agent contexts\?/i)).toBeNull());
     expect(compactAgent).not.toHaveBeenCalled();
   });
 
@@ -205,17 +205,17 @@ describe('CompactAllAgentsPanel (UI)', () => {
       .mockResolvedValue({ agentId: 'a2', durationMs: 1 });
 
     render(<CompactAllAgentsPanel threadId="t1" />);
-    await user.click(await screen.findByRole('button', { name: /compress all \(2\)/i }));
-    await user.click(screen.getByRole('button', { name: 'Compress all' })); // confirm
+    await user.click(await screen.findByRole('button', { name: /compact all \(2\)/i }));
+    await user.click(screen.getByRole('button', { name: 'Compact all' })); // confirm
 
     // Sweep in flight on the first agent: trigger disabled + progress label.
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /compressing/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^compacting…/i })).toBeDisabled();
     });
 
     first.resolve({ agentId: 'a1', durationMs: 1 });
 
-    await waitFor(() => expect(screen.getByText(/compressed 2 of 2/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/compacted 2 of 2/i)).toBeTruthy());
     expect(compactAgent).toHaveBeenCalledTimes(2);
     expect(compactAgent).toHaveBeenNthCalledWith(1, 't1', 'a1');
     expect(compactAgent).toHaveBeenNthCalledWith(2, 't1', 'a2');
@@ -234,10 +234,10 @@ describe('CompactAllAgentsPanel (UI)', () => {
     });
 
     render(<CompactAllAgentsPanel threadId="t1" />);
-    await user.click(await screen.findByRole('button', { name: /compress all \(3\)/i }));
-    await user.click(screen.getByRole('button', { name: 'Compress all' }));
+    await user.click(await screen.findByRole('button', { name: /compact all \(3\)/i }));
+    await user.click(screen.getByRole('button', { name: 'Compact all' }));
 
-    await waitFor(() => expect(screen.getByText(/compressed 2 of 3 · 1 failed/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/compacted 2 of 3 · 1 failed/i)).toBeTruthy());
     // All three attempted despite the middle failure.
     expect(compactAgent).toHaveBeenCalledTimes(3);
     expect(screen.getByText(/provider exploded/i)).toBeTruthy();

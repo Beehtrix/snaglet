@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState, type FC, type KeyboardEvent } from 
 import { AGENT_GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@snaglet/shared/constants';
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { Button, Textarea } from '@desktop/components';
+import { AnchoredDialog } from '@desktop/components/Popover';
 import { shortcutHint } from '@desktop/utils/platform';
 import { SectionLabel, SectionState } from './HubSection';
-import { HubSurface } from './HubSurface';
 import type { LoadStatus } from './hubTypes';
 import styles from './HubView.module.scss';
 
@@ -76,12 +76,14 @@ const InstructionsEditor: FC<EditorProps> = ({ anchor, saved, onSave, onClose })
   };
 
   return (
-    <HubSurface
+    <AnchoredDialog
       anchor={anchor}
       label="Edit instructions for all agents"
-      onDismiss={onClose}
       width={EDITOR_WIDTH}
       align="end"
+      maxHeight={520}
+      className={styles.surface}
+      onDismiss={onClose}
     >
       <div className={styles.editor}>
         <p id={labelId} className={styles.label}>
@@ -137,7 +139,7 @@ const InstructionsEditor: FC<EditorProps> = ({ anchor, saved, onSave, onClose })
           </Button>
         </div>
       </div>
-    </HubSurface>
+    </AnchoredDialog>
   );
 };
 

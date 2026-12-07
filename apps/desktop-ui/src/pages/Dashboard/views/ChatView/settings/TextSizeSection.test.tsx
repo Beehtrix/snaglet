@@ -1,9 +1,9 @@
 /**
- * TextSizeSection — the General tab's per-thread Text size control. Picking a
- * size applies live to anything showing that thread and is kept per thread.
+ * TextSizeSection: one "A" per text size and a sample line. Picking a size
+ * applies live to anything showing that thread and is kept per thread.
  */
 
-import { render, renderHook, screen } from '@testing-library/react';
+import { render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setThreadTextSize, useThreadTextSize } from '../threadTextSize';
@@ -19,12 +19,38 @@ afterEach(() => {
 });
 
 describe('TextSizeSection', () => {
-  it('offers Small, Medium, Large and Extra large, with Small selected by default', () => {
+  it('offers one "A" per size, each drawn at its size, with Small selected by default', () => {
     render(<TextSizeSection threadId={THREAD_ID} />);
     expect(screen.getByRole('heading', { name: /Text size/ })).toBeInTheDocument();
-    const names = screen.getAllByRole('radio').map((radio) => radio.textContent);
-    expect(names).toEqual(['Small', 'Medium', 'Large', 'Extra large']);
+    const radios = within(screen.getByRole('radiogroup', { name: 'Text size' })).getAllByRole(
+      'radio'
+    );
+    expect(radios.map((radio) => radio.getAttribute('aria-label'))).toEqual([
+      'Small',
+      'Medium',
+      'Large',
+      'Extra large',
+    ]);
+    expect(radios.map((radio) => radio.textContent)).toEqual(['A', 'A', 'A', 'A']);
+    expect(radios.map((radio) => (radio.firstElementChild as HTMLElement).style.fontSize)).toEqual([
+      '14px',
+      '15.5px',
+      '17px',
+      '19px',
+    ]);
     expect(screen.getByRole('radio', { name: 'Small' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('previews a sample line at the selected size, with its name', async () => {
+    const user = userEvent.setup();
+    render(<TextSizeSection threadId={THREAD_ID} />);
+    const sample = screen.getByTestId('text-size-sample');
+    expect(sample).toHaveTextContent('Aa Bb Cc 123');
+    expect(sample).toHaveStyle({ fontSize: '14px' });
+
+    await user.click(screen.getByRole('radio', { name: 'Large' }));
+    expect(sample).toHaveStyle({ fontSize: '17px' });
+    expect(sample.previousElementSibling).toHaveTextContent('Large');
   });
 
   it('applies the picked size live to this thread only, and keeps it', async () => {

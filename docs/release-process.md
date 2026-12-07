@@ -13,11 +13,14 @@ documentation gate.
 A release goes like this:
 
 1. Merge the pull requests for the release into `staging`.
-2. Open a pull request from `staging` to `main` and wait for its checks.
-3. Merge it with a merge commit, so `staging` and `main` keep the same history.
-4. The merge is tagged with the version, for example `v1.0.1` (see [Tags](#tags)).
-5. Build, sign and publish that tag from `main` (see [Signing and shipping](#signing-and-shipping)).
-6. Raise the version on `staging` for the next release.
+2. In `CHANGELOG.md`, move the `[Unreleased]` entries under a heading for the version, for example
+   `## [1.0.1] - 2026-12-01`, and cut them to the significant user-facing changes. The release
+   page's "What's new" section is copied from there, and shipping fails if the version has none.
+3. Open a pull request from `staging` to `main` and wait for its checks.
+4. Merge it with a merge commit, so `staging` and `main` keep the same history.
+5. The merge is tagged with the version, for example `v1.0.1` (see [Tags](#tags)).
+6. Build, sign and publish that tag from `main` (see [Signing and shipping](#signing-and-shipping)).
+7. Raise the version on `staging` for the next release.
 
 An urgent fix follows the same path: a pull request to `staging`, then
 `staging` to `main`.

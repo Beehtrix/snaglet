@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { isToolAccessEqual } from '@desktop/utils/threadPaneUtils';
 import { ALWAYS_AVAILABLE_TOOL_IDS, CORE_TOOL_IDS } from '@snaglet/shared/constants';
 import type { ToolAccessConfig, ToolAccessMode, ToolOverride } from '@snaglet/shared/types';
@@ -249,19 +249,12 @@ interface ToolAccessEditorProps {
    *  the caller should resolve "no override → agent default" and pass the
    *  effective value here so the UI reads as the agent will actually behave. */
   value: ToolAccessConfig;
-  /** Agent's own default. When set and `allowNull`, a Reset button appears
-   *  whenever the current `value` differs from `fallback`. */
-  fallback?: ToolAccessConfig;
   tools: ToolOption[];
   /** Persist callback — receives the full pending config. Should throw on
    *  failure (the component catches and renders the error inline). */
   onSave: (next: ToolAccessConfig) => Promise<void>;
-  /** When true, exposes a "Reset to default" button that saves `fallback`
-   *  (or the empty-default if no fallback) — the caller's onSave can detect
-   *  this via `isToolAccessEqual(next, fallback)` and clear the override. */
-  allowNull?: boolean;
-  headerLabel?: string;
-  headerSlot?: ReactNode;
+  /** The names of the three modes, where a caller words them its own way. */
+  modeLabels?: Record<ToolAccessMode, string>;
   /** Auto-save mode. When true the Save button is dropped and every change
    *  to the pending config (mode, tool toggles, per-tool rules) persists via
    *  a short debounce that coalesces a rapid burst of toggles into a single
@@ -288,28 +281,24 @@ interface ToolAccessEditorProps {
   onSaveTrustedToolCalls?: (next: boolean) => Promise<void>;
 }
 
-const DEFAULT_VALUE: ToolAccessConfig = { mode: 'all', allowList: [], denyList: [] };
-const MODES: Array<{ id: ToolAccessMode; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'allow_list', label: 'Allow list' },
-  { id: 'deny_list', label: 'Deny list' },
-];
+const MODE_LABELS: Record<ToolAccessMode, string> = {
+  all: 'All',
+  allow_list: 'Allow list',
+  deny_list: 'Deny list',
+};
 const FLASH_MS = 1800;
 // Debounce for auto-save mode. Long enough to coalesce a burst of toggles
 // into one write, short enough that "Saved" lands a beat after the last click.
 const AUTOSAVE_MS = 500;
 
 /** Shared editor for per-agent tool access (allow/deny lists + mode), used for
- *  a thread participant override (`allowNull=true`) and an agent's own default.
+ *  a thread participant override and an agent's own default.
  *  Presentational: the caller owns persistence. */
 export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
   value,
-  fallback,
   tools,
   onSave,
-  allowNull = false,
-  headerLabel,
-  headerSlot,
+  modeLabels = MODE_LABELS,
   autosave = false,
   toolOverrides,
   onSaveToolOverrides,
@@ -351,7 +340,6 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
   }, [savedAt]);
 
   const dirty = !isToolAccessEqual(pending, value);
-  const hasOverride = allowNull && !isToolAccessEqual(value, fallback ?? DEFAULT_VALUE);
 
   // The list the current mode operates on (entries may carry a `tool(specifier)`).
   const activeList =
@@ -585,21 +573,6 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
     }
   }, [onSave, pending]);
 
-  const handleReset = useCallback(async () => {
-    const target = fallback ?? DEFAULT_VALUE;
-    setPending(target);
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(target);
-      setSavedAt(Date.now());
-    } catch (err) {
-      setError(getErrorMessage(err, 'Reset failed'));
-    } finally {
-      setSaving(false);
-    }
-  }, [onSave, fallback]);
-
   // A different agent (or a refreshed record) re-seeds the indicator — an
   // armed are-you-sure from the previous state must not carry over.
   useEffect(() => setTrustArmed(false), [toolOverrides]);
@@ -723,13 +696,6 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
 
   return (
     <div className={styles.root}>
-      {(headerLabel || headerSlot) && (
-        <div className={styles.header}>
-          {headerLabel && <span className={styles.headerLabel}>{headerLabel}</span>}
-          {headerSlot}
-        </div>
-      )}
-
       {showTrustBlock && isTrusted && (
         <div className={styles.guardedNotice}>
           <div className={styles.guardedLine}>
@@ -804,9 +770,9 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
         aria-label="Tool access"
         className={styles.modeRow}
       >
-        {MODES.map((m) => (
-          <Segmented.Option key={m.id} value={m.id} disabled={saving}>
-            {m.label}
+        {(Object.keys(MODE_LABELS) as ToolAccessMode[]).map((mode) => (
+          <Segmented.Option key={mode} value={mode} disabled={saving}>
+            {modeLabels[mode]}
           </Segmented.Option>
         ))}
       </Segmented>
@@ -1035,11 +1001,6 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
             onClick={handleSave}
           >
             {saving ? 'Saving…' : 'Save'}
-          </button>
-        )}
-        {allowNull && hasOverride && (
-          <button type="button" className={styles.resetBtn} disabled={saving} onClick={handleReset}>
-            Reset to default
           </button>
         )}
         {autosave && saving && <span className={styles.status}>Saving…</span>}

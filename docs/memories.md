@@ -6,22 +6,23 @@ which teammates can't read. Knowledge to share belongs in a doc.
 ## Using it
 
 - On every wake, Snaglet hands the agent up to five memories that match the incoming message.
-- Facts about you that an agent picks up are proposals until you keep them. Patty looks for useful
+- Facts about you that an agent picks up at compaction are saved straight away, in any thread where
+  you are the only person who has written. Patty looks for useful
   facts about how you work in any conversation, not just onboarding. If she spots a connection you
   haven’t confirmed, she should check with you before treating it as fact.
 - Agent page → **Memories** lists every memory the agent holds, newest first, with its thread.
-- Thread settings → **Agents** → **Memories** lists what that agent remembered in this thread,
-  proposals about you first: ✓ keeps one (marked **About you**, recallable in the thread), ✕
-  removes it. **Export all memories** saves all of the agent's memories as a Markdown file.
+- An agent's avatar above the composer → **Memories** lists what it remembered in this thread,
+  with facts about you marked **About you**. **Export all memories** saves all of the agent's
+  memories as a Markdown file.
 - Deleting a memory (its trash button) can't be undone.
 
 ### Summaries and compaction
 
 Long threads are folded: older turns become a summary so the model can keep going.
 
-- Thread settings → **Agents**: **Summaries** lists an agent's summaries, and **Compact** folds
-  right away. **Compress all contexts** on the **General** tab does every agent.
-- The **Summary model** (agent page **Overview**, or per thread on **Agents**) writes summaries. By
+- An agent's avatar above the composer: **Summaries** is a timeline of its summaries in the thread,
+  newest first, and **Open full summary** shows one whole. **Compact** folds right away. **Compact all** under **History** in thread settings does every agent.
+- The **Summary model** (agent page **Overview**, or per thread on the agent's avatar) writes summaries. By
   default the agent's own model does.
 - An agent new to a thread sees only the newest history that fits 30% of its context window, never
   a summary of what it missed.
@@ -58,7 +59,14 @@ Paths are relative to `apps/server/src/services/` unless they start with `apps/`
 ### Extraction
 
 - After a summary or fold, a second utility-model call reads the same span and saves at most three
-  memories (`summary/memoryExtraction.ts`). Facts about the person become proposals.
+  memories (`summary/memoryExtraction.ts`). Facts about the person are saved for that person,
+  marked **About you**, with no approval step.
+- The person is the thread's human (`summary/threadHuman.ts`): its one human participant, or, in
+  a thread with no human participant row (any thread made in the app), the one user who wrote its
+  user messages. Automation prompts and event rows don't count as anyone's writing. Two users, a
+  message from an external client or an unmatched `from` label, or no human message at all means
+  there is no single human: facts about a person are dropped with a log line, and recall and
+  `search` return only the agent's own memories.
 - Keys are dotted paths from general to specific, kebab-case inside a segment
   (`user.preferences.reply-tone`), at any depth; the `memory` tool and extraction share the rule
   in `memoryKey.ts`. An extracted key with no dot gets its kind as the first segment. Saves upsert

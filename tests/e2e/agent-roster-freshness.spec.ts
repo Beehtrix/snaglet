@@ -19,12 +19,12 @@ import {
  *   1. an agent created via the API appears in the Agents sidebar roster
  *      without any navigation or reload (pure WS push), and disappears the
  *      same way after deletion;
- *   2. a thread's add-participant picker (StatusStrip "+ agent" →
- *      AddAgentModal) offers the just-created agent;
+ *   2. a thread's add-agent list (the "+" chip above the composer) offers
+ *      the just-created agent;
  *   3. the composer @-mention popover offers the just-created agent;
  *   4. edge: a backend 5xx on create surfaces an inline error in the
  *      New-agent modal instead of crashing the app;
- *   5. edge: rapid double-click on "+ agent" opens exactly one modal.
+ *   5. edge: rapid double-click on the add chip never stacks two lists.
  */
 
 const API = `http://localhost:${process.env.PORT || '4001'}/api`;
@@ -77,7 +77,7 @@ test.describe('agent roster — live create/delete visibility', () => {
     }
   });
 
-  test("a thread's add-participant picker offers a just-created agent", async ({ page }) => {
+  test("a thread's add-agent list offers a just-created agent", async ({ page }) => {
     const name = runPrefix('roster-picker');
     const threadTitle = `${name}-thread`;
     let agentId: string | null = null;
@@ -89,19 +89,18 @@ test.describe('agent roster — live create/delete visibility', () => {
       await openApp(page);
       await openNodeViaPalette(page, threadTitle);
 
-      // Create the agent after the thread pane is open — the picker fetches
-      // the roster when the modal mounts, so no reload may be needed.
+      // Create the agent after the thread pane is open — the list fetches
+      // the roster when it opens, so no reload may be needed.
       agentId = await createAgentViaApi(name);
 
-      await page.getByRole('button', { name: '+ agent', exact: true }).first().click();
-      const modal = page.getByRole('dialog');
-      await expect(modal).toBeVisible();
-      const select = modal.locator('select');
-      await expect(select.locator('option', { hasText: name })).toHaveCount(1, {
+      await page.getByRole('button', { name: 'Add an agent', exact: true }).first().click();
+      const list = page.getByRole('dialog', { name: 'Add an agent' });
+      await expect(list).toBeVisible();
+      await expect(list.getByRole('button', { name: `Add ${name}`, exact: true })).toHaveCount(1, {
         timeout: 15_000,
       });
-      await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
-      await expect(modal).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(list).toBeHidden();
     } finally {
       await deleteAgentViaApi(agentId);
       await deleteThread(threadId);
@@ -188,7 +187,7 @@ test.describe('agent roster — live create/delete visibility', () => {
     await page.unroute('**/api/agents');
   });
 
-  test('edge: rapid double-click on "+ agent" opens exactly one picker modal', async ({ page }) => {
+  test('edge: rapid double-click on the add chip never stacks two lists', async ({ page }) => {
     const threadTitle = `${runPrefix('roster-dblclick')}-thread`;
     let threadId: string | null = null;
     try {
@@ -198,25 +197,24 @@ test.describe('agent roster — live create/delete visibility', () => {
       await openApp(page);
       await openNodeViaPalette(page, threadTitle);
 
-      const addAgent = page.getByRole('button', { name: '+ agent', exact: true }).first();
+      const addAgent = page.getByRole('button', { name: 'Add an agent', exact: true }).first();
       await addAgent.waitFor({ state: 'visible', timeout: 15_000 });
-      // The second click of a double-click may land on the freshly-mounted
-      // modal overlay and dismiss it — acceptable. What must never happen:
-      // two stacked modals, or a wedged app.
+      // The chip toggles, so a double-click opens the list and closes it
+      // again. What must never happen: two stacked lists, or a wedged app.
       await addAgent.dblclick();
       await page.waitForTimeout(500);
       const dialogsAfterStorm = await page.getByRole('dialog').count();
       expect(dialogsAfterStorm).toBeLessThanOrEqual(1);
 
       if (dialogsAfterStorm === 1) {
-        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await page.keyboard.press('Escape');
       }
       await expect(page.getByRole('dialog')).toHaveCount(0);
 
-      // And a deliberate single click still opens exactly one picker.
+      // And a deliberate single click still opens exactly one list.
       await addAgent.click();
       await expect(page.getByRole('dialog')).toHaveCount(1, { timeout: 10_000 });
-      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     } finally {
       await deleteThread(threadId);
