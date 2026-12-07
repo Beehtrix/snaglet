@@ -12,18 +12,6 @@
   background: transparent;
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.headerLabel {
-  @include theme-mono-label(wide);
-  font-weight: 700;
-  color: var(--color-text-muted);
-}
-
 // Guarded indicator + Trusted-mode action (agent-level consumer only).
 // Same visual family as the badges/hints below: 1px border, mono type.
 .guardedNotice {
@@ -371,8 +359,7 @@
   flex-wrap: wrap;
 }
 
-.saveBtn,
-.resetBtn {
+.saveBtn {
   appearance: none;
   padding: 5px 12px;
   border: 1px solid var(--color-border);
@@ -387,18 +374,6 @@
     border-color var(--transition-fast),
     color var(--transition-fast);
 
-  &:hover:not(:disabled) {
-    color: var(--color-text);
-    border-color: var(--color-border);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-}
-
-.saveBtn {
   &:not(:disabled) {
     color: var(--color-primary);
     border-color: var(--color-primary);
@@ -406,7 +381,13 @@
 
   &:hover:not(:disabled) {
     color: var(--color-primary);
+    border-color: var(--color-border);
     background: var(--color-hover);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 }
 

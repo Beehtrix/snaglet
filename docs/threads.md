@@ -7,11 +7,11 @@ private thread between two members: you and an agent, or two agents.
 
 ### Who answers
 
-- Create a thread from the **+** menu and add agents on the **Agents** tab of its settings.
+- Create a thread from the **+** menu and add agents with the **+** chip above its composer.
 - Type `@` and a name to mention an agent. Agents can mention each other, which wakes the next one.
-- Thread settings → **Routing**: **All (broadcast)** wakes every agent. **@mention only** (the
-  default) wakes only mentioned agents, but a thread with one agent (archived ones don't count)
-  answers every message.
+- Thread settings → **Who replies** (shown when the thread has more than one agent):
+  **Everyone** wakes every agent. **@mention only** (the default) wakes only mentioned agents,
+  but a thread with one agent (archived ones don't count) answers every message.
 - With **@mention only** and several agents, a message that mentions none wakes nobody, and
   Snaglet hints to mention one.
 - A message that mentions more than four of the thread's agents, in either mode, is saved but
@@ -26,14 +26,51 @@ Every agent in a thread adds to the cost of each message, so agents keep the roo
 - An agent you set up for the thread (model, tools, instructions, skills, limits, or auto-respond
   off) stays until you remove it.
 
+### Top bar
+
+The right side of a thread's top bar holds its **Project** (a thread belongs to one project or to
+none), the folder its agents start in (click it to point the thread at a folder inside the project,
+or to go back to the default), and **Clear**, which deletes the thread's messages after you
+confirm.
+
 ### Thread settings
 
-- **General**: project, text size, thread instructions, notifications, limits, **Compress all
-  contexts**.
-- **Routing**: who answers. **Folder**: the folder agents start in.
-- **Agents**: each agent's model, tools and instructions in this thread, its memories and summaries
-  (see [Memories](./memories.md)).
-- **Maintenance**: trimming and clearing.
+**Settings** in the top bar opens one page, in this order:
+
+- **Text size**: one **A** per size, with a sample line at the chosen size. Kept per thread on
+  this device.
+- **Who replies**: shown only when the thread has more than one agent.
+- **Thread instructions**: guidance given to every agent in the thread.
+- **Limits**: max dispatch waves and the conversation's output-token budget.
+- **History**: the thread's size, **Trim…** to delete a range of messages after you confirm, and
+  **Compact all**, which summarizes older messages for every agent.
+
+A subagent helper's thread shows **History** with **Trim…** only.
+
+### Agents in a thread
+
+- Each agent in the thread has an avatar above the composer. The ring around it shows how much of
+  the agent's context window is in use, and changes color from 80%.
+- While an agent is compacting, its ring shows a moving arc and a "compacting" bubble sits above
+  the avatar.
+- Click an avatar for the agent's settings in this thread, its memories and its summaries (see
+  [Memories](./memories.md)). The settings page shows, in order:
+  - the share of the context window in use (click it for the token breakdown) and **Compact**,
+    which summarizes the agent's older messages now;
+  - **Provider** and **Model** for this thread. Picking a model saves it. A note says **Agent
+    default** or **Changed for this thread**, with **Back to default**;
+  - one line naming the model that writes its summaries, with **Change**;
+  - **More settings**, a row that opens a second page; **Back** returns. The page has **Thread
+    instructions**, **Tool permissions** (**All tools**, **Only these** or **All except**, with a
+    checklist of tools for the last two), **Budget** and **Skills**. Instructions, tool
+    permissions and budget are each tagged **default** or **overridden**; tool permissions and
+    budget have **Back to default**. A subagent helper has no tool permissions here.
+- **Remove from thread** is at the foot of the popover and asks before it removes. A DM and a
+  subagent helper do not have it.
+- Pressing something draggable, such as a doc in the sidebar, leaves the popover open so the doc
+  can be dropped into the instructions; a plain click on it closes the popover.
+- The **+** chip beside the avatars adds an agent. A DM shows its agent's avatar, with no way to add
+  or remove one.
 
 ### Images
 
@@ -71,6 +108,10 @@ Bracketed lines in the chat say why agents stopped:
   a declined camera in **System Settings → Privacy & Security → Camera**.
 - **Voice mode (early beta)** sends what it hears automatically and reads replies aloud. If you
   want to check the wording before sending, use **Dictation** (microphone) instead.
+- In a thread with several agents, voice mode shows a **To:** row of agent chips above the
+  composer. What it hears goes to the selected agents: the agent who spoke last, until you change
+  the selection. With none selected it still goes to the agent who spoke last, or, before any
+  agent has spoken, **Who replies** decides. The chips never change a typed message.
 - Use the waveform button for voice mode. On macOS 26 or later, Snaglet uses Apple's on-device
   speech recognition; otherwise it uses its own voice models.
 - Voice mode needs a voice from **Settings → Local storage → Voices**. An agent speaks with its

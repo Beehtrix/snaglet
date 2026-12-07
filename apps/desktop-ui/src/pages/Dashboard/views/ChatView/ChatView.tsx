@@ -13,6 +13,8 @@ import { AgentStatusBubbles } from './AgentStatusBubbles/AgentStatusBubbles';
 import { ClearThreadModal } from './ClearThreadModal/ClearThreadModal';
 import { DispatchHint } from './DispatchHint/DispatchHint';
 import { ChatSettings } from './settings/ChatSettings';
+import { ThreadTopBarControls } from './ThreadTopBar';
+import { ThreadAvatars } from './ThreadAvatars/ThreadAvatars';
 import { TrimPanel, useThreadTrim, useTrimOverlay, useTrimTotalsLabel } from './TrimPanel';
 import { useChatStream } from './hooks/useChatStream';
 import { useAgentNames } from './hooks/useAgentNames';
@@ -33,9 +35,9 @@ import {
 } from './Subagents';
 import {
   AgentPillsRow,
-  ThreadMessagingProvider,
   VoiceComposerDock,
   VoiceModeToggle,
+  VoiceSessionProvider,
   VoiceToggle,
 } from '@desktop/features/voice';
 import {
@@ -52,11 +54,11 @@ interface ChatViewProps {
   threadId: string;
   threadTitle: string | null;
   /**
-   * When set, the settings panel opens with this agent preselected.
+   * When set, this agent's popover opens above the composer.
    * Driven by the WorkspaceTree's per-thread "Agents" leaf.
    */
   focusAgentId?: string | null;
-  /** Sub-focus inside the per-agent context rail (see ChatSettings). */
+  /** Open that popover on this memory or summary (see ThreadAvatars). */
   focusMemoryId?: string | null;
   focusSummaryId?: string | null;
   /**
@@ -184,28 +186,17 @@ export const ChatView: FC<ChatViewProps> = ({
   const [showClear, setShowClear] = useState(false);
   const [lastTrimResult, setLastTrimResult] = useState<ThreadTrimApplyResult | null>(null);
 
-  // Open settings automatically when the pane carries a deep-link focus.
-  const wantsSettings = Boolean(focusAgentId || focusMemoryId || focusSummaryId);
-  // A click on a memory-extraction notice: open that agent's memories in the
-  // settings (proposals waiting on you are listed first). `n` makes a repeat
-  // click on the same notice a new request.
+  // `n` makes a repeat click on the same memory notice a new request.
   const [noticeFocus, setNoticeFocus] = useState<{ agentId: string; n: number } | null>(null);
   const openMemoryNotice = useCallback((agentId: string) => {
     setNoticeFocus((prev) => ({ agentId, n: (prev?.n ?? 0) + 1 }));
-    setSettingsOpen(true);
   }, []);
   useEffect(() => setNoticeFocus(null), [threadId]);
-  const [settingsOpen, setSettingsOpen] = useState(wantsSettings);
-  useEffect(() => {
-    setSettingsOpen(wantsSettings);
-  }, [threadId, wantsSettings]);
-  // Closing settings ends the request, so reopening them lands where the user left off.
-  useEffect(() => {
-    if (!settingsOpen) setNoticeFocus(null);
-  }, [settingsOpen]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => setSettingsOpen(false), [threadId]);
 
-  // Whether Settings → Maintenance is showing the Trim view. ChatSettings
-  // hosts it (so the settings tabs stay usable) but the state lives here.
+  // Whether thread settings is showing the Trim view. ChatSettings hosts it
+  // but the state lives here.
   const [trimActive, setTrimActive] = useState(false);
   useEffect(() => setTrimActive(false), [threadId]);
   useEffect(() => setLastTrimResult(null), [threadId]);
@@ -237,7 +228,7 @@ export const ChatView: FC<ChatViewProps> = ({
 
   const { drawerStyle, sidebarStyle, drawerHandle, sidebarHandle } = useSettingsPanelSize(shellRef);
 
-  // This thread's text size (Settings → General → Text size), applied to the
+  // This thread's text size (thread settings → Text size), applied to the
   // chat column only: messages and the composer, not the settings beside it.
   const textSize = useThreadTextSize(threadId);
 
@@ -282,7 +273,7 @@ export const ChatView: FC<ChatViewProps> = ({
   const settingsPanel = (
     <ChatSettings
       threadId={threadId}
-      showOpenInSidebar
+      agentCount={participantAgentIds.length}
       trimSummary={trimTotals.summary}
       trimDetail={trimTotals.detail}
       trimError={trimTotals.error}
@@ -299,31 +290,23 @@ export const ChatView: FC<ChatViewProps> = ({
         setTrimActive(true);
         setSettingsOpen(true);
       }}
-      trimOpen={trimActive}
-      onCloseTrim={closeTrim}
       trimPanel={
-        <TrimPanel
-          trim={trim}
-          onCancel={closeTrim}
-          onTrimmed={(result) => {
-            // The Maintenance totals are stale by exactly the removed rows.
-            trimTotals.refresh();
-            refetchParticipants();
-            setLastTrimResult(result);
-            // Back to Maintenance, where the result is reported.
-            setTrimActive(false);
-          }}
-        />
+        trimActive ? (
+          <TrimPanel
+            trim={trim}
+            onCancel={closeTrim}
+            onTrimmed={(result) => {
+              // The History totals are stale by exactly the removed rows.
+              trimTotals.refresh();
+              refetchParticipants();
+              setLastTrimResult(result);
+              // Back to the settings page, where the result is reported.
+              setTrimActive(false);
+            }}
+          />
+        ) : null
       }
-      onClear={() => setShowClear(true)}
-      participantAgentIds={participantAgentIds}
-      focusAgentId={noticeFocus?.agentId ?? focusAgentId}
-      focusMemoryId={focusMemoryId}
-      focusSummaryId={focusSummaryId}
-      memoryNoticeRequest={noticeFocus ? { n: noticeFocus.n } : null}
       helperThread={helper !== null}
-      onAgentAdded={refetchParticipants}
-      onAgentRemoved={refetchParticipants}
     />
   );
 
@@ -338,7 +321,7 @@ export const ChatView: FC<ChatViewProps> = ({
   }
 
   return (
-    <ThreadMessagingProvider
+    <VoiceSessionProvider
       threadId={threadId}
       messages={messages}
       participantAgentIds={participantAgentIds}
@@ -371,6 +354,13 @@ export const ChatView: FC<ChatViewProps> = ({
               working && currentWave !== null
                 ? `wave ${currentWave} · ${activeAgentCount} active`
                 : null
+            }
+            controls={
+              <ThreadTopBarControls
+                threadId={threadId}
+                showLocation={helper === null}
+                onClear={() => setShowClear(true)}
+              />
             }
           />
           {helper && (
@@ -454,8 +444,7 @@ export const ChatView: FC<ChatViewProps> = ({
                   title="No agents in this thread"
                   body={
                     <>
-                      Open <strong>Settings</strong> above and add one from the Agents tab to start
-                      chatting.
+                      Use <strong>+</strong> above the composer to add one and start chatting.
                     </>
                   }
                 />
@@ -492,6 +481,18 @@ export const ChatView: FC<ChatViewProps> = ({
               <VisionSessionProvider threadId={threadId}>
                 <VisionTransientCaptureCards />
                 <VisionPreviewPanel />
+                <ThreadAvatars
+                  threadId={threadId}
+                  participantAgentIds={participantAgentIds}
+                  agentStatuses={agentStatuses}
+                  canAdd={helper === null}
+                  focusAgentId={focusAgentId}
+                  focusMemoryId={focusMemoryId}
+                  focusSummaryId={focusSummaryId}
+                  memoryNoticeRequest={noticeFocus}
+                  onAgentAdded={refetchParticipants}
+                  onAgentRemoved={refetchParticipants}
+                />
                 <Composer
                   placeholder={composerPlaceholder}
                   threadId={threadId}
@@ -536,6 +537,6 @@ export const ChatView: FC<ChatViewProps> = ({
           />
         )}
       </div>
-    </ThreadMessagingProvider>
+    </VoiceSessionProvider>
   );
 };

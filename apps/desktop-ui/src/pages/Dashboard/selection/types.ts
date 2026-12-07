@@ -52,11 +52,11 @@ export type DetailSelection =
       thread_id: string;
       /** Hydrated workspace node used for titles and breadcrumbs. */
       node?: Extract<LibraryTreeChild, { kind: 'thread' }>;
-      /** Open the thread's settings → Agents tab with this agent preselected. */
+      /** Open this agent's popover above the thread's composer. */
       focusAgentId?: string;
-      /** Sub-focus inside the per-agent context rail (Memories tab + scroll). */
+      /** Open that popover on its Memories list, scrolled to this memory. */
       focusMemoryId?: string;
-      /** Sub-focus inside the per-agent context rail (Summaries tab + scroll). */
+      /** Open that popover on its Summaries list, scrolled to this summary. */
       focusSummaryId?: string;
       /** Open the chat on this message id: in view and highlighted until the user scrolls. */
       focusMessageId?: string;

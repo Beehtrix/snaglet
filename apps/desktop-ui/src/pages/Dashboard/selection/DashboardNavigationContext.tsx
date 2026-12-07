@@ -64,10 +64,9 @@ export interface DashboardNavigationValue {
   reopenForNewContent?: () => void;
 
   /**
-   * Open a thread straight into its settings → Agents tab with `agentId`
-   * preselected (the WorkspaceTree's per-thread Agents leaf). `opts.focus`
-   * also selects the Memories or Summaries tab of the agent's context rail
-   * and scrolls that row into view.
+   * Open a thread with `agentId`'s popover open above the composer (the
+   * WorkspaceTree's per-thread Agents leaf). `opts.focus` also selects the
+   * popover's Memories or Summaries list and scrolls that row into view.
    */
   openThreadAgent: (
     thread: ThreadTreeNode,

@@ -1,21 +1,9 @@
 /**
- * AgentThreadMemoriesPanel — the thread's per-agent Memories and Summaries lists.
+ * AgentThreadMemoriesPanel — the thread's per-agent Memories list.
  *
- * Memories: proposals (facts about you, waiting on you) in their own group on
- * top, each with keep and remove; saved memories below, each with a delete
- * button (the agent page's hard delete, no confirm, optimistic).
- *
- * Summaries: provenance on the summary card.
- *
- * A summary is model-authored prose, and which runtime wrote it is part of
- * reading it: quality complaints and selective regeneration both need to know.
- * The stamp is rendered from the row's structured `modelUsed` field, never
- * injected into `summaryText` — that text is embedded for retrieval and quoted
- * verbatim into exports, so a machine stamp inside it would pollute both.
- *
- * The three shapes real rows arrive in are pinned here: a provider-qualified
- * stamp, a null stamp from a row written before provenance existed, and a
- * malformed stamp with no separator. The last two must never render a bare `/`.
+ * Proposals (facts about you, waiting on you) in their own group on top, each
+ * with keep and remove; saved memories below, each with a delete button (the
+ * agent page's hard delete, no confirm, optimistic).
  */
 
 import { readFileSync } from 'node:fs';
@@ -25,14 +13,11 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentThreadMemoriesPanel } from './AgentThreadMemoriesPanel';
 import { useProposedMemories } from './useProposedMemories';
-import { memoriesApi, threadsApi } from '@desktop/utils/api';
-import type { MemoryRecord, ThreadSummaryRecord } from '@desktop/utils/api';
+import { memoriesApi } from '@desktop/utils/api';
+import type { MemoryRecord } from '@desktop/utils/api';
 import styles from './ChatSettings.module.scss';
 
 vi.mock('@desktop/utils/api', () => ({
-  threadsApi: {
-    listAgentSummaries: vi.fn(),
-  },
   memoriesApi: {
     list: vi.fn(),
     listProposed: vi.fn(),
@@ -41,106 +26,15 @@ vi.mock('@desktop/utils/api', () => ({
   },
 }));
 
-const listAgentSummaries = vi.mocked(threadsApi.listAgentSummaries);
-
-const SUMMARY_TEXT = 'They discussed the export design.';
-
-function summary(over: Partial<ThreadSummaryRecord> = {}): ThreadSummaryRecord {
-  return {
-    id: 'ts-1',
-    threadId: 't1',
-    agentId: 'a1',
-    summaryText: SUMMARY_TEXT,
-    messagesCovered: 477,
-    messagesInWindow: 12,
-    lastMessageId: 'msg-1',
-    modelUsed: 'anthropic/claude-opus-4',
-    version: 3,
-    isCurrent: true,
-    createdAt: '2026-01-14T10:00:00.000Z',
-    updatedAt: '2026-01-14T10:00:00.000Z',
-    ...over,
-  };
-}
-
-function renderPanel() {
-  return render(
-    <AgentThreadMemoriesPanel agentId="a1" threadId="t1" agentName="clio" tab="summaries" />
-  );
-}
-
-describe('summary provenance', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(memoriesApi.list).mockResolvedValue([]);
-  });
-
-  it('shows the provider and model that generated the summary', async () => {
-    listAgentSummaries.mockResolvedValue([summary({ modelUsed: 'anthropic/claude-opus-4' })]);
-    renderPanel();
-
-    const provenance = await screen.findByText(/anthropic\/claude-opus-4/);
-    expect(provenance).toBeInTheDocument();
-    // At the END of the summary: the stamp follows the body in document order.
-    const body = screen.getByText(SUMMARY_TEXT);
-    expect(body.compareDocumentPosition(provenance)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it('renders the summary alone when the row carries no stamp', async () => {
-    // Rows persisted before provenance was tracked.
-    listAgentSummaries.mockResolvedValue([summary({ modelUsed: null })]);
-    const { container } = renderPanel();
-
-    await screen.findByText(SUMMARY_TEXT);
-    expect(screen.queryByText(/via/)).not.toBeInTheDocument();
-    // The failure this guards is a lone separator where a model name should be.
-    expect(container.textContent).not.toMatch(/via\s*\/?\s*$/);
-    expect(container.textContent).not.toContain('via /');
-  });
-
-  it('renders a malformed stamp with no slash as-is, never a bare separator', async () => {
-    listAgentSummaries.mockResolvedValue([summary({ modelUsed: 'qwen2.5:3b' })]);
-    const { container } = renderPanel();
-
-    expect(await screen.findByText(/qwen2\.5:3b/)).toBeInTheDocument();
-    expect(container.textContent).not.toContain('/qwen2.5:3b');
-  });
-
-  it('never writes the stamp into the stored summary text', async () => {
-    // The card must render provenance beside the prose, not inside it — the
-    // prose is what gets embedded and exported.
-    listAgentSummaries.mockResolvedValue([summary({ modelUsed: 'anthropic/claude-opus-4' })]);
-    renderPanel();
-
-    const body = await screen.findByText(SUMMARY_TEXT);
-    expect(body.textContent).toBe(SUMMARY_TEXT);
-    expect(body.textContent).not.toContain('anthropic');
-  });
-
-  it('does not fetch summaries until the summaries tab is active', async () => {
-    listAgentSummaries.mockResolvedValue([summary()]);
-    render(<AgentThreadMemoriesPanel agentId="a1" threadId="t1" agentName="clio" tab="memories" />);
-    await waitFor(() => expect(listAgentSummaries).not.toHaveBeenCalled());
-  });
-});
-
 describe('load failures', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('shows the error without also claiming the agent has no memories', async () => {
     vi.mocked(memoriesApi.list).mockRejectedValue(new Error('memories unavailable'));
-    render(<AgentThreadMemoriesPanel agentId="a1" threadId="t1" agentName="clio" tab="memories" />);
+    render(<AgentThreadMemoriesPanel agentId="a1" threadId="t1" agentName="clio" />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('memories unavailable');
     expect(screen.queryByText(/No memories yet/)).toBeNull();
-  });
-
-  it('shows the error without also claiming the agent has no summaries', async () => {
-    listAgentSummaries.mockRejectedValue(new Error('summaries unavailable'));
-    renderPanel();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('summaries unavailable');
-    expect(screen.queryByText(/No summaries yet/)).toBeNull();
   });
 });
 
@@ -185,7 +79,7 @@ const PROPOSED = [
   ),
 ];
 
-/** The panel wired to the real proposals hook, as AgentsSection wires it. */
+/** The panel wired to the real proposals hook, as AgentPopover wires it. */
 function Harness({ agentId = 'a1' }: { agentId?: string }) {
   const { proposed, proposedError, loadProposed, resolveProposed } = useProposedMemories('t1');
   return (
@@ -197,7 +91,6 @@ function Harness({ agentId = 'a1' }: { agentId?: string }) {
         agentId={agentId}
         threadId="t1"
         agentName="clio"
-        tab="memories"
         proposed={proposed}
         proposedError={proposedError}
         onResolveProposed={resolveProposed}

@@ -32,7 +32,7 @@ import { logger } from '@server/config/logger';
 import { memoryService } from '@server/services/MemoryService';
 import { selectRecalledMemories } from './memoryRecallFloor';
 import { resolveMemoryRecallProjectScope } from './memoryRecallScope';
-import { resolveMemberName, resolveProposalMemberId } from './threadHuman';
+import { resolveMemberName, resolveThreadHumanMemberId } from './threadHuman';
 
 /** Hard cap on injected memories per turn. */
 export const MEMORY_RECALL_CAP = 5;
@@ -161,7 +161,7 @@ export async function buildMemoryRecallSegment(
 
     // The thread's single human (none, or several: nobody's facts are added).
     // Best-effort: failing to resolve them must not cost the agent its own recall.
-    const memberId = await resolveProposalMemberId(input.threadId).catch(() => null);
+    const memberId = await resolveThreadHumanMemberId(input.threadId).catch(() => null);
 
     const results = await memoryService.recall({
       agentId: input.agentId,

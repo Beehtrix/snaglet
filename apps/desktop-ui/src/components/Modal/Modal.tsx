@@ -8,6 +8,13 @@ export interface ModalProps {
   onClose: () => void;
   className?: string;
   unstyled?: boolean;
+  /**
+   * Extra class applied to the inner `.panel` (the actual dialog box), on
+   * top of the default width/height caps — e.g. widening a specific modal
+   * that needs more room (a code editor, a wide table) without touching
+   * every other Modal consumer, which all keep the default 520px cap.
+   */
+  panelClassName?: string;
   /** Accessible name for custom/unstyled dialogs that do not render Modal.Header. */
   'aria-label'?: string;
 }
@@ -51,6 +58,7 @@ const ModalRoot: React.FC<ModalProps> = ({
   onClose,
   className,
   unstyled = false,
+  panelClassName,
   'aria-label': ariaLabel,
 }) => {
   const titleId = useId();
@@ -160,7 +168,7 @@ const ModalRoot: React.FC<ModalProps> = ({
           aria-label={ariaLabel ?? (unstyled ? 'Dialog' : undefined)}
           aria-labelledby={ariaLabel || unstyled ? undefined : titleId}
           tabIndex={-1}
-          className={cn(!unstyled && styles.panel)}
+          className={cn(!unstyled && styles.panel, !unstyled && panelClassName)}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={handlePanelKeyDown}
         >

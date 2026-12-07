@@ -449,7 +449,7 @@ export function handleAgentStatus(raw: WsMessage, ctx: FrameHandlerCtx): void {
 }
 
 // Compaction is normally thread-scoped (one summary per participant)
-// but the per-agent REST path (ContextWindowPanel's Compact button)
+// but the per-agent REST path (the Compact button in an agent's popover)
 // emits the same events with `agentId` set. When present, only that
 // agent flips to 'compacting'; otherwise mark all participants.
 // compact:* events broadcast on the thread channel so the channel

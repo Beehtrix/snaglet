@@ -1,0 +1,409 @@
+@use '../../../../../styles/abstracts' as *;
+
+$avatar-size: 34px;
+$ring-width: 3px;
+$ring-gap: 2px;
+$button-size: $avatar-size + 2 * ($ring-width + $ring-gap);
+// The composer sits 8px below; the rest is how far the row reaches into it.
+$composer-overlap: 8px + 6px;
+
+.row {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: $button-size;
+  margin: 4px 24px (-$composer-overlap);
+  // Only the avatars take presses: the strip between them is the composer's.
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.avatarSlot {
+  position: relative;
+  flex: none;
+  display: flex;
+}
+
+.avatarButton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: $button-size;
+  height: $button-size;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: conic-gradient(
+    var(--ring-color) var(--ring-deg, 0deg),
+    var(--color-border) var(--ring-deg, 0deg)
+  );
+  --ring-color: var(--color-primary);
+
+  &[data-warning='true'] {
+    --ring-color: var(--color-warning);
+  }
+
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  // An arc sweeping round the ring, over the context-use fill.
+  &[data-compacting='true']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(var(--color-text) 70deg, transparent 0deg);
+    animation: ringSweep 1.1s linear infinite;
+  }
+}
+
+@keyframes ringSweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.thought {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: var(--color-text);
+  color: var(--color-background);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+  pointer-events: none;
+
+  // The two bubbles trailing down to the avatar.
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    border-radius: 50%;
+    background: var(--color-text);
+  }
+
+  &::before {
+    left: 4px;
+    width: 6px;
+    height: 6px;
+    margin-top: 1px;
+  }
+
+  &::after {
+    left: -2px;
+    width: 4px;
+    height: 4px;
+    margin-top: 7px;
+  }
+}
+
+.thoughtDots {
+  display: flex;
+  gap: 2px;
+
+  > span {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: thoughtDot 1.2s ease-in-out infinite;
+
+    &:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+  }
+}
+
+@keyframes thoughtDot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatarButton[data-compacting='true']::before,
+  .thoughtDots > span {
+    animation: none;
+  }
+}
+
+.avatarFace {
+  // Above the compacting arc, which is positioned.
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: $avatar-size + 2 * $ring-gap;
+  height: $avatar-size + 2 * $ring-gap;
+  border-radius: 50%;
+  background: var(--color-background);
+  overflow: hidden;
+}
+
+.addChip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0 0 4px 2px;
+  padding: 0;
+  border: 1px dashed var(--color-border);
+  border-radius: 50%;
+  background: var(--color-background);
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.rowError {
+  align-self: center;
+  font-size: var(--text-xs);
+  color: var(--color-error);
+}
+
+// Below modals (1050 and up) and the pickers a form inside may open.
+.surface {
+  z-index: 1000;
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.popoverHeader {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 10px 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.popoverHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.popoverName {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: var(--letter-spacing-tight, 0);
+  @include layout-truncate;
+}
+
+.popoverRole {
+  @include theme-mono-label(wide);
+  color: var(--color-text-muted);
+}
+
+.viewNav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.viewNavBtn {
+  flex-shrink: 0;
+  @include theme-mono-label(wide);
+  border-color: var(--color-border);
+}
+
+.viewNavCount {
+  margin-left: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground, var(--color-background));
+  font-size: var(--text-2xs);
+  line-height: 1;
+}
+
+.exportRow {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.popoverBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3);
+  @include layout-scrollbar-thin;
+}
+
+.popoverFooter {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.footerQuestion {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.footerError {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-error);
+}
+
+.addSearch {
+  flex: none;
+  padding: 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.addList {
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  @include layout-scrollbar-thin;
+}
+
+.addOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  color: var(--color-text);
+
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--color-primary);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+.addOptionBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.addOptionName {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  @include layout-truncate;
+}
+
+.addOptionRole {
+  @include theme-mono-label;
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  @include layout-truncate;
+}
+
+.addOptionAction {
+  flex: none;
+  @include theme-mono-label(wide);
+  color: var(--color-primary);
+}
+
+.addStatus {
+  padding: 10px 8px;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.addError {
+  padding: 6px 8px;
+  font-size: var(--text-xs);
+  color: var(--color-error);
+}

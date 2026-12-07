@@ -271,7 +271,7 @@ export const HubView: FC<HubViewProps> = ({ onReplaceSelection }) => {
       emitLibraryEvent({ type: 'tree-invalidated', ids: [] });
       setThreadError(
         failedAgentIds.length > 0
-          ? `Thread created without ${failedAgentIds.length} agent${failedAgentIds.length === 1 ? '' : 's'}. Add them from the thread's Agents tab.`
+          ? `Thread created without ${failedAgentIds.length} agent${failedAgentIds.length === 1 ? '' : 's'}. Add them with + above the thread's composer.`
           : null
       );
       open({

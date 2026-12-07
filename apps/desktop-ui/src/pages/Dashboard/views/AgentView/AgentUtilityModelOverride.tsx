@@ -186,8 +186,7 @@ export const AgentUtilityModelOverride: FC<AgentUtilityModelOverrideProps> = ({ 
             ? `Inheriting ${agentModel.modelId} from the agent model.`
             : 'Default: the model the agent is on.'}
       </p>
-      {/* autosave keeps AgentView's "no manual Save button" contract: a
-          chosen model persists immediately; "Reset to default" removes the
+      {/* A chosen model persists immediately; "Reset to default" removes the
           override entry. */}
       <AgentModelEditor
         value={{
@@ -207,7 +206,6 @@ export const AgentUtilityModelOverride: FC<AgentUtilityModelOverrideProps> = ({ 
         onSave={handleSave}
         allowNull
         emptyOptionLabel="Same as agent model"
-        autosave
       />
     </div>
   );

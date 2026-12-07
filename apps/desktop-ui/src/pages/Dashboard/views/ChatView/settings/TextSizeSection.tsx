@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { Section, Segmented } from '@desktop/components';
 import {
+  THREAD_TEXT_PX,
   THREAD_TEXT_SIZES,
   THREAD_TEXT_SIZE_LABELS,
   isThreadTextSize,
@@ -14,12 +15,7 @@ interface TextSizeSectionProps {
   threadId: string;
 }
 
-/**
- * Text size — how large this thread's messages read, in the General tab.
- * Applies live to the open chat. A per-device view preference (see
- * threadTextSize.ts): other threads, other devices and the agents are
- * unaffected.
- */
+/** A per-device view preference that applies live to the open chat (see threadTextSize.ts). */
 export const TextSizeSection: FC<TextSizeSectionProps> = ({ threadId }) => {
   const size = useThreadTextSize(threadId);
   return (
@@ -35,7 +31,7 @@ export const TextSizeSection: FC<TextSizeSectionProps> = ({ threadId }) => {
       }
     >
       <Segmented
-        size="sm"
+        fullWidth
         className={styles.textSizeGroup}
         aria-label="Text size"
         value={size}
@@ -44,11 +40,22 @@ export const TextSizeSection: FC<TextSizeSectionProps> = ({ threadId }) => {
         }}
       >
         {THREAD_TEXT_SIZES.map((option) => (
-          <Segmented.Option key={option} value={option}>
-            {THREAD_TEXT_SIZE_LABELS[option]}
+          <Segmented.Option
+            key={option}
+            value={option}
+            aria-label={THREAD_TEXT_SIZE_LABELS[option]}
+            title={THREAD_TEXT_SIZE_LABELS[option]}
+          >
+            <span style={{ fontSize: THREAD_TEXT_PX[option] }}>A</span>
           </Segmented.Option>
         ))}
       </Segmented>
+      <div className={styles.textSizePreview}>
+        <span className={styles.textSizeName}>{THREAD_TEXT_SIZE_LABELS[size]}</span>
+        <span data-testid="text-size-sample" style={{ fontSize: THREAD_TEXT_PX[size] }}>
+          Aa Bb Cc 123
+        </span>
+      </div>
     </Section>
   );
 };

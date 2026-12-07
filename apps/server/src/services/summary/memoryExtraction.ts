@@ -1,8 +1,9 @@
 /**
  * memoryExtraction — at compaction, a second utility-model call over the
- * folded span saves the few durable facts worth keeping. Agent-scoped facts
- * save as active memories with `verified = false`; member-scoped facts (about
- * the human) are only stored as `status = 'proposed'` until a person approves.
+ * folded span saves the few durable facts worth keeping, as active memories
+ * with `verified = false`: agent-scoped facts for the agent, member-scoped
+ * facts (about the human) for the thread's human. Nothing is proposed for
+ * approval while the app has no screen to approve it on.
  * Best-effort, never throws; an unusable response is retried once, a parsed
  * array (even `[]`) is final. Keys are stable dotted paths (services/memoryKey.ts);
  * one without a dot gets its kind as the first segment. The store upserts by
@@ -24,8 +25,7 @@ import {
 } from '@server/services/memoryKey';
 import { resolveUtilityModel, type ResolvedUtilityModel } from './UtilityModelResolver';
 import { generateUtilityText } from './generateUtilityText';
-// The proposal's owner is the thread's single human (zero or several: dropped).
-import { resolveProposalMemberId } from './threadHuman';
+import { resolveThreadHumanMemberId } from './threadHuman';
 
 /**
  * Hard cap on memories saved per compaction pass. Enforced in code (the
@@ -63,9 +63,9 @@ export interface ExtractedMemoryCandidate {
 }
 
 export interface MemoryExtractionResult {
-  /** Agent-scoped memories written (active, verified=false). */
+  /** Memories written (active, verified=false), agent- and member-scoped. */
   saved: number;
-  /** Member-scoped proposals written (status='proposed', never active). */
+  /** Always 0: extraction no longer proposes. Kept for the socket payload. */
   proposed: number;
   /** Writes that refreshed an existing key instead of adding a row. */
   duplicates: number;
@@ -433,33 +433,35 @@ export async function extractMemoriesFromCompaction(
     }
 
     // Resolved once, only if some candidate needs it.
-    let proposalMemberId: string | null | undefined;
+    let humanMemberId: string | null | undefined;
 
     let saved = 0;
-    let proposed = 0;
     let duplicates = 0;
     let dropped = 0;
     const kindTally: string[] = [];
     for (const candidate of candidates) {
       try {
         if (candidate.scope === 'member') {
-          if (proposalMemberId === undefined) {
-            proposalMemberId = await resolveProposalMemberId(args.threadId);
+          if (humanMemberId === undefined) {
+            humanMemberId = await resolveThreadHumanMemberId(args.threadId);
           }
-          if (!proposalMemberId) {
+          if (!humanMemberId) {
             dropped += 1;
+            logger.info(
+              `[memory-extraction] ${label}: dropped member fact '${candidate.key}': ` +
+                'the thread has no single human to save it for'
+            );
             continue;
           }
-          // Member facts are stored INERT: status 'proposed', never active.
           const outcome = await memoryService.store({
-            memberId: proposalMemberId,
+            memberId: humanMemberId,
             threadId: args.threadId,
             key: candidate.key,
             content: candidate.content,
             verified: false,
-            status: 'proposed',
+            status: 'active',
           });
-          proposed += 1;
+          saved += 1;
           if (outcome?.isDuplicate) duplicates += 1;
         } else {
           const outcome = await memoryService.store({
@@ -486,11 +488,11 @@ export async function extractMemoriesFromCompaction(
     // is as visible as one that wrote three (a silent extractor was
     // indistinguishable from a disabled one before).
     logger.info(
-      `[memory-extraction] ${label}: active ${saved}, proposed ${proposed}, ` +
+      `[memory-extraction] ${label}: active ${saved}, ` +
         `refreshed-dup ${duplicates}, dropped-invalid ${dropped}` +
         (kindTally.length > 0 ? ` [${kindTally.join(', ')}]` : '')
     );
-    return { saved, proposed, duplicates, dropped };
+    return { saved, proposed: 0, duplicates, dropped };
   } catch (error) {
     logger.warn(`[memory-extraction] ${label}: extraction failed: ${getErrorMessage(error)}`);
     return EMPTY_RESULT;

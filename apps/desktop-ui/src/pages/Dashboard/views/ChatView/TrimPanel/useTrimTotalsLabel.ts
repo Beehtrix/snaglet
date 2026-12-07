@@ -1,5 +1,5 @@
 /**
- * The compact thread-size totals shown in Settings → Maintenance. Reads the
+ * The compact thread-size totals shown under History in thread settings. Reads the
  * same `/trim/stats` endpoint as the trim panel, so the two never disagree.
  * Separate from `useThreadTrim` so the summary doesn't pay for the panel's
  * preview machinery before the panel opens.

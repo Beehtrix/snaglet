@@ -59,6 +59,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import {
   assertReleaseNativeHelpers,
   assertReleaseVersion,
+  changelogSection,
   renderReleaseNotes,
   verifyAppEntitlements,
 } from './release/contracts.mjs';
@@ -519,6 +520,7 @@ if (notes === undefined) {
       SOURCE_REPOSITORY: REPO,
       COMMIT_SHORT: commit.slice(0, 9),
       COMMIT: commit,
+      WHATS_NEW: changelogSection(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), version),
     });
   } catch (err) {
     fail(`${notesTemplate}: ${err.message}`);

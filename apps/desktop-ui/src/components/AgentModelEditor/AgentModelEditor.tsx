@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FC } from 'react';
 import { modelOptionLabels } from '@snaglet/shared/utils';
 import { refreshModelData, useModelData } from '@desktop/components/ModelSelector/ModelSelector';
 import { Select } from '@desktop/components/controls';
+import { cn } from '@desktop/utils/classNames';
 
 import styles from './AgentModelEditor.module.scss';
 import { getErrorMessage } from '@snaglet/shared/utils';
@@ -22,15 +23,16 @@ interface AgentModelEditorProps {
   value: AgentModelEditorValue;
   /** Optional fallback (e.g. the agent's own defaults) used to *prefill*
    *  the dropdowns when `value` has nulls. Purely a display concern:
-   *  - dirty baseline becomes `value.X ?? fallback.X`, so submitting an
-   *    untouched prefill is a no-op (Save stays disabled) and does not
-   *    create a phantom override.
-   *  - `hasOverride` (Reset button visibility) is still driven by raw
-   *    `value`, so Reset only shows when there's an actual override.
+   *  `hasOverride` (Reset button visibility) is still driven by raw
+   *  `value`, so Reset only shows when there's an actual override.
    *  When undefined, null fields render blank. */
   fallback?: AgentModelEditorValue;
-  /** Persist callback. Receives the full pending triple. Should throw on
-   *  failure (the component catches and renders the error inline). */
+  /** Persist callback, called as soon as a select changes (a select is a
+   *  discrete choice, so there is nothing to debounce). A provider change is
+   *  the exception: it resets the model, so the save waits until a model is
+   *  chosen rather than persisting a model-less agent. Should throw on
+   *  failure: the error shows inline and the pending selection is kept, so
+   *  the user can re-pick to retry. */
   onSave: (next: AgentModelEditorValue) => Promise<void>;
   /** When true, the editor permits `null` ("inherit / use default") for
    *  each field and renders a "Reset to default" button when any field
@@ -42,18 +44,16 @@ interface AgentModelEditorProps {
    *  "— inherit —" when allowNull, otherwise hidden. */
   emptyOptionLabel?: string;
   /** When true, renders a "Disable model fallback" checkbox that rides
-   *  the same pending/dirty/Save flow as the selects. The current state
+   *  the same pending flow as the selects. The current state
    *  comes from `value.disableFallback` and is persisted via `onSave`. */
   showFallbackToggle?: boolean;
-  /** Auto-save mode. When true the Save button is dropped and each select
-   *  persists immediately on change (a select is a discrete choice, not a
-   *  keystroke, so there's nothing to debounce). Provider changes are the
-   *  one exception: they reset model+credential to null, so the save waits
-   *  until a model is chosen rather than persisting a model-less agent.
-   *  Save state + errors still surface inline; a failed save keeps the
-   *  pending selection so the user can re-pick to retry. Default false
-   *  preserves the manual-Save behavior for the thread-override consumer. */
-  autosave?: boolean;
+  /** Label-left rows for a narrow surface, announced as a group named
+   *  `label`; `quiet` makes them smaller. The credential select shows only
+   *  when the provider has several. The editor draws no reset, status or
+   *  save error here: the caller shows its own, so `onSave` should not throw. */
+  compact?: { label: string; quiet?: boolean };
+  /** Locks the selects while the caller saves something of its own. */
+  disabled?: boolean;
 }
 
 const FLASH_MS = 1800;
@@ -61,9 +61,8 @@ const KEYLESS_PROVIDER_IDS = new Set(['ollama', 'lm-studio', 'apple-on-device'])
 
 /** Shared editor for provider / model / credential selection.
  *
- *  Two consumers today:
- *    - ChatSettings: thread-scoped participant override (allowNull=true)
- *    - AgentView:    global agent defaults             (allowNull=false)
+ *  Used for an agent's own defaults (allowNull=false) and for its summary
+ *  model override (allowNull=true).
  *
  *  Component is presentational — the caller owns persistence (`onSave`)
  *  and decides what "clear" means for its target row.
@@ -75,40 +74,47 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
   allowNull = false,
   emptyOptionLabel,
   showFallbackToggle: _showFallbackToggle = false,
-  autosave = false,
+  compact,
+  disabled = false,
 }) => {
   const { providers, models, credentials, loading } = useModelData();
 
-  // The provider's declared primary credential — what the run path
+  // The preferred credential if it is this provider's, else the provider's
+  // declared primary credential — what the run path
   // (resolveCredentialIdForModel) actually uses when no credential is pinned.
   // Serves as the display/seed default for the credential select so "no pin"
-  // never renders as an empty field. Validated against the loaded credential
-  // rows so a stale pointer can't select a ghost.
-  const resolvePrimaryCredentialId = useCallback(
-    (providerId: string | null): string | null => {
-      if (!providerId) return null;
-      const primaryId =
-        providers.find((candidate) => candidate.id === providerId)?.primaryCredentialId ?? null;
-      const primaryExists = credentials.some(
-        (credential) => credential.id === primaryId && credential.providerId === providerId
+  // never renders as an empty field. Both are validated against the loaded
+  // credential rows so a stale pointer, or another provider's credential,
+  // can't select a ghost.
+  const resolveCredentialId = useCallback(
+    (providerId: string | null, preferredId: string | null = null): string | null => {
+      const own = credentials.filter((credential) => credential.providerId === providerId);
+      const primaryId = providers.find(
+        (candidate) => candidate.id === providerId
+      )?.primaryCredentialId;
+      return (
+        (
+          own.find((credential) => credential.id === preferredId) ??
+          own.find((credential) => credential.id === primaryId)
+        )?.id ?? null
       );
-      return primaryExists ? primaryId : null;
     },
     [providers, credentials]
   );
 
-  // Baseline for both pending-state seeding and dirty detection. When
-  // a participant override exists for a field, use it; otherwise fall
-  // back to the agent's own default so the dropdowns display the value
-  // the thread will actually use. `hasOverride` (Reset visibility) still
-  // keys on raw `value` further down, so prefill never lies about state.
+  // Baseline for pending-state seeding: the override where a field has one,
+  // else the fallback, so the dropdowns display the value actually in use.
+  // `hasOverride` (Reset visibility) still keys on raw `value` further down,
+  // so prefill never lies about state.
   const baselineProviderId = value.providerId ?? fallback?.providerId ?? null;
   const baselineModelId = value.modelId ?? fallback?.modelId ?? null;
   // With no explicit or inherited credential, the baseline resolves to the
   // provider's primary credential — the auto-selection the server applies at
   // run time, made visible (and persisted alongside the user's next edit).
-  const baselineCredentialId =
-    value.credentialId ?? fallback?.credentialId ?? resolvePrimaryCredentialId(baselineProviderId);
+  const baselineCredentialId = resolveCredentialId(
+    baselineProviderId,
+    value.credentialId ?? fallback?.credentialId ?? null
+  );
   const baselineDisableFallback = value.disableFallback ?? fallback?.disableFallback ?? false;
 
   const [pendingProviderId, setPendingProviderId] = useState<string | null>(baselineProviderId);
@@ -141,15 +147,6 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
     return () => window.clearTimeout(t);
   }, [savedAt]);
 
-  // Dirty is relative to the *baseline* (value-or-fallback). This means
-  // saving the prefilled defaults as-is is a no-op (Save disabled) and
-  // does not create a phantom override on the participant record.
-  const dirty =
-    pendingProviderId !== baselineProviderId ||
-    pendingModelId !== baselineModelId ||
-    pendingCredentialId !== baselineCredentialId ||
-    pendingDisableFallback !== baselineDisableFallback;
-
   // hasOverride keys on raw `value` only — so the Reset button only
   // appears when there's an *actual* persisted override, never just
   // because the fallback prefilled non-null values.
@@ -175,11 +172,14 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
   );
   const credentialRequired =
     pendingProviderId !== null && !KEYLESS_PROVIDER_IDS.has(pendingProviderId);
-  const missingRequiredCredential = credentialRequired && pendingCredentialId === null;
+  const missingRequiredCredential = !loading && credentialRequired && pendingCredentialId === null;
+  const locked = loading || saving || disabled;
+  const size = compact?.quiet ? 'sm' : 'md';
+  const fieldClass = compact ? styles.compactField : styles.modelEditorField;
+  const labelClass = compact ? undefined : styles.modelEditorLabel;
 
-  // Persist an explicit triple immediately (auto-save mode). Reads its
-  // argument rather than pending state so a select's onChange can save the
-  // value it just chose without waiting for the state update to flush.
+  // Reads its argument rather than pending state so a select's onChange can
+  // save the value it just chose without waiting for the state update to flush.
   const persist = useCallback(
     async (next: AgentModelEditorValue) => {
       setSaving(true);
@@ -207,27 +207,25 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
       // provider's declared primary credential. Never carry a credential across
       // providers, and never guess from the most recently updated credential.
       setPendingModelId(null);
-      setPendingCredentialId(resolvePrimaryCredentialId(next));
-      // In auto-save mode we intentionally do NOT persist here: model just
-      // reset to null, and writing a provider with no model would leave the
-      // agent model-less. The save fires when a model is chosen below.
+      setPendingCredentialId(resolveCredentialId(next));
+      // Intentionally not persisted here: model just reset to null, and
+      // writing a provider with no model would leave the agent model-less.
+      // The save fires when a model is chosen below.
     },
-    [resolvePrimaryCredentialId]
+    [resolveCredentialId]
   );
 
   const handleModelChange = useCallback(
     (next: string | null) => {
       setPendingModelId(next);
-      if (autosave) {
-        void persist({
-          providerId: pendingProviderId,
-          modelId: next,
-          credentialId: pendingCredentialId,
-          disableFallback: pendingDisableFallback,
-        });
-      }
+      void persist({
+        providerId: pendingProviderId,
+        modelId: next,
+        credentialId: pendingCredentialId,
+        disableFallback: pendingDisableFallback,
+      });
     },
-    [autosave, persist, pendingProviderId, pendingCredentialId, pendingDisableFallback]
+    [persist, pendingProviderId, pendingCredentialId, pendingDisableFallback]
   );
 
   const handleCredentialChange = useCallback(
@@ -237,7 +235,7 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
       // Same rule as a provider change: with no model picked yet, saving
       // would write a model-less agent. The credential rides along with the
       // model save instead.
-      if (autosave && pendingModelId !== null) {
+      if (pendingModelId !== null) {
         void persist({
           providerId: pendingProviderId,
           modelId: pendingModelId,
@@ -246,41 +244,18 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
         });
       }
     },
-    [autosave, persist, pendingProviderId, pendingModelId, pendingDisableFallback]
+    [persist, pendingProviderId, pendingModelId, pendingDisableFallback]
   );
 
-  const handleSave = useCallback(async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave({
-        providerId: pendingProviderId,
-        modelId: pendingModelId,
-        credentialId: pendingCredentialId,
-        disableFallback: pendingDisableFallback,
-      });
-      setSavedAt(Date.now());
-    } catch (err) {
-      setError(getErrorMessage(err, 'Save failed'));
-    } finally {
-      setSaving(false);
-    }
-  }, [onSave, pendingProviderId, pendingModelId, pendingCredentialId, pendingDisableFallback]);
-
   const handleReset = useCallback(async () => {
-    // Reset clears the override and persists immediately, mirroring the
-    // old ChatSettings UX. Only available when allowNull. The PERSISTED value
-    // is null (inherit); the pending fields reseed from the fallback so the
-    // selects display what "default" actually resolves to — the inherited
-    // provider/model and its effective credential — never blank inputs.
-    // (Without this, an override equal to the fallback left the fields empty
-    // after reset because the baseline never changed to retrigger reseeding.)
+    // The persisted value is null (inherit), but the pending fields reseed
+    // from the fallback so the selects show what "default" resolves to.
+    // An override equal to the fallback leaves the baseline unchanged, so the
+    // reseed effect would not run.
     const fallbackProviderId = fallback?.providerId ?? null;
     setPendingProviderId(fallbackProviderId);
     setPendingModelId(fallback?.modelId ?? null);
-    setPendingCredentialId(
-      fallback?.credentialId ?? resolvePrimaryCredentialId(fallbackProviderId)
-    );
+    setPendingCredentialId(resolveCredentialId(fallbackProviderId, fallback?.credentialId ?? null));
     setPendingDisableFallback(fallback?.disableFallback ?? false);
     setSaving(true);
     setError(null);
@@ -292,18 +267,24 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
     } finally {
       setSaving(false);
     }
-  }, [onSave, fallback, resolvePrimaryCredentialId]);
+  }, [onSave, fallback, resolveCredentialId]);
 
   const inheritLabel = emptyOptionLabel ?? '— inherit —';
 
   return (
-    <div className={styles.modelEditor}>
+    <div
+      className={cn(styles.modelEditor, compact && styles.compact)}
+      role={compact ? 'group' : undefined}
+      aria-label={compact?.label}
+      data-quiet={compact?.quiet || undefined}
+    >
       <div className={styles.modelEditorGrid}>
-        <label className={styles.modelEditorField}>
-          <span className={styles.modelEditorLabel}>Provider</span>
+        <label className={fieldClass}>
+          <span className={labelClass}>Provider</span>
           <Select
+            size={size}
             value={pendingProviderId ?? ''}
-            disabled={loading || saving}
+            disabled={locked}
             onChange={(e) => handleProviderChange(e.target.value === '' ? null : e.target.value)}
           >
             {allowNull && <option value="">{inheritLabel}</option>}
@@ -311,6 +292,9 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
               <option value="" disabled>
                 Select provider…
               </option>
+            )}
+            {pendingProviderId !== null && !providers.some((p) => p.id === pendingProviderId) && (
+              <option value={pendingProviderId}>{pendingProviderId}</option>
             )}
             {providers.map((p) => (
               <option key={p.id} value={p.id}>
@@ -320,11 +304,12 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
           </Select>
         </label>
 
-        <label className={styles.modelEditorField}>
-          <span className={styles.modelEditorLabel}>Model</span>
+        <label className={fieldClass}>
+          <span className={labelClass}>Model</span>
           <Select
+            size={size}
             value={pendingModelId ?? ''}
-            disabled={loading || saving || pendingProviderId === null || missingRequiredCredential}
+            disabled={locked || pendingProviderId === null || missingRequiredCredential}
             onChange={(e) => handleModelChange(e.target.value === '' ? null : e.target.value)}
           >
             {allowNull && <option value="">{inheritLabel}</option>}
@@ -333,6 +318,10 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
                 Select model…
               </option>
             )}
+            {pendingModelId !== null &&
+              !modelsForProvider.some((m) => m.modelId === pendingModelId) && (
+                <option value={pendingModelId}>{pendingModelId}</option>
+              )}
             {modelsForProvider.map((m, index) => {
               // The option value is `m.modelId` (upstream identifier
               // like "gpt-4o"), not `m.id` (row PK). This is what gets
@@ -351,24 +340,27 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
         </label>
       </div>
 
-      {pendingProviderId !== null && (
-        <label className={styles.modelEditorField}>
-          <span className={styles.modelEditorLabel}>Credential</span>
+      {pendingProviderId !== null && (!compact || credentialsForProvider.length > 1) && (
+        <label className={fieldClass}>
+          <span className={labelClass}>Credential</span>
           <Select
+            size={size}
             value={pendingCredentialId ?? ''}
-            disabled={loading || saving || pendingProviderId === null}
+            disabled={locked}
             onChange={(e) => handleCredentialChange(e.target.value === '' ? null : e.target.value)}
           >
-            <option value="">
-              {credentialsForProvider.length === 0
-                ? 'No saved credential for this provider'
-                : 'Select credential…'}
-            </option>
+            {!compact && (
+              <option value="">
+                {credentialsForProvider.length === 0
+                  ? 'No saved credential for this provider'
+                  : 'Select credential…'}
+              </option>
+            )}
             {credentialsForProvider.map((c) => {
               // Badge the provider's primary credential — it is what runs
               // whenever no credential is explicitly chosen, so the label
               // should say so wherever it appears.
-              const isPrimary = c.id === resolvePrimaryCredentialId(pendingProviderId);
+              const isPrimary = c.id === resolveCredentialId(pendingProviderId);
               const label = c.label || c.id;
               return (
                 <option key={c.id} value={c.id}>
@@ -380,36 +372,34 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
         </label>
       )}
 
-      <div className={styles.modelEditorActions}>
-        {!autosave && (
-          <button
-            type="button"
-            className={styles.saveBtn}
-            disabled={!dirty || saving || loading || missingRequiredCredential}
-            onClick={handleSave}
-          >
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        )}
-        {allowNull && hasOverride && (
-          <button
-            type="button"
-            className={styles.resetBtn}
-            disabled={saving || loading}
-            onClick={handleReset}
-          >
-            Reset to default
-          </button>
-        )}
-        {autosave && saving && <span className={styles.modelEditorStatus}>Saving…</span>}
-        {missingRequiredCredential && !error && (
-          <span className={styles.modelEditorError}>
-            Save a credential for this provider before choosing a model
-          </span>
-        )}
-        {savedAt !== null && !saving && <span className={styles.modelEditorStatus}>Saved</span>}
-        {error && <span className={styles.modelEditorError}>{error}</span>}
-      </div>
+      {compact ? (
+        missingRequiredCredential && (
+          <p className={styles.compactNote}>
+            Save a credential for this provider before choosing a model.
+          </p>
+        )
+      ) : (
+        <div className={styles.modelEditorActions}>
+          {allowNull && hasOverride && (
+            <button
+              type="button"
+              className={styles.resetBtn}
+              disabled={locked}
+              onClick={handleReset}
+            >
+              Reset to default
+            </button>
+          )}
+          {saving && <span className={styles.modelEditorStatus}>Saving…</span>}
+          {missingRequiredCredential && !error && (
+            <span className={styles.modelEditorError}>
+              Save a credential for this provider before choosing a model
+            </span>
+          )}
+          {savedAt !== null && !saving && <span className={styles.modelEditorStatus}>Saved</span>}
+          {error && <span className={styles.modelEditorError}>{error}</span>}
+        </div>
+      )}
     </div>
   );
 };
