@@ -20,28 +20,6 @@
   gap: 6px;
 }
 
-/* InheritancePill */
-.inheritancePill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 0;
-  letter-spacing: var(--letter-spacing-snug);
-}
-
-.inheritancePillInherited {
-  background: color-mix(in srgb, var(--color-info) 12%, transparent);
-  color: var(--color-primary);
-}
-
-.inheritancePillOverridden {
-  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
-  color: var(--color-warning);
-}
-
 /* BudgetControl — single column (one numeric field + the full-width duration
    control). Conversation-wide caps live in the Routing pane, not here. */
 .budgetGridSingle {

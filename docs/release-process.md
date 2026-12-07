@@ -88,9 +88,11 @@ the local gates above are the checks to run before a pull request.
 - **Source and package contracts** (Ubuntu): `pnpm format:check`,
   `pnpm lint:baseline` (ESLint and Knip may not exceed
   `quality-baseline.json`), `pnpm lint:realtime`, `pnpm lint:docs`,
-  `pnpm typecheck:all`, `pnpm test:package-exports`, `pnpm test:tool-registry`,
-  `pnpm test:unit`, `pnpm test:integration`, `pnpm test:desktop-ui` and
+  `pnpm typecheck:all`, `pnpm test:package-exports`, `pnpm test:tool-registry` and
   `pnpm test:build-profiles`.
+- **Server and shared unit tests**, **Managed PostgreSQL integration tests** and
+  **Desktop UI tests** (Ubuntu, one job each so they run side by side): `pnpm test:unit`,
+  `pnpm test:integration` and `pnpm test:desktop-ui`.
 - **Browser preview artifact** (Ubuntu): a clean `pnpm build:browser-preview`,
   then `pnpm verify:artifacts --profile browser-preview`.
 - **Desktop preview artifact** (macOS 15, Apple Silicon): PostgreSQL runtime
