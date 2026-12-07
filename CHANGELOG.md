@@ -56,6 +56,9 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In a thread where **Who replies** is **Everyone**, agents that have already answered no longer
+  trade `[PASS]` messages with each other: an agent woken again by another agent's reply can pass
+  silently, and the conversation ends once everyone has.
 - Facts about you that an agent picks up at compaction are saved, recalled and searchable in
   threads created in the app. They were dropped unless the thread listed you as a participant.
 - A stale desktop lock file whose PID belongs to an unrelated process no longer blocks launch.

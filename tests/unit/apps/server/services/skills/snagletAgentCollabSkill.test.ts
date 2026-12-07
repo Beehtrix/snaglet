@@ -242,7 +242,7 @@ describe('snaglet-group-threads: peers in one thread', () => {
       'put one question to the user',
       'Claim it where it survives',
       'Steering a running peer',
-      'in the first wave it is posted as text',
+      'your first reply to a message is posted as text',
     ]) {
       expect(text).toContain(rule);
     }
