@@ -634,6 +634,19 @@ class MemoryModelClass extends Model<MemoryRow, CreateMemoryInput, UpdateMemoryI
     return raw ? mapRow(raw) : null;
   }
 
+  /** Every active keyed memory of one owner, in key order: what a key tree is built from. */
+  async listKeyed(
+    ownerArg: OwnerArg
+  ): Promise<Array<{ id: string; key: string; content: string }>> {
+    const owner = normalizeOwner(ownerArg);
+    return this.rawQuery<{ id: string; key: string; content: string }>(
+      `SELECT id, memory_key AS key, content FROM ${this.qualifiedTable}
+       WHERE ${ownerColumn(owner)} = $1 AND status = 'active' AND memory_key IS NOT NULL
+       ORDER BY memory_key, id`,
+      [ownerId(owner)]
+    );
+  }
+
   async getStats(agentId: string): Promise<{ total: number }> {
     const row = await this.queryOne<{ count: string }>(
       `SELECT COUNT(*)::text AS count FROM ${this.qualifiedTable} WHERE agent_id = $1`,

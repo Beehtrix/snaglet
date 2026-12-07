@@ -5,16 +5,17 @@
  * receives the hook's state setters + refs through {@link FrameHandlerCtx}
  * and closes over nothing.
  */
-import {
-  normalizeContextPacks,
-  normalizeRunError,
-  subagentResultFromBroadcast,
-} from '@desktop/utils/api/threads';
+import { normalizeRunError, subagentResultFromBroadcast } from '@desktop/utils/api/threads';
 import type { ThreadMessage } from '@desktop/utils/api';
 import type { SocketChatMessageUpdatedMsg, SocketErrorMsg, WsMessage } from '@snaglet/shared/types';
 import { isoNow } from '@snaglet/shared/utils';
 import { showToast } from '@desktop/utils/toast';
-import { doneBubbleId, errorBubbleId, flushPendingThinking } from './chatStreamHelpers';
+import {
+  doneBubbleId,
+  errorBubbleId,
+  flushPendingThinking,
+  toSummaryActivity,
+} from './chatStreamHelpers';
 import type { FrameHandlerCtx } from './chatStreamFrameContext';
 
 export function handleMessageCreated(raw: WsMessage, ctx: FrameHandlerCtx): void {
@@ -44,8 +45,6 @@ export function handleMessageCreated(raw: WsMessage, ctx: FrameHandlerCtx): void
     fabricated_ids?: string[] | null;
     runError?: ThreadMessage['runError'] | null;
     run_error?: ThreadMessage['runError'] | null;
-    contextPacks?: Record<string, string> | null;
-    context_packs?: Record<string, string> | null;
     externalSender?: ThreadMessage['externalSender'];
     external_sender?: ThreadMessage['externalSender'];
     externalSenderLabel?: ThreadMessage['externalSenderLabel'];
@@ -77,7 +76,6 @@ export function handleMessageCreated(raw: WsMessage, ctx: FrameHandlerCtx): void
       linterTargetAgentId: p.linterTargetAgentId ?? p.linter_target_agent_id ?? null,
       fabricatedIds: p.fabricatedIds ?? p.fabricated_ids ?? null,
       runError: normalizeRunError(p.runError ?? p.run_error),
-      contextPacks: normalizeContextPacks(p.contextPacks ?? p.context_packs),
       subagentResult: subagentResultFromBroadcast(p.event_kind, p.subagent),
     };
     // A terminal utterance whose message_created arrived after socket:done
@@ -214,18 +212,14 @@ export function handleDone(raw: WsMessage, ctx: FrameHandlerCtx): void {
     next.delete(key);
     return next;
   });
-  // Mark this run's activity complete in place; on reload it is re-hydrated
-  // from agent_activity_log.
+  // Mark this run's activity complete and strip heavy payloads; on
+  // re-expand it is fetched from agent_activity_log.
   setActivities((prev) => {
     const existing = prev.get(runId);
     if (!existing) return prev;
     const flushed = flushPendingThinking(existing);
     const next = new Map(prev);
-    next.set(runId, {
-      ...flushed,
-      status: 'complete',
-      finishedAt: isoNow(),
-    });
+    next.set(runId, toSummaryActivity(flushed, isoNow()));
     return next;
   });
 
@@ -425,7 +419,7 @@ export function handleAbortedOrError(raw: WsMessage, ctx: FrameHandlerCtx): void
       if (run.status !== 'live') continue;
       if (targetAgentId && run.agentId !== targetAgentId) continue;
       const flushed = flushPendingThinking(run);
-      next.set(runId, { ...flushed, status: 'complete', finishedAt });
+      next.set(runId, { ...flushed, status: 'complete', finishedAt, detailsLoaded: true });
       mutated = true;
     }
     return mutated ? next : prev;

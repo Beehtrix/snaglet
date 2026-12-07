@@ -1,9 +1,9 @@
 import { useId, useMemo, useState, type FC, type KeyboardEvent } from 'react';
 import { TextInput } from '@desktop/components';
 import { PlusIcon } from '@desktop/components/Icons';
+import { AnchoredDialog } from '@desktop/components/Popover';
 import { cn } from '@desktop/utils/classNames';
 import { SectionLabel, SectionState } from './HubSection';
-import { HubSurface } from './HubSurface';
 import { PIN_KIND_LABEL, PinIcon, PinKindIcon } from './hubIcons';
 import { pinKey, type PinKind } from './hubModel';
 import type { HubPinCandidate, HubPinRow, HubSelection, LoadStatus } from './hubTypes';
@@ -177,7 +177,14 @@ export const PinnedSection: FC<PinnedSectionProps> = ({
         </ul>
       )}
       {anchor && (
-        <HubSurface anchor={anchor} label="Pin to Home" onDismiss={closePicker} width={320}>
+        <AnchoredDialog
+          anchor={anchor}
+          label="Pin to Home"
+          width={320}
+          maxHeight={520}
+          className={styles.surface}
+          onDismiss={closePicker}
+        >
           <div className={styles.pickerBody} onKeyDown={moveOptionFocus}>
             <TextInput
               size="sm"
@@ -227,7 +234,7 @@ export const PinnedSection: FC<PinnedSectionProps> = ({
               ))
             )}
           </div>
-        </HubSurface>
+        </AnchoredDialog>
       )}
     </section>
   );

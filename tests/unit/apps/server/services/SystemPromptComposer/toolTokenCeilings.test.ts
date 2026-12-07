@@ -29,7 +29,7 @@ const CEILINGS: Record<string, number> = {
   container: 624, // measured 567
   shell: 489, // measured 444
   pane: 475, // measured 431
-  memory: 445, // measured 404
+  memory: 578, // measured 525 — includes key-tree browsing and dotted-key guidance
   ask: 438, // measured 398
   tool: 442, // measured 402 — opens with when to use it (whenever a tool is not in your list) and the never-say-missing rule
   web_search: 269, // measured 244

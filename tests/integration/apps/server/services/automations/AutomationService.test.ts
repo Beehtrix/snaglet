@@ -1621,6 +1621,8 @@ describe('AutomationService', () => {
       expect(await runsOf(a.scheduleId!)).toEqual([
         { status: 'skipped', error: 'Missed while Snaglet was off' },
       ]);
+      // The notice is written after the status commits.
+      await waitFor(async () => (await notices()).length === 1);
       const [notice] = await notices();
       expect(notice).toMatchObject({ title: 'Missed: "Standup note"', thread_id: THREAD_A });
       expect(notice!.body).toMatch(/^Snaglet was off at .+\. It didn't run\.$/);
@@ -1850,18 +1852,25 @@ describe('AutomationService', () => {
       dispatchMock.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
       expect((await automationService.runNow(a.id, PERSON)).run.status).toBe('succeeded');
       expect(automationService.isWakeLive(a.id)).toBe(true);
-      await setNextRun(a.scheduleId!, '1 minute');
-      await tickUntil(async () => (await nextRunAt(a.id)) > Date.now());
-      expect((await runsOf(a.scheduleId!)).map((r) => r.status)).toEqual([
-        'failed',
-        'succeeded',
-        'succeeded',
-      ]);
-      expect(await nextRunAt(a.id)).toBeLessThan(Date.now() + 90_000);
+      try {
+        await setNextRun(a.scheduleId!, '1 minute');
+        // The daily claim is released before the one-minute retry is written.
+        await tickUntil(async () => {
+          const retryIn = (await nextRunAt(a.id)) - Date.now();
+          return retryIn > 0 && retryIn < 90_000;
+        });
+        expect((await runsOf(a.scheduleId!)).map((r) => r.status)).toEqual([
+          'failed',
+          'succeeded',
+          'succeeded',
+        ]);
+        expect(await nextRunAt(a.id)).toBeLessThan(Date.now() + 90_000);
+      } finally {
+        release(COMPLETED);
+        await waitFor(async () => !automationService.isWakeLive(a.id));
+      }
 
       // It settles: the day's run goes ahead.
-      release(COMPLETED);
-      await waitFor(async () => !automationService.isWakeLive(a.id));
       await setNextRun(a.scheduleId!, '1 second');
       await tickUntil(async () => (await runsOf(a.scheduleId!)).length === 4);
       expect(dispatchMock).toHaveBeenCalledTimes(2);

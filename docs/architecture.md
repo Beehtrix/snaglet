@@ -68,6 +68,10 @@ Node server on a loopback port with session tokens. It strips inherited database
 the environment can never point a user's app at other data. When `/health` answers, it opens the
 UI with the API address and token.
 
+A kernel-held exclusive lock on `<SNAGLET_HOME>/data.lock` prevents concurrent ownership.
+The PID stored in that file is diagnostic metadata; an unlocked record is safe to replace,
+even when its PID belongs to a live process. The kernel releases the lock if the shell crashes.
+
 The shell never kills a slow server, because a large database upgrade can take minutes. On quit
 it asks the server to shut down, waits for Node to exit, then stops the PostgreSQL cluster it owns
 and releases the lock. Server logs are in `<SNAGLET_HOME>/logs/server.log`; the server's raw console
@@ -95,8 +99,8 @@ WebSocket services, connects the database and starts background work.
 | Hook, skill and custom-tool folder scanners | Build and register what is saved under the Snaglet home |
 
 Only one server should run background work against a database; set
-`RUN_BACKGROUND_WORKERS=false` on any second one. Automatic local model work (loading the local
-embedder at boot, embedding as content changes) is a separate opt-in, `SNAGLET_LOCAL_INTELLIGENCE=true`
+`RUN_BACKGROUND_WORKERS=false` on any second one. Automatic local model work (periodic sweeps and
+embedding as content changes) is a separate opt-in, `SNAGLET_LOCAL_INTELLIGENCE=true`
 (`apps/server/src/config/localIntelligencePolicy.ts`). The packaged app turns it on.
 
 ### The UI
@@ -363,7 +367,10 @@ Thread overrides are columns on `threads`, resolved in `services/ConfigResolverS
 
 An agent passes when it ends a reply with `[PASS]` or `[DONE]`, replies and is not mentioned again
 in that wave, repeats itself, reaches its dispatch ceiling, or is stopped or fails on its own
-(`ConversationPassKind`); a one-agent thread ends `all-passed` after its reply. The chat shows the
+(`ConversationPassKind`); a one-agent thread ends `all-passed` after its reply. The pass token and
+the repetition check apply from an agent's second run for a message, whether a later wave or a
+wake by a peer's reply in the same wave; its first reply always posts as written. A reply that is
+only the token is not saved and wakes no one. The chat shows the
 ending as `[conversation ended · <reason copy> · waves: N · output tokens: N]`
 (`emitConversationEndedEvent` in `SocketService/threadEvents.ts`, copy in
 `CONVERSATION_STOP_REASON_COPY`). `dispatch/dispatchRunTeardown.ts` skips that line when no agent
@@ -414,7 +421,7 @@ Agents are not tree nodes, so they have their own event: `agent.updated`
 changed, `skills` for the agent's general skills, or `created` / `deleted`) and `updatedAt`, the
 agent row's revision after the write. It carries no field values: receivers refetch the agent.
 Every write that changes an agent sends it, whichever path made it: the agent pane, the
-`update_agent` tool, the tool assignment routes, an "Always allow" answer
+`agent` tool, the tool assignment routes, an "Always allow" answer
 (`services/agentToolAllowList.ts`), credential and MCP server changes, and skill assignments. A
 new agent write path must send it too. Use `emitAgentRowChanges` with the row read back after the
 write, so the revision is the new one; leave the revision out when the write does not bump
@@ -458,8 +465,8 @@ below apply to all three.
   relevance floor that needs reranker scores does not apply
   (`services/reranking/reorderByRerank.ts`).
 - Callers pass kinds, scope, time range and ordering as parameters. A few fixed parsers read the
-  query text: time phrases ("next month") in table-row search, a trailing `in "Project"` scope in
-  the palette, and a thread-recall trigger in the agent's semantic lane.
+  query text: time phrases ("next month") in table-row search and a trailing `in "Project"` scope
+  in the palette.
 - Table rows are searched by keyword across custom tables
   (`packages/db/tables/table_entries/entrySearch.ts`) and, for tables with it on, by meaning
   (`table_semantic_search`, `table_entry_embeddings`). It is on by default up to 10,000 rows
@@ -477,7 +484,10 @@ Ranking is deterministic, so a ranking change needs a regression case in
 nodes. Snaglet embeds with one engine, a built-in local ONNX model
 (`apps/server/src/services/embedding/LocalEmbedderService.ts`) downloaded into
 `<SNAGLET_HOME>/models`; it needs no credential. With `SNAGLET_LOCAL_INTELLIGENCE=true`, content embeds as
-it is written and `workers/EmbeddingWorker.ts` sweeps every minute for anything missing or stale.
+it is written and `workers/EmbeddingWorker.ts` sweeps on the background worker policy cadence for
+anything missing or stale. At startup, the worker waits for its first scheduled tick; changing
+the policy to an active mode starts work immediately. The model loads on its first embedding
+request and unloads after inactivity, once all in-flight requests finish.
 
 ## Feature flags
 

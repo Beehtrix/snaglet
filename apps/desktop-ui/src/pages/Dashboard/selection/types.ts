@@ -52,11 +52,11 @@ export type DetailSelection =
       thread_id: string;
       /** Hydrated workspace node used for titles and breadcrumbs. */
       node?: Extract<LibraryTreeChild, { kind: 'thread' }>;
-      /** Open the thread's settings → Agents tab with this agent preselected. */
+      /** Open this agent's popover above the thread's composer. */
       focusAgentId?: string;
-      /** Sub-focus inside the per-agent context rail (Memories tab + scroll). */
+      /** Open that popover on its Memories list, scrolled to this memory. */
       focusMemoryId?: string;
-      /** Sub-focus inside the per-agent context rail (Summaries tab + scroll). */
+      /** Open that popover on its Summaries list, scrolled to this summary. */
       focusSummaryId?: string;
       /** Open the chat on this message id: in view and highlighted until the user scrolls. */
       focusMessageId?: string;
@@ -86,6 +86,9 @@ export type DetailSelection =
   | {
       kind: 'container';
       container_id: string;
+      /** One-shot navigation into the project's properties sidebar. */
+      focusTab?: 'properties';
+      focusRequestId?: number;
       /** Hydrated workspace node used by the container surface. */
       node?: Extract<LibraryTreeChild, { kind: 'container' }>;
     }
@@ -95,12 +98,6 @@ export type DetailSelection =
       /** Hydrated workspace node used by the image surface. */
       node?: Extract<LibraryTreeChild, { kind: 'image' }>;
     }
-  /**
-   * A `sketch-…` id from a restored layout or a stale chip. There is no Sketch
-   * view: it carries only the id and renders through the generic
-   * unresolved-item pane.
-   */
-  | { kind: 'sketch'; sketch_id: string }
   /**
    * The Calendar pane, one per window, opened from the activity bar. `view` is
    * the zoom and day shown: changing the zoom pushes a history entry, moving
@@ -190,7 +187,6 @@ export type DetailSelection =
    * One automation (a scheduled agent wake) in the Automations pane: its
    * details, actions and Edit form. `name` is a render cache for the pane
    * title; the pane reads the live record from the shared automations store.
-   * (The bare `automation` kind is scrubbed from restored layouts.)
    */
   | { kind: 'automation-detail'; automation_id: string; name?: string }
   /** The Automations pane's New automation form. */
@@ -257,8 +253,6 @@ export function workspaceNodeId(selection: DetailSelection): string | null {
       return selection.thread_id;
     case 'container':
       return selection.container_id;
-    case 'sketch':
-      return selection.sketch_id;
     case 'image':
       return selection.image_id;
     default:
@@ -276,8 +270,6 @@ export function unresolvedWorkspaceNodeId(selection: DetailSelection): string | 
       return selection.node ? null : selection.thread_id;
     case 'container':
       return selection.node ? null : selection.container_id;
-    case 'sketch':
-      return selection.sketch_id;
     case 'image':
       return selection.node ? null : selection.image_id;
     default:
@@ -369,8 +361,6 @@ export function sidebarRevealTarget(
       return { view: 'library', id: selection.thread_id };
     case 'container':
       return { view: 'library', id: selection.container_id };
-    case 'sketch':
-      return { view: 'library', id: selection.sketch_id };
     case 'image':
       return { view: 'library', id: selection.image_id };
     case 'calendar':

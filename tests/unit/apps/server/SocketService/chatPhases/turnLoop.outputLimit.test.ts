@@ -12,6 +12,7 @@ const wsBroadcast = jest.fn();
 const wsSend = jest.fn();
 const runsCreate = jest.fn();
 const runsMarkFailed = jest.fn();
+const runsSaveProviderReplay = jest.fn();
 const trackerFinish = jest.fn();
 const streamModelCallMock = jest.fn();
 const assembleCtxMock = jest.fn();
@@ -31,6 +32,7 @@ jest.mock('@snaglet/db/tables/runs', () => ({
   Runs: {
     create: (...a: unknown[]) => runsCreate(...a),
     markFailed: (...a: unknown[]) => runsMarkFailed(...a),
+    saveProviderReplay: (...a: unknown[]) => runsSaveProviderReplay(...a),
   },
 }));
 
@@ -150,6 +152,8 @@ jest.mock('@server/services/SocketService/voiceSession/floorArbiter', () => ({
 
 import { runAgentTurnLoop } from '@server/services/SocketService/handlers/chatPhases/turnLoop';
 import { Messages } from '@snaglet/db/tables/messages';
+import { readProviderReplay } from '@server/services/ProviderChatService/responsesReplay';
+import { buildPromptMessagesForIteration } from '@server/services/SocketService/handlers/chatPhases/promptBuilder';
 import { isThreadVoiceActive } from '@server/services/SocketService/voiceSession/voiceSessionRegistry';
 import {
   acquireGenerationFloor,
@@ -269,6 +273,7 @@ beforeEach(() => {
   wsSend.mockReset();
   runsCreate.mockReset().mockResolvedValue(undefined);
   runsMarkFailed.mockReset().mockResolvedValue(undefined);
+  runsSaveProviderReplay.mockReset().mockResolvedValue(undefined);
   trackerFinish.mockReset();
   streamModelCallMock.mockReset();
   handleFinalReplyMock.mockReset().mockResolvedValue(undefined);
@@ -285,6 +290,53 @@ beforeEach(() => {
 });
 
 describe('turnLoop — a reply cut off at the output limit', () => {
+  it('saves a non-Responses run with its context note for the next turn', async () => {
+    const context = { role: 'user', content: 'Original run context', ephemeral: true };
+    agentMessages.push(context);
+    (buildPromptMessagesForIteration as jest.Mock).mockResolvedValueOnce(agentMessages);
+    streamModelCallMock.mockResolvedValueOnce(answered('Done.'));
+
+    await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
+
+    expect(runsSaveProviderReplay).toHaveBeenCalledTimes(1);
+    expect(readProviderReplay(runsSaveProviderReplay.mock.calls[0][1])).toEqual([
+      { ...context, ephemeral: false },
+      { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] },
+    ]);
+    expect(handleFinalReplyMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears stale persisted replay when compaction removes the run context', async () => {
+    const context = { role: 'user', content: 'Original run context', ephemeral: true };
+    agentMessages.push(context);
+    (buildPromptMessagesForIteration as jest.Mock)
+      .mockResolvedValueOnce([...agentMessages])
+      .mockResolvedValueOnce([]);
+    streamModelCallMock
+      .mockResolvedValueOnce({
+        result: {
+          reply: '',
+          toolCalls: [{ id: 'call-1', name: 'file', input: {} }],
+          stopReason: 'tool_use',
+        },
+        emittedTyping: false,
+        latestThinking: '',
+      })
+      .mockResolvedValueOnce(answered('Done.'));
+    dispatchToolCallsMock.mockImplementationOnce(async () => {
+      agentMessages.push({
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 'call-1', content: 'Result' }],
+      });
+      return { latestThinking: '' };
+    });
+
+    await runAgentTurnLoop(makeDeps(), makeShared(), AGENT_ID);
+
+    expect(runsSaveProviderReplay).toHaveBeenCalledTimes(2);
+    expect(runsSaveProviderReplay).toHaveBeenLastCalledWith(expect.any(String), []);
+  });
+
   it('asks the model once to continue when thinking used the whole budget, then posts the answer', async () => {
     streamModelCallMock
       .mockResolvedValueOnce(cutOff())

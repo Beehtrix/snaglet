@@ -97,6 +97,10 @@ export const WORKSPACE_READER_POLICY: Readonly<Record<string, WorkspaceReaderAcc
   reminder_deliveries: READ,
   reminder_settings: READ,
   runs: READ,
+  run_provider_replays: {
+    access: 'deny',
+    reason: 'Private native provider reasoning and replay state.',
+  },
   schedule_runs: READ,
   schedules: READ,
   settings: READ,

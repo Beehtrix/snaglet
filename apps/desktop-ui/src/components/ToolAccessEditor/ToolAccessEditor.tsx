@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { isToolAccessEqual } from '@desktop/utils/threadPaneUtils';
 import { ALWAYS_AVAILABLE_TOOL_IDS, CORE_TOOL_IDS } from '@snaglet/shared/constants';
 import type { ToolAccessConfig, ToolAccessMode, ToolOverride } from '@snaglet/shared/types';
@@ -11,55 +11,42 @@ import {
   getErrorMessage,
   parseRule,
   formatRule,
-  scopeRule,
-  describeAllowScope,
   guardKindFor,
   isPlainNameAlias,
-  resolveToolId,
   ruleNamesTool,
   type GuardKind,
   type ToolRuleSide,
 } from '@snaglet/shared/utils';
 
-/** Which list an entry sits in: the two read old ids and other names differently. */
+/** Which list an entry sits in: the two read other names differently. */
 type RuleSide = ToolRuleSide;
 
 /**
  * Why a stored entry shows under "Not in the tool list" instead of on a tool:
- * a removed builtin (`sandbox_run`), a live MCP tool that is not connected
- * now, a definition name on the allow side (`allow: bash`, which the server
+ * a live MCP tool that is not connected now, a definition name on the allow side (`allow: bash`, which the server
  * never reads as shell), or an id nothing matches. The rule grammar has no
  * wildcards, so `database_*` is an id like any other and matches nothing.
  * `always` names an always-available tool (search, the clock) by any of its
  * names: the server never gates those, so the entry has no effect. It shows
  * under that tool's row, or in the group when the tool is not listed.
  */
-type UnmatchedReason = 'removed' | 'mcp' | 'allow_alias' | 'unknown' | 'always';
+type UnmatchedReason = 'mcp' | 'allow_alias' | 'unknown' | 'always';
 
 /** Tooltip on an always-available tool's locked row. */
 const ALWAYS_AVAILABLE_HINT =
   'Always available: agents always have this tool to find tools and tell the time, so no allow or deny entry changes it.';
 
 /**
- * How one stored entry reads in the editor; people only see canonical ids.
- * An old id (an alias kept so stored rules resolve) shows under the tool it
- * names with a "was …" hint. Allow is narrow and deny is broad, as on the
- * server: allow `git_status` covers only subcommand status, while deny
- * `git_push` (which pins no op) blocks all of git. Other names the server
- * reads as the tool get a "saved as …" hint; anything else is `unmatched`.
- * Display only: entries are never rewritten on save, since a pinned old id
- * (`exec_command`) has no canonical spelling and rewriting would widen it.
+ * How one stored entry reads in the editor; people only see tool ids. Another
+ * name the server reads as the tool gets a "saved as …" hint; anything else
+ * is `unmatched`. Display only: entries are never rewritten on save.
  */
 interface EntryView {
   /** The listed tool it shows on; for `allow_alias`, the tool it names. */
   toolId: string;
-  /** `{key:'ops', label:'run'}`, `{key:'subcommand', label:'status'}`; null = whole tool. */
-  scope: { key: string; label: string } | null;
   specifier: string | null;
   /** The id as stored, when it is not the tool's own id. */
   aliasedFrom: string | null;
-  /** `old` for an old catalog id, `name` for another name of the tool. */
-  aliasKind: 'old' | 'name' | null;
   unmatched: UnmatchedReason | null;
 }
 
@@ -84,8 +71,7 @@ function buildCatalog(tools: readonly ToolOption[]): Catalog {
  * The listed tool an entry names by another name, as the server reads it.
  * Ids and display names go through the server's own rule (ruleNamesTool):
  * exactly on the allow side, in any case on the deny side. A definition name
- * that is not an old id (isPlainNameAlias) denies its tool and never allows
- * it: `applies` is false.
+ * (isPlainNameAlias) denies its tool and never allows it: `applies` is false.
  */
 function namedTool(
   id: string,
@@ -104,7 +90,6 @@ function namedTool(
 }
 
 function unmatchedReason(id: string): UnmatchedReason {
-  if (resolveToolId(id).removed) return 'removed';
   // Live MCP tools are named `mcp__<server>__<tool>` and listed only while
   // their server is connected.
   return id.startsWith('mcp__') ? 'mcp' : 'unknown';
@@ -112,32 +97,20 @@ function unmatchedReason(id: string): UnmatchedReason {
 
 function viewEntry(entry: string, catalog: Catalog, side: RuleSide): EntryView {
   const rule = parseRule(entry);
-  const scoped = scopeRule(entry, { activeToolIds: catalog.listed });
-  if (catalog.listed.has(scoped.toolId)) {
-    const scope =
-      side === 'allow'
-        ? describeAllowScope(scoped)
-        : scoped.op !== null
-          ? { key: 'ops', label: scoped.op }
-          : null;
-    const aliasedFrom = scoped.toolId !== rule.toolId ? rule.toolId : null;
+  if (catalog.listed.has(rule.toolId)) {
     return {
-      toolId: scoped.toolId,
-      scope,
+      toolId: rule.toolId,
       specifier: rule.specifier,
-      aliasedFrom,
-      aliasKind: aliasedFrom ? 'old' : null,
-      unmatched: ALWAYS_AVAILABLE_TOOL_IDS.has(scoped.toolId) ? 'always' : null,
+      aliasedFrom: null,
+      unmatched: ALWAYS_AVAILABLE_TOOL_IDS.has(rule.toolId) ? 'always' : null,
     };
   }
   const named = namedTool(rule.toolId, catalog, side);
-  const toolId = named?.tool.id ?? scoped.toolId;
+  const toolId = named?.tool.id ?? rule.toolId;
   return {
     toolId,
-    scope: null,
     specifier: rule.specifier,
     aliasedFrom: named ? rule.toolId : null,
-    aliasKind: named ? 'name' : null,
     unmatched: ALWAYS_AVAILABLE_TOOL_IDS.has(toolId)
       ? 'always'
       : named
@@ -175,8 +148,6 @@ function describeUnmatched(
         hint: `${tool?.name ?? view.toolId} is always available: agents always have it to find tools and tell the time, so this entry changes nothing.`,
       };
     }
-    case 'removed':
-      return { label: 'removed from Snaglet', hint: resolveToolId(id).removed ?? '' };
     case 'mcp':
       return {
         label: 'MCP tool not connected',
@@ -208,12 +179,8 @@ function describeAlsoBlocked(
 ): Pick<UnmatchedEntry, 'label' | 'hint'> {
   if (view.unmatched !== null) return describeUnmatched(text, view, tools);
   const name = tools.find((t) => t.id === view.toolId)?.name ?? view.toolId;
-  const detail = view.scope
-    ? ` · ${view.scope.key}: ${view.scope.label}`
-    : view.specifier
-      ? ` · ${view.specifier}`
-      : '';
-  const whole = view.scope === null && view.specifier === null;
+  const detail = view.specifier ? ` · ${view.specifier}` : '';
+  const whole = view.specifier === null;
   return {
     label: `blocks ${name}${detail}`,
     hint:
@@ -223,26 +190,13 @@ function describeAlsoBlocked(
   };
 }
 
-/** `ops: create, search` or `subcommand: status`, for one tool's scoped entries. */
-function scopeTag(views: readonly EntryView[]): string | null {
-  if (views.length === 0 || views.some((v) => v.scope === null)) return null;
-  const groups = new Map<string, string[]>();
-  for (const { scope } of views) {
-    if (!scope) continue;
-    const labels = groups.get(scope.key) ?? [];
-    if (!labels.includes(scope.label)) labels.push(scope.label);
-    groups.set(scope.key, labels);
-  }
-  return [...groups].map(([key, labels]) => `${key}: ${labels.join(', ')}`).join('; ');
-}
-
-/** One rule chip on a guarded tool; `aliasedFrom` when stored under an old id. */
+/** One rule chip on a guarded tool; `aliasedFrom` when stored under another name. */
 interface RuleChip {
   specifier: string;
   aliasedFrom: string | null;
 }
 
-/** Tooltip for a chip stored under an old id, naming the entry as saved. */
+/** Tooltip for a chip stored under another name, naming the entry as saved. */
 function savedAsHint(chip: RuleChip): string | undefined {
   if (!chip.aliasedFrom) return undefined;
   return `Saved as ${formatRule({ toolId: chip.aliasedFrom, specifier: chip.specifier })}`;
@@ -295,19 +249,12 @@ interface ToolAccessEditorProps {
    *  the caller should resolve "no override → agent default" and pass the
    *  effective value here so the UI reads as the agent will actually behave. */
   value: ToolAccessConfig;
-  /** Agent's own default. When set and `allowNull`, a Reset button appears
-   *  whenever the current `value` differs from `fallback`. */
-  fallback?: ToolAccessConfig;
   tools: ToolOption[];
   /** Persist callback — receives the full pending config. Should throw on
    *  failure (the component catches and renders the error inline). */
   onSave: (next: ToolAccessConfig) => Promise<void>;
-  /** When true, exposes a "Reset to default" button that saves `fallback`
-   *  (or the empty-default if no fallback) — the caller's onSave can detect
-   *  this via `isToolAccessEqual(next, fallback)` and clear the override. */
-  allowNull?: boolean;
-  headerLabel?: string;
-  headerSlot?: ReactNode;
+  /** The names of the three modes, where a caller words them its own way. */
+  modeLabels?: Record<ToolAccessMode, string>;
   /** Auto-save mode. When true the Save button is dropped and every change
    *  to the pending config (mode, tool toggles, per-tool rules) persists via
    *  a short debounce that coalesces a rapid burst of toggles into a single
@@ -334,28 +281,24 @@ interface ToolAccessEditorProps {
   onSaveTrustedToolCalls?: (next: boolean) => Promise<void>;
 }
 
-const DEFAULT_VALUE: ToolAccessConfig = { mode: 'all', allowList: [], denyList: [] };
-const MODES: Array<{ id: ToolAccessMode; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'allow_list', label: 'Allow list' },
-  { id: 'deny_list', label: 'Deny list' },
-];
+const MODE_LABELS: Record<ToolAccessMode, string> = {
+  all: 'All',
+  allow_list: 'Allow list',
+  deny_list: 'Deny list',
+};
 const FLASH_MS = 1800;
 // Debounce for auto-save mode. Long enough to coalesce a burst of toggles
 // into one write, short enough that "Saved" lands a beat after the last click.
 const AUTOSAVE_MS = 500;
 
 /** Shared editor for per-agent tool access (allow/deny lists + mode), used for
- *  a thread participant override (`allowNull=true`) and an agent's own default.
+ *  a thread participant override and an agent's own default.
  *  Presentational: the caller owns persistence. */
 export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
   value,
-  fallback,
   tools,
   onSave,
-  allowNull = false,
-  headerLabel,
-  headerSlot,
+  modeLabels = MODE_LABELS,
   autosave = false,
   toolOverrides,
   onSaveToolOverrides,
@@ -397,7 +340,6 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
   }, [savedAt]);
 
   const dirty = !isToolAccessEqual(pending, value);
-  const hasOverride = allowNull && !isToolAccessEqual(value, fallback ?? DEFAULT_VALUE);
 
   // The list the current mode operates on (entries may carry a `tool(specifier)`).
   const activeList =
@@ -414,28 +356,17 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
   );
 
   // Tool ids present in the active list (a tool is "checked" if it has any
-  // entry: bare, with a specifier, or an old id or other name that names it).
+  // entry: bare, with a specifier, or another name that names it).
   const activeToolIds = useMemo<Set<string>>(
     () => new Set(activeViews.flatMap((v) => (v.unmatched === null ? [v.toolId] : []))),
     [activeViews]
   );
 
-  // What the scoped entries (old ids that pin an op or another param) grant or
-  // block on a tool, shown as "ops: create, search" or "subcommand: status".
-  // Null for a tool that also has a tool-wide entry, since that covers it all.
-  const scopeTagFor = useCallback(
-    (toolId: string): string | null => scopeTag(activeViews.filter((v) => showsOn(v, toolId))),
-    [activeViews]
-  );
-
-  // Other ids stored for a tool: old ids for the row's "was exec_command"
-  // hint, other names for its "saved as bash" hint.
-  const aliasesFor = useCallback(
-    (toolId: string, kind: 'old' | 'name'): string[] => [
+  // Other names stored for a tool, for its "saved as bash" hint.
+  const otherNamesFor = useCallback(
+    (toolId: string): string[] => [
       ...new Set(
-        activeViews.flatMap((v) =>
-          showsOn(v, toolId) && v.aliasKind === kind && v.aliasedFrom ? [v.aliasedFrom] : []
-        )
+        activeViews.flatMap((v) => (showsOn(v, toolId) && v.aliasedFrom ? [v.aliasedFrom] : []))
       ),
     ],
     [activeViews]
@@ -543,7 +474,7 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
         const targets = (e: string) => showsOn(viewEntry(e, catalog, side), toolId);
         const has = list.some(targets);
         // Uncheck → drop every entry for this tool (bare + any specifiers + any
-        // old ids or other names that show on it — the user explicitly cleared
+        // other names that show on it — the user explicitly cleared
         // the whole tool).
         // Check → add a bare entry ("any use" in allow mode / "block entirely" in deny mode).
         const next = has ? list.filter((e) => !targets(e)) : [...list, toolId];
@@ -564,7 +495,7 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
         const side: RuleSide = key === 'allowList' ? 'allow' : 'deny';
         const list = prev[key];
         // A specifier supersedes a bare "any use" entry for the same tool,
-        // including one stored under an old id or other name on this row.
+        // including one stored under another name on this row.
         const withoutBare = list.filter((e) => {
           const v = viewEntry(e, catalog, side);
           return !(showsOn(v, toolId) && v.specifier === null);
@@ -584,7 +515,7 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
         const side: RuleSide = key === 'allowList' ? 'allow' : 'deny';
         // Match by parsed identity, not raw string, so a chip removes its entry
         // even if the stored entry has padding (e.g. `file( /a/** )`) or is
-        // stored under an old id (e.g. `exec_command(git:*)` on shell).
+        // stored under another name (e.g. `Shell(git:*)` on shell).
         return {
           ...prev,
           [key]: prev[key].filter((e) => {
@@ -641,21 +572,6 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
       setSaving(false);
     }
   }, [onSave, pending]);
-
-  const handleReset = useCallback(async () => {
-    const target = fallback ?? DEFAULT_VALUE;
-    setPending(target);
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(target);
-      setSavedAt(Date.now());
-    } catch (err) {
-      setError(getErrorMessage(err, 'Reset failed'));
-    } finally {
-      setSaving(false);
-    }
-  }, [onSave, fallback]);
 
   // A different agent (or a refreshed record) re-seeds the indicator — an
   // armed are-you-sure from the previous state must not carry over.
@@ -780,13 +696,6 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
 
   return (
     <div className={styles.root}>
-      {(headerLabel || headerSlot) && (
-        <div className={styles.header}>
-          {headerLabel && <span className={styles.headerLabel}>{headerLabel}</span>}
-          {headerSlot}
-        </div>
-      )}
-
       {showTrustBlock && isTrusted && (
         <div className={styles.guardedNotice}>
           <div className={styles.guardedLine}>
@@ -861,9 +770,9 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
         aria-label="Tool access"
         className={styles.modeRow}
       >
-        {MODES.map((m) => (
-          <Segmented.Option key={m.id} value={m.id} disabled={saving}>
-            {m.label}
+        {(Object.keys(MODE_LABELS) as ToolAccessMode[]).map((mode) => (
+          <Segmented.Option key={mode} value={mode} disabled={saving}>
+            {modeLabels[mode]}
           </Segmented.Option>
         ))}
       </Segmented>
@@ -926,9 +835,7 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
                       ? pending.mode === 'allow_list'
                       : activeToolIds.has(tool.id);
                     const specs = kind ? specifiersFor(tool.id) : [];
-                    const scoped = checked ? scopeTagFor(tool.id) : null;
-                    const oldIds = checked ? aliasesFor(tool.id, 'old') : [];
-                    const otherNames = checked ? aliasesFor(tool.id, 'name') : [];
+                    const otherNames = checked ? otherNamesFor(tool.id) : [];
                     return (
                       <div key={tool.id} className={styles.rowWrap}>
                         <Checkbox
@@ -947,23 +854,6 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
                                   data-testid={`always-available-${tool.id}`}
                                 >
                                   always available
-                                </span>
-                              )}
-                              {scoped && (
-                                <span
-                                  className={styles.rowOps}
-                                  data-testid={`scoped-ops-${tool.id}`}
-                                >
-                                  {scoped}
-                                </span>
-                              )}
-                              {oldIds.length > 0 && (
-                                <span
-                                  className={styles.rowWas}
-                                  data-testid={`old-ids-${tool.id}`}
-                                  title="Saved under an old tool id. It still applies to this tool."
-                                >
-                                  was {oldIds.join(', ')}
                                 </span>
                               )}
                               {otherNames.length > 0 && (
@@ -1039,14 +929,9 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
                               </div>
                             ) : (
                               <span className={styles.rulesHint}>
-                                {/* A rule added to a scoped row replaces its bare old-id entry (addRule). */}
                                 {pending.mode === 'allow_list'
-                                  ? scoped
-                                    ? 'only the uses shown are allowed — a rule you add replaces them'
-                                    : 'any use allowed — add a rule to restrict'
-                                  : scoped
-                                    ? 'only the ops shown are blocked — a rule you add replaces them'
-                                    : 'blocked entirely — add a rule to limit to specific uses'}
+                                  ? 'any use allowed — add a rule to restrict'
+                                  : 'blocked entirely — add a rule to limit to specific uses'}
                               </span>
                             )}
                             <div className={styles.addRule}>
@@ -1116,11 +1001,6 @@ export const ToolAccessEditor: FC<ToolAccessEditorProps> = ({
             onClick={handleSave}
           >
             {saving ? 'Saving…' : 'Save'}
-          </button>
-        )}
-        {allowNull && hasOverride && (
-          <button type="button" className={styles.resetBtn} disabled={saving} onClick={handleReset}>
-            Reset to default
           </button>
         )}
         {autosave && saving && <span className={styles.status}>Saving…</span>}

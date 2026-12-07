@@ -1,5 +1,5 @@
 /**
- * Trim message history: the control strip in thread Settings → Maintenance.
+ * Trim message history: the control strip in thread settings.
  * It holds the scrubber and the figures; the thread pane beside it shows the
  * cut by dimming the messages the plan removes. `ChatView` owns the trim
  * state, and every figure comes from the server's preview, so the panel, the
@@ -21,7 +21,7 @@ interface TrimPanelProps {
   trim: UseThreadTrimResult;
   /** Fired after a successful trim so the transcript can refetch. */
   onTrimmed?: (result: ThreadTrimApplyResult) => void;
-  /** Leave the Trim view without trimming — back to Maintenance. */
+  /** Leave the Trim view without trimming — back to thread settings. */
   onCancel?: () => void;
 }
 
@@ -62,12 +62,7 @@ export const TrimPanel: FC<TrimPanelProps> = ({ trim, onTrimmed, onCancel }) => 
   };
 
   const cancelButton = onCancel ? (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={onCancel}
-      title="Back to Maintenance without trimming"
-    >
+    <Button variant="ghost" size="sm" onClick={onCancel} title="Back to settings without trimming">
       Cancel
     </Button>
   ) : null;

@@ -168,7 +168,6 @@ function normalizeThreadMessage(raw: unknown): ThreadMessage {
         : String(message.runId ?? message.run_id ?? ''),
     usage: (message.usage as ThreadMessage['usage']) ?? null,
     runError: normalizeRunError(message.runError ?? message.run_error),
-    contextPacks: normalizeContextPacks(message.contextPacks ?? message.context_packs),
     subagentResult: subagentResultFromMetadata(message.metadata),
   };
 }
@@ -244,21 +243,6 @@ export function subagentResultFromBroadcast(
     status,
     ...noticeFields(sub.notice, sub.noticeBy, sub.resumeAt),
   };
-}
-
-/**
- * Normalize the per-agent `contextPacks` map (agentId → pack text) surfaced by
- * the server. Keeps only string values so a malformed payload can't put
- * non-string shapes on the message. Returns null when absent or empty — this is
- * what powers the persisted "injected context" disclosure on reload.
- */
-export function normalizeContextPacks(raw: unknown): ThreadMessage['contextPacks'] {
-  if (!raw || typeof raw !== 'object') return null;
-  const out: Record<string, string> = {};
-  for (const [agentId, pack] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof pack === 'string' && pack.length > 0) out[agentId] = pack;
-  }
-  return Object.keys(out).length > 0 ? out : null;
 }
 
 /**
@@ -424,6 +408,13 @@ function normalizeActivityLogRecord(raw: unknown): ThreadActivityLogRecord {
       record.runCacheCreationTokens ?? record.run_cache_creation_tokens
     ),
     runProviderCalls: finiteOrNull(record.runProviderCalls ?? record.run_provider_calls),
+    ...(record.summary === true ? { summary: true } : {}),
+    ...(typeof record.hasContent === 'boolean' || typeof record.has_content === 'boolean'
+      ? { hasContent: Boolean(record.hasContent ?? record.has_content) }
+      : {}),
+    ...(typeof record.toolError === 'boolean' || typeof record.tool_error === 'boolean'
+      ? { toolError: Boolean(record.toolError ?? record.tool_error) }
+      : {}),
   };
 }
 
@@ -699,12 +690,27 @@ export const threadsApi = {
       ...(r.data.anchorId ? { anchorId: r.data.anchorId } : {}),
     };
   },
-  getActivityLog: (threadId: string, params?: { limit?: number }) => {
+  getActivityLog: (
+    threadId: string,
+    params?: { limit?: number; summary?: boolean; runIds?: string[] }
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.summary) qs.set('summary', 'true');
+    if (params?.runIds?.length) qs.set('runIds', params.runIds.join(','));
+    const query = qs.toString();
+    return fetchData<ThreadActivityLogRecord[]>(
+      getApiUrl(`/threads/${threadId}/activity-log${query ? `?${query}` : ''}`)
+    ).then((data) => data.map(normalizeActivityLogRecord));
+  },
+  getRunActivity: (threadId: string, runId: string, params?: { limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.limit) qs.set('limit', String(params.limit));
     const query = qs.toString();
     return fetchData<ThreadActivityLogRecord[]>(
-      getApiUrl(`/threads/${threadId}/activity-log${query ? `?${query}` : ''}`)
+      getApiUrl(
+        `/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(runId)}/activity${query ? `?${query}` : ''}`
+      )
     ).then((data) => data.map(normalizeActivityLogRecord));
   },
   getEffectiveModel: (threadId: string, agentId?: string) => {
@@ -753,8 +759,8 @@ export const threadsApi = {
     ),
   /**
    * Full history of summary versions a given agent has compacted in
-   * this thread, newest first. Backs the per-agent "Thread summaries"
-   * tab in thread settings → Agents.
+   * this thread, newest first. Backs the Summaries list in the agent's
+   * popover above the thread composer.
    */
   listAgentSummaries: (threadId: string, agentId: string) =>
     fetchData<ThreadSummaryRecord[]>(getApiUrl(`/threads/${threadId}/agents/${agentId}/summaries`)),
@@ -883,15 +889,6 @@ export const threadsApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ agentId }),
     }),
-  /**
-   * Server-side in-flight check for the per-agent compact endpoint. Used by
-   * ContextWindowPanel on remount so the button still shows "Compacting…"
-   * if the user navigated away while a click was in progress.
-   */
-  getCompactStatus: (threadId: string, agentId: string) =>
-    fetchData<{ compacting: boolean; since: string | null }>(
-      getApiUrl(`/threads/${threadId}/compact-status?agentId=${encodeURIComponent(agentId)}`)
-    ),
 
   /** Update a message's content (e.g. checkbox toggle autosave). */
   updateMessageContent: (threadId: string, messageId: string, content: string) =>

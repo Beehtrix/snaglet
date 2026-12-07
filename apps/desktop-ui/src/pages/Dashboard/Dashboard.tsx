@@ -109,6 +109,7 @@ const DashboardContent: FC = () => {
     callbacks,
     selectedAgentId,
     openWorkspaceNode,
+    openProjectSettings,
     navigatePaneByKey,
     openThreadAgent,
     openThreadWithFocusMessage,
@@ -312,7 +313,7 @@ const DashboardContent: FC = () => {
       });
       if (failedAgentIds.length > 0) {
         showToast(
-          `Thread created without ${failedAgentIds.length} agent${failedAgentIds.length === 1 ? '' : 's'}. Add them from the thread's Agents tab.`
+          `Thread created without ${failedAgentIds.length} agent${failedAgentIds.length === 1 ? '' : 's'}. Add them with + above the thread's composer.`
         );
       }
     },
@@ -491,6 +492,7 @@ const DashboardContent: FC = () => {
       <DashboardNavigationProvider
         value={{
           openInPane: openWorkspaceNode,
+          openProjectSettings,
           openTable: openTableByRef,
           openTableEntry,
           openTableDraft,

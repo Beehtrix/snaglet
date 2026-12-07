@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version
 numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.0.2] - 2026-12-06
+
+### Added
+
+- Each agent in a thread shows as an avatar above the composer. Click one for that agent's model,
+  settings, memories and summaries in the thread.
+- Preview files from chat links: images, video, audio, PDFs and Markdown.
+- Agents organize memories under dotted keys such as `user.preferences`, and save what they learn
+  about you at compaction without waiting for approval.
+
+### Changed
+
+- Thread settings is one simpler page, and a thread's project, folder and **Clear** are in its
+  top bar.
+- A newly linked project folder is not indexed for search until you turn indexing on.
+- Snaglet uses less memory, and long threads cost less through better prompt caching.
+
+### Fixed
+
+- Agents on Gemini models failed on every run.
+- In a thread set to **Everyone**, agents could keep answering each other with `[PASS]` messages.
+- Threads compacted later than they should, and a long thread could get stuck on a message too
+  long for the model.
+
 ## [1.0.1] - 2026-12-01
 
 A security fix for shell command rules, table links, a simpler first run and smaller agent

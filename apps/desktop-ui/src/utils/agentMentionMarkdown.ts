@@ -36,27 +36,6 @@ export function agentMentionMarkdown(title: string): string {
   return `@${sanitizeAgentMentionLabel(title)}`;
 }
 
-export function appendSelectedAgentMentions(text: string, selectedAgents: AgentLike[]): string {
-  if (selectedAgents.length === 0) return text;
-
-  const existingMentionedAgentIds = new Set(
-    findAgentMentionTokens(text, selectedAgents).map((token) => token.href)
-  );
-  const appendedAgentIds = new Set<string>();
-  const mentions = selectedAgents
-    .filter((agent) => {
-      if (appendedAgentIds.has(agent.id) || existingMentionedAgentIds.has(agent.id)) {
-        return false;
-      }
-      appendedAgentIds.add(agent.id);
-      return true;
-    })
-    .map((agent) => agentMentionMarkdown(agent.name));
-
-  if (mentions.length === 0) return text;
-  return `${text}${text.length > 0 ? ' ' : ''}${mentions.join(' ')}`;
-}
-
 export function findAgentMentionTokens(
   value: string,
   agents: AgentLike[] | null

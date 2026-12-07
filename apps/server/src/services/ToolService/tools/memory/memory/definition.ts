@@ -4,7 +4,7 @@ const definition: BuiltinToolDefinition = {
   id: 'memory',
   name: 'Memory',
   description:
-    'Your long-term memory. op: search (recall by relevance — check before asking the user), create (save a durable fact; reusing a key updates it), update (change one memory by memory_id or key), delete (by memory_id or a substring query).',
+    'Your long-term memory. op: search (recall by relevance — check before asking the user), browse (list your key tree one level at a time, to see what you hold and where a new fact belongs), create (save a durable fact; reusing a key updates it), update (change one memory by memory_id or key), delete (by memory_id or a substring query).',
   type: 'builtin',
   tier: 'core',
   // Owner-scoped store; every op resolves agent XOR member.
@@ -15,6 +15,8 @@ const definition: BuiltinToolDefinition = {
     'recall',
     'save',
     'search',
+    'browse',
+    'categories',
     'edit',
     'update',
     'forget',
@@ -26,7 +28,7 @@ const definition: BuiltinToolDefinition = {
   parameters_schema: {
     type: 'object',
     properties: {
-      op: { type: 'string', enum: ['search', 'create', 'update', 'delete'] },
+      op: { type: 'string', enum: ['search', 'browse', 'create', 'update', 'delete'] },
       query: {
         type: 'string',
         description: 'search: what to recall. delete: substring matched against key/content.',
@@ -38,7 +40,13 @@ const definition: BuiltinToolDefinition = {
       },
       key: {
         type: 'string',
-        description: 'create: optional stable key (reuse updates). update: target by key.',
+        description:
+          'create: stable key (reuse updates): a dot-separated path from general to specific, kebab-case inside a segment, e.g. user.preferences.reply-tone or tools.shell.timeout-errors; any depth, and a single kebab-case key is fine for a one-off. update: target by key.',
+      },
+      path: {
+        type: 'string',
+        description:
+          'browse: key path to list under, e.g. user.preferences. Omit for the top level.',
       },
       memory_id: { type: 'string', description: 'update/delete: target by id.' },
       mode: {

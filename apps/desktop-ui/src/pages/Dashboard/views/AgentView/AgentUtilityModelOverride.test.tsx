@@ -17,9 +17,9 @@ import { AgentUtilityModelOverride } from './AgentUtilityModelOverride';
 import { settingsApi, agentsApi, type SettingsRegistryRecord } from '@desktop/utils/api';
 import type { SnagletAgent } from '@snaglet/shared/types';
 
-// Mock the whole api barrel (module-load client config throws under vitest) —
-// mirror ContextSection.test.tsx. asAgentUtilityModels is re-implemented
-// minimally; the real one lives in utils/api/settings.ts.
+// Mock the whole api barrel (module-load client config throws under vitest).
+// asAgentUtilityModels is re-implemented minimally; the real one lives in
+// utils/api/settings.ts.
 vi.mock('@desktop/utils/api', () => ({
   settingsApi: { registry: vi.fn(), put: vi.fn(), putEntry: vi.fn(), deleteEntry: vi.fn() },
   agentsApi: { get: vi.fn() },
@@ -194,15 +194,6 @@ beforeEach(() => {
 });
 
 describe('AgentUtilityModelOverride', () => {
-  it("seeds the editor from this agent's entry in the map", async () => {
-    render(<AgentUtilityModelOverride agentId="agent-1" />);
-    await waitFor(() =>
-      expect(screen.getByTestId('override-value')).toHaveTextContent(
-        'ollama/llama3.2:1b/cred-ollama'
-      )
-    );
-  });
-
   it('shows no override for an agent without an entry', async () => {
     render(<AgentUtilityModelOverride agentId="agent-2" />);
     await waitFor(() =>

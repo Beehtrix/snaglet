@@ -1,13 +1,29 @@
 import type { ToolRow } from '@snaglet/db/tables/tools';
 
+export interface ResponsesOutputItem {
+  type: string;
+  [key: string]: unknown;
+}
+
+/** Opaque provider state; only the matching Responses endpoint may consume it. */
+export interface ResponsesTurnState {
+  provider: string;
+  model: string;
+  credentialId: string | null;
+  contentHash: string;
+  reasoningTokens: number;
+  items: ResponsesOutputItem[];
+}
+
 export interface TextMessage {
   role: 'user' | 'assistant';
   content: string;
+  responses?: ResponsesTurnState;
   /**
    * Structural marker for the per-turn ephemeral tail (the turn-context
-   * block). These messages are rebuilt every wake and never
-   * persisted/replayed, so a prompt-cache entry that spans them can never match
-   * next run; the durable cache breakpoint must land before them.
+   * block). Each wake appends a fresh note. Completed run snapshots store their
+   * private copy with this flag cleared, so only the current run's note moves
+   * the durable cache breakpoint before it.
    *
    * This flag is the authoritative signal for that placement
    * (applyMessageCacheBreakpoints); sniffing content for sentinel substrings
@@ -39,6 +55,19 @@ export interface ToolUseBlock {
   id: string;
   name: string;
   input: Record<string, unknown>;
+  /**
+   * Set on a call a Gemini model made in this run: the function call id and
+   * thought signature its part arrived with, either of which may be absent.
+   * The Gemini provider sends them back on the same part, unchanged. Held in
+   * memory for that model attempt only, never persisted.
+   */
+  gemini?: GeminiCallState;
+}
+
+/** What Gemini attached to one function call part. The signature is opaque. */
+export interface GeminiCallState {
+  id?: string;
+  thoughtSignature?: string;
 }
 
 /**
@@ -119,6 +148,7 @@ export type AssistantTurnBlock =
 interface AssistantToolMessage {
   role: 'assistant';
   content: AssistantTurnBlock[];
+  responses?: ResponsesTurnState;
 }
 
 interface ToolResultMessage {
@@ -140,12 +170,14 @@ export interface ToolCall {
 
 export interface ProviderChatResult {
   reply: string;
+  responses?: ResponsesTurnState;
   toolCalls?: ToolCall[];
   stopReason?: 'end_turn' | 'tool_use' | 'stop' | string;
   /**
    * The response's blocks in order, thinking blocks included, when the run
    * continues from this turn (tool use, or a reply cut off at the output
-   * limit) and it carries thinking that must go back with it (Anthropic).
+   * limit) and it carries provider state that must go back with it:
+   * Anthropic's thinking blocks, or Gemini's thought signatures on its tool calls.
    * Absent otherwise; the loop then rebuilds the turn from `reply` and `toolCalls`.
    */
   assistantContent?: AssistantTurnBlock[];

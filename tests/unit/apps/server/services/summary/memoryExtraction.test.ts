@@ -4,12 +4,12 @@
  * Provider call, DB models, and MemoryService are all mocked; these tests
  * pin the module's contracts:
  *  - agent facts auto-save active with verified=false
- *  - member facts save only as inert proposals (status='proposed'), never
- *    as an active member memory
+ *  - member facts auto-save active too, owned by the thread's human: its
+ *    human participant, or the one person who wrote its user messages
  *  - the compacted span is the slice between summary-version boundaries
  *  - malformed model output degrades to zero candidates, never an error
  *  - the 3-candidate cap (enforced in code), strict scope validation,
- *    tolerant kind handling, kind-prefixed key normalization
+ *    tolerant kind handling, dotted key normalization
  *  - every failure mode resolves (never rejects) — compaction safety
  *  - unusable first output (blank or no JSON array) retries exactly once
  *    with the simplified prompt; a deliberate `[]` never retries
@@ -20,12 +20,32 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 const listByThreadId = jest.fn();
 const getHistoryByThreadAndAgent = jest.fn();
 const listByThread = jest.fn();
+const findSoleHumanAuthorId = jest.fn();
+const findMemberByUser = jest.fn();
+const logInfo = jest.fn();
 const storeMemory = jest.fn();
+const listKeyed = jest.fn();
 const resolveUtilityModel = jest.fn();
 const generateUtilityText = jest.fn();
 
 jest.mock('@snaglet/db/tables/messages', () => ({
-  Messages: { listByThreadId: (...args: unknown[]) => listByThreadId(...args) },
+  Messages: {
+    listByThreadId: (...args: unknown[]) => listByThreadId(...args),
+    findSoleHumanAuthorId: (...args: unknown[]) => findSoleHumanAuthorId(...args),
+  },
+}));
+
+jest.mock('@snaglet/db/tables/members', () => ({
+  Members: { findByUser: (...args: unknown[]) => findMemberByUser(...args) },
+}));
+
+jest.mock('@server/config/logger', () => ({
+  logger: {
+    info: (...args: unknown[]) => logInfo(...args),
+    warn: jest.fn(),
+    error: jest.fn(),
+    debug: jest.fn(),
+  },
 }));
 
 jest.mock('@snaglet/db/tables/thread_summaries', () => ({
@@ -39,7 +59,10 @@ jest.mock('@snaglet/db/tables/thread_participants', () => ({
 }));
 
 jest.mock('@server/services/MemoryService', () => ({
-  memoryService: { store: (...args: unknown[]) => storeMemory(...args) },
+  memoryService: {
+    store: (...args: unknown[]) => storeMemory(...args),
+    listKeyed: (...args: unknown[]) => listKeyed(...args),
+  },
 }));
 
 jest.mock('@server/services/summary/UtilityModelResolver', () => ({
@@ -58,10 +81,10 @@ import {
   SIMPLE_MEMORY_EXTRACTION_INSTRUCTIONS,
   applyKindPrefix,
   extractMemoriesFromCompaction,
-  normalizeMemoryKey,
   normalizeMemoryKind,
   parseExtractionResponse,
 } from '@server/services/summary/memoryExtraction';
+import { memoryBranches, normalizeMemoryKey } from '@server/services/memoryKey';
 
 const THREAD = 'thread-1';
 const AGENT = 'agent-1';
@@ -137,19 +160,22 @@ describe('extractMemoriesFromCompaction', () => {
       { id: 'tp-1', threadId: THREAD, memberId: 'member-user-1', kind: 'user', agentId: null },
       { id: 'tp-2', threadId: THREAD, memberId: 'member-agent-1', kind: 'agent', agentId: AGENT },
     ]);
+    findSoleHumanAuthorId.mockResolvedValue(null);
+    findMemberByUser.mockResolvedValue(null);
     storeMemory.mockResolvedValue({ id: 'memory-x', key: 'k', isDuplicate: false });
+    listKeyed.mockResolvedValue([]);
   });
 
-  it('saves agent facts as active verified=false memories and member facts as inert proposals', async () => {
+  it('saves agent facts and facts about the human as active verified=false memories', async () => {
     const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-    expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+    expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
     expect(storeMemory).toHaveBeenCalledTimes(2);
     expect(storeMemory).toHaveBeenCalledWith({
       agentId: AGENT,
       threadId: THREAD,
-      // kind 'connection' is persisted as the key prefix — no new column.
-      key: 'connection-db-mode',
+      // kind 'connection' is persisted as the key's first segment — no new column.
+      key: 'connection.db-mode',
       content: 'The database runs in external mode via a shared socket.',
       verified: false,
       status: 'active',
@@ -157,18 +183,15 @@ describe('extractMemoriesFromCompaction', () => {
     expect(storeMemory).toHaveBeenCalledWith({
       memberId: 'member-user-1',
       threadId: THREAD,
-      // Already prefixed by the model: not rewritten to 'user-user-…'.
-      key: 'user-short-reports',
+      // Already prefixed by the model: not rewritten to 'user.user-…'.
+      key: 'user.short-reports',
       content: 'Test User prefers short reports in plain language.',
       verified: false,
-      status: 'proposed',
+      status: 'active',
     });
 
-    // The invariant: no store call ever writes an active member memory.
-    for (const [input] of storeMemory.mock.calls as Array<
-      [{ memberId?: string; status?: string }]
-    >) {
-      if (input.memberId) expect(input.status).toBe('proposed');
+    for (const [input] of storeMemory.mock.calls as Array<[{ status?: string }]>) {
+      expect(input.status).toBe('active');
     }
   });
 
@@ -263,6 +286,32 @@ describe('extractMemoriesFromCompaction', () => {
     expect(args.userMessage).not.toContain('beyond the summary boundary');
   });
 
+  it("lists the agent's existing branches in the prompt so new memories file beside them", async () => {
+    listKeyed.mockResolvedValue([
+      { id: 'm1', key: 'user.preferences.reply-tone', content: 'a' },
+      { id: 'm2', key: 'user.preferences.formatting', content: 'b' },
+      { id: 'm3', key: 'tools.shell.timeouts', content: 'c' },
+      { id: 'm4', key: 'one-off-fact', content: 'd' },
+    ]);
+
+    await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+
+    expect(listKeyed).toHaveBeenCalledWith({ agentId: AGENT });
+    const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
+    expect(args.userMessage).toContain('EXISTING MEMORY BRANCHES');
+    expect(args.userMessage).toContain('user.preferences (2), one-off-fact (1), tools.shell (1)');
+  });
+
+  it('still extracts when the existing branches cannot be read', async () => {
+    listKeyed.mockRejectedValue(new Error('db down'));
+
+    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+
+    expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
+    const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
+    expect(args.userMessage).not.toContain('EXISTING MEMORY BRANCHES');
+  });
+
   it('malformed model output yields zero candidates and zero stores, without throwing', async () => {
     generateUtilityText.mockResolvedValue('Sorry, I cannot produce JSON today.');
 
@@ -278,7 +327,7 @@ describe('extractMemoriesFromCompaction', () => {
 
       const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-      expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+      expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
       expect(generateUtilityText).toHaveBeenCalledTimes(2);
       const [, firstArgs] = generateUtilityText.mock.calls[0] as [
         unknown,
@@ -329,7 +378,7 @@ describe('extractMemoriesFromCompaction', () => {
 
       const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
 
-      expect(result).toEqual({ saved: 1, proposed: 1, duplicates: 0, dropped: 0 });
+      expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
       expect(generateUtilityText).toHaveBeenCalledTimes(2);
     });
 
@@ -367,7 +416,7 @@ describe('extractMemoriesFromCompaction', () => {
     // Truncation keeps the first three (the model is told most-valuable
     // first), so fact-0..2 land and fact-3.. do not.
     const keys = (storeMemory.mock.calls as Array<[{ key: string }]>).map(([input]) => input.key);
-    expect(keys).toEqual(['understanding-fact-0', 'understanding-fact-1', 'understanding-fact-2']);
+    expect(keys).toEqual(['understanding.fact-0', 'understanding.fact-1', 'understanding.fact-2']);
   });
 
   it('tolerates a missing or unknown kind instead of dropping the candidate', async () => {
@@ -396,9 +445,9 @@ describe('extractMemoriesFromCompaction', () => {
     expect(result.dropped).toBe(0);
     const keys = (storeMemory.mock.calls as Array<[{ key: string }]>).map(([input]) => input.key);
     expect(keys).toEqual([
-      'understanding-no-kind-at-all',
-      'understanding-bogus-kind',
-      'understanding-non-string-kind',
+      'understanding.no-kind-at-all',
+      'understanding.bogus-kind',
+      'understanding.non-string-kind',
     ]);
   });
 
@@ -410,7 +459,7 @@ describe('extractMemoriesFromCompaction', () => {
     );
     storeMemory.mockResolvedValue({
       id: 'memory-existing',
-      key: 'connection-seen-before',
+      key: 'connection.seen-before',
       isDuplicate: true,
     });
 
@@ -451,8 +500,30 @@ describe('extractMemoriesFromCompaction', () => {
     expect(storeMemory).not.toHaveBeenCalled();
   });
 
+  it('saves facts about the human for the one person who wrote, when no human is a participant', async () => {
+    listByThread.mockResolvedValue([
+      { id: 'tp-2', threadId: THREAD, memberId: 'member-agent-1', kind: 'agent', agentId: AGENT },
+    ]);
+    findSoleHumanAuthorId.mockResolvedValue('user-1');
+    findMemberByUser.mockResolvedValue({ id: 'member-user-1', kind: 'user', userId: 'user-1' });
+
+    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+
+    expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
+    expect(findSoleHumanAuthorId).toHaveBeenCalledWith(THREAD);
+    expect(findMemberByUser).toHaveBeenCalledWith('user-1');
+    expect(storeMemory).toHaveBeenCalledWith({
+      memberId: 'member-user-1',
+      threadId: THREAD,
+      key: 'user.short-reports',
+      content: 'Test User prefers short reports in plain language.',
+      verified: false,
+      status: 'active',
+    });
+  });
+
   it.each([
-    ['no human participant', []],
+    ['no human participant and no single human author', []],
     [
       'multiple human participants',
       [
@@ -470,6 +541,13 @@ describe('extractMemoriesFromCompaction', () => {
     for (const [input] of storeMemory.mock.calls as Array<[{ memberId?: string }]>) {
       expect(input.memberId).toBeUndefined();
     }
+    const dropLines = (logInfo.mock.calls as Array<[string]>)
+      .map(([line]) => line)
+      .filter((line) => line.includes('dropped member fact'));
+    expect(dropLines).toHaveLength(1);
+    expect(dropLines[0]).toContain("'user.short-reports'");
+    expect(dropLines[0]).toContain('no single human');
+    expect(dropLines[0]).not.toContain('prefers short reports');
   });
 
   it('resolves empty when no utility model is available, without calling the provider', async () => {
@@ -516,7 +594,7 @@ describe('extractMemoriesFromCompaction', () => {
     );
     storeMemory.mockRejectedValueOnce(new Error('constraint violation')).mockResolvedValueOnce({
       id: 'memory-2',
-      key: 'understanding-second-fact',
+      key: 'understanding.second-fact',
       isDuplicate: false,
     });
 
@@ -530,18 +608,18 @@ describe('extractMemoriesFromCompaction', () => {
 describe('parseExtractionResponse', () => {
   it('parses a plain JSON array, defaulting an absent kind', () => {
     expect(parseExtractionResponse('[{"key":"a-b","content":"Fact.","scope":"agent"}]')).toEqual([
-      { key: 'understanding-a-b', content: 'Fact.', scope: 'agent', kind: 'understanding' },
+      { key: 'understanding.a-b', content: 'Fact.', scope: 'agent', kind: 'understanding' },
     ]);
   });
 
-  it('prefixes the key with the kind the model gave', () => {
+  it('puts the kind the model gave in front of a key with no dot', () => {
     expect(
       parseExtractionResponse(
         '[{"key":"venus-owns-triage","content":"Fact.","scope":"agent","kind":"connection"}]'
       )
     ).toEqual([
       {
-        key: 'connection-venus-owns-triage',
+        key: 'connection.venus-owns-triage',
         content: 'Fact.',
         scope: 'agent',
         kind: 'connection',
@@ -553,7 +631,7 @@ describe('parseExtractionResponse', () => {
     const parsed = parseExtractionResponse(
       '[{"key":"a-b","content":"Fact.","scope":"agent","kind":"  AGENT "}]'
     );
-    expect(parsed).toEqual([{ key: 'agent-a-b', content: 'Fact.', scope: 'agent', kind: 'agent' }]);
+    expect(parsed).toEqual([{ key: 'agent.a-b', content: 'Fact.', scope: 'agent', kind: 'agent' }]);
   });
 
   it('strips markdown code fences', () => {
@@ -565,7 +643,7 @@ describe('parseExtractionResponse', () => {
     const wrapped =
       'Here are the facts:\n[{"key":"a-b","content":"Fact.","scope":"member","kind":"user"}]\nHope that helps!';
     expect(parseExtractionResponse(wrapped)).toEqual([
-      { key: 'user-a-b', content: 'Fact.', scope: 'member', kind: 'user' },
+      { key: 'user.a-b', content: 'Fact.', scope: 'member', kind: 'user' },
     ]);
   });
 
@@ -585,11 +663,20 @@ describe('parseExtractionResponse', () => {
     );
     expect(parsed).toEqual([
       {
-        key: 'connection-db-mode-external',
+        key: 'connection.db-mode-external',
         content: 'Fact.',
         scope: 'agent',
         kind: 'connection',
       },
+    ]);
+  });
+
+  it('keeps a dotted path the model chose, whatever its first segment', () => {
+    const parsed = parseExtractionResponse(
+      '[{"key":"Tools.Shell.timeout errors","content":"Fact.","scope":"agent","kind":"agent"}]'
+    );
+    expect(parsed).toEqual([
+      { key: 'tools.shell.timeout-errors', content: 'Fact.', scope: 'agent', kind: 'agent' },
     ]);
   });
 
@@ -621,9 +708,9 @@ describe('parseExtractionResponse', () => {
       ])
     );
     expect(parsed).toEqual([
-      { key: 'connection-same-key', content: 'First.', scope: 'agent', kind: 'connection' },
+      { key: 'connection.same-key', content: 'First.', scope: 'agent', kind: 'connection' },
       {
-        key: 'connection-same-key',
+        key: 'connection.same-key',
         content: 'Member-scoped is distinct.',
         scope: 'member',
         kind: 'connection',
@@ -643,7 +730,7 @@ describe('parseExtractionResponse', () => {
     const third = parseExtractionResponse(
       '[{"key":"connection-deploy-needs-manual-migrate","content":"c","scope":"agent","kind":"connection"}]'
     );
-    expect(first[0].key).toBe('connection-deploy-needs-manual-migrate');
+    expect(first[0].key).toBe('connection.deploy-needs-manual-migrate');
     expect(second[0].key).toBe(first[0].key);
     expect(third[0].key).toBe(first[0].key);
   });
@@ -667,34 +754,37 @@ describe('normalizeMemoryKind', () => {
 });
 
 describe('applyKindPrefix', () => {
-  it('prefixes an unprefixed key', () => {
-    expect(applyKindPrefix('db-mode', 'connection')).toBe('connection-db-mode');
+  it('gives a key with no dot its kind as the first segment', () => {
+    expect(applyKindPrefix('db-mode', 'connection')).toBe('connection.db-mode');
   });
 
-  it('is idempotent: an already-prefixed key is left alone', () => {
-    expect(applyKindPrefix('connection-db-mode', 'connection')).toBe('connection-db-mode');
-    expect(applyKindPrefix('user-short-reports', 'user')).toBe('user-short-reports');
+  it('keeps a key the model already wrote as a path', () => {
+    expect(applyKindPrefix('user.preferences.reply-tone', 'user')).toBe(
+      'user.preferences.reply-tone'
+    );
+    expect(applyKindPrefix('tools.shell.timeouts', 'understanding')).toBe('tools.shell.timeouts');
   });
 
-  it('treats a key equal to the bare kind as already prefixed', () => {
+  it('turns a hyphen kind prefix into the first segment instead of doubling it', () => {
+    expect(applyKindPrefix('connection-db-mode', 'connection')).toBe('connection.db-mode');
     expect(applyKindPrefix('agent', 'agent')).toBe('agent');
   });
 
   it('does not strip a different kind name appearing inside the key', () => {
     // 'agent-handoff' under kind 'connection' is a connection about agents.
-    expect(applyKindPrefix('agent-handoff', 'connection')).toBe('connection-agent-handoff');
+    expect(applyKindPrefix('agent-handoff', 'connection')).toBe('connection.agent-handoff');
   });
 
-  it('bounds the prefixed key and never leaves a trailing dash', () => {
+  it('bounds the prefixed key and never leaves a trailing separator', () => {
     const long = applyKindPrefix('x'.repeat(100), 'understanding');
     expect(long.length).toBeLessThanOrEqual(80);
-    expect(long.startsWith('understanding-')).toBe(true);
-    expect(long.endsWith('-')).toBe(false);
+    expect(long.startsWith('understanding.')).toBe(true);
+    expect(long).toMatch(/[a-z0-9]$/);
   });
 });
 
 describe('normalizeMemoryKey', () => {
-  it('kebab-cases, trims dashes, and bounds length', () => {
+  it('kebab-cases each segment, trims dashes, and bounds length', () => {
     expect(normalizeMemoryKey('  Deploy Needs   manual_migrate ')).toBe(
       'deploy-needs-manual-migrate'
     );
@@ -702,9 +792,53 @@ describe('normalizeMemoryKey', () => {
     expect(normalizeMemoryKey('x'.repeat(200))).toHaveLength(80);
   });
 
+  it('keeps dots as the path separator at any depth', () => {
+    expect(normalizeMemoryKey('user.preferences')).toBe('user.preferences');
+    expect(normalizeMemoryKey('User.Preferences.Reply Tone')).toBe('user.preferences.reply-tone');
+    expect(normalizeMemoryKey('tools.shell.errors.timeout.macos')).toBe(
+      'tools.shell.errors.timeout.macos'
+    );
+  });
+
+  it('drops empty segments and stray separators', () => {
+    expect(normalizeMemoryKey('.user..preferences.')).toBe('user.preferences');
+    expect(normalizeMemoryKey('user.-tone-.!!!')).toBe('user.tone');
+  });
+
   it('returns null for non-strings and strings with nothing usable', () => {
     expect(normalizeMemoryKey(undefined)).toBeNull();
     expect(normalizeMemoryKey(7)).toBeNull();
     expect(normalizeMemoryKey('!!! ???')).toBeNull();
+    expect(normalizeMemoryKey('...')).toBeNull();
+  });
+});
+
+describe('memoryBranches', () => {
+  const keys = [
+    'user.preferences.reply-tone',
+    'user.preferences.formatting',
+    'user.interests.music',
+    'tools.error',
+    'one-off-fact',
+  ];
+
+  it('lists the top level with counts, busiest first', () => {
+    expect(memoryBranches(keys)).toEqual([
+      { path: 'user', count: 3 },
+      { path: 'one-off-fact', count: 1 },
+      { path: 'tools', count: 1 },
+    ]);
+  });
+
+  it('lists one level under a path and nothing for a leaf', () => {
+    expect(memoryBranches(keys, 'user')).toEqual([
+      { path: 'user.preferences', count: 2 },
+      { path: 'user.interests', count: 1 },
+    ]);
+    expect(memoryBranches(keys, 'tools.error')).toEqual([]);
+  });
+
+  it('does not treat a longer sibling name as a child', () => {
+    expect(memoryBranches(['user.x', 'users.y'], 'user')).toEqual([{ path: 'user.x', count: 1 }]);
   });
 });

@@ -38,12 +38,22 @@ import { handleFinalReply } from './finalReply';
 import { streamModelCall } from './llmStream';
 import { isProviderStreamStallError } from './streamIdleWatchdog';
 import {
+  isContextOverflowError,
   isProviderRetryHandledError,
   isTransientProviderError,
 } from '@server/services/ProviderChatService/errors';
+import type { ProviderMessage } from '@server/services/ProviderChatService/types';
+import { recoverFromContextOverflow } from './contextOverflowRecovery';
+import {
+  calibrateBudget,
+  recallEstimateRatio,
+  recordPromptUsage,
+} from '@server/services/contextWindow/estimateCalibration';
+import { estimateSessionTokens } from '@server/services/TokenEstimator';
 import { drainToolLoopMidRunMessages } from './midRunMessages';
 import { isOutputLimitStop, OUTPUT_LIMIT_CONTINUE_PROMPT } from './outputLimit';
 import { requestMaxOutputTokens } from '@server/services/ContextWindowService';
+import { buildProviderReplaySnapshot } from './providerReplaySnapshot';
 import {
   buildAssistantContentBlocks,
   buildCutOffTurnBlocks,
@@ -277,6 +287,7 @@ export async function runAgentTurnLoop(
         const modelCandidate = modelCandidates[attemptIndex]!;
         let runId: string | null = null;
         let latestThinking = '';
+        let providerReplaySaved = false;
         // Accumulators hoisted so the catch handler can record partial usage on failure.
         // `totalInputTokens` is deliberately the last call's prompt size (see the
         // assignment below); the run's billed input lives on the token meter.
@@ -333,9 +344,11 @@ export async function runAgentTurnLoop(
             targetAgentIds,
             runningAgents,
             agentDispatchCount,
+            agentSoftThresholdNotified: shared.agentSoftThresholdNotified,
             dispatchSet,
             passedAgents,
             wokenByMention,
+            softDispatchThreshold: deps.softDispatchThreshold,
             hardDispatchCeiling: HARD_DISPATCH_CEILING,
             effectiveParallelDispatch,
             content: midRunContent,
@@ -475,6 +488,9 @@ export async function runAgentTurnLoop(
           // A history fold removes messages from the front of agentMessages; both indexes below
           // follow it (see onHistoryFolded).
           let currentRunBoundary = attemptRunBoundary;
+          // The trigger follows the provider's token counts once a reply has reported them.
+          let promptBudget = calibrateBudget(budget, recallEstimateRatio(session.threadId, budget));
+          let overflowRecoveryUsed = false;
           const runCompactor = createRunCompactor({
             threadId: session.threadId,
             agentId: agent.id,
@@ -628,39 +644,41 @@ export async function runAgentTurnLoop(
               await foldVoiceCatchUp();
             }
 
-            const messagesForAgent = await buildPromptMessagesForIteration({
-              agent,
-              runtimeAgent,
-              agentMessages,
-              budget,
-              isGroup,
-              threadName,
-              threadId: session.threadId,
-              systemBlocks,
-              toolRows,
-              iteration: iterations,
-              compactionCarryForward,
-              currentRunBoundary,
-              runCompactor,
-              historyCompactor,
-              historyFold,
-              onHistoryFolded: (folded, removed) => {
-                currentRunBoundary -= removed;
-                runCompactor.shiftIndexes(removed);
-                scheduleHistoryCompactionMemoryExtraction({
-                  threadId: session.threadId,
-                  agentId: agent.id,
-                  foldedUnitIds: folded.foldedUnitIds,
-                  agentNameMap,
-                  onResult: (result) => {
-                    wsService.broadcastToChannel(session.threadId, {
-                      type: 'socket:thread:memory-extraction',
-                      payload: { threadId: session.threadId, agentId: agent.id, ...result },
-                    });
-                  },
-                });
-              },
-            });
+            const buildPrompt = (): Promise<ProviderMessage[]> =>
+              buildPromptMessagesForIteration({
+                agent,
+                runtimeAgent,
+                agentMessages,
+                budget: promptBudget,
+                isGroup,
+                threadName,
+                threadId: session.threadId,
+                systemBlocks,
+                toolRows,
+                iteration: iterations,
+                compactionCarryForward,
+                currentRunBoundary,
+                runCompactor,
+                historyCompactor,
+                historyFold,
+                onHistoryFolded: (folded, removed) => {
+                  currentRunBoundary -= removed;
+                  runCompactor.shiftIndexes(removed);
+                  scheduleHistoryCompactionMemoryExtraction({
+                    threadId: session.threadId,
+                    agentId: agent.id,
+                    foldedUnitIds: folded.foldedUnitIds,
+                    agentNameMap,
+                    onResult: (result) => {
+                      wsService.broadcastToChannel(session.threadId, {
+                        type: 'socket:thread:memory-extraction',
+                        payload: { threadId: session.threadId, agentId: agent.id, ...result },
+                      });
+                    },
+                  });
+                },
+              });
+            let messagesForAgent = await buildPrompt();
 
             const streamResult = await (async () => {
               while (true) {
@@ -707,6 +725,39 @@ export async function runAgentTurnLoop(
                     },
                   });
                 } catch (streamErr) {
+                  if (!abortController.signal.aborted && isContextOverflowError(streamErr)) {
+                    const alreadyUsed = overflowRecoveryUsed;
+                    overflowRecoveryUsed = true;
+                    messagesForAgent = await recoverFromContextOverflow({
+                      cause: streamErr,
+                      alreadyUsed,
+                      budget: promptBudget,
+                      systemPrompt: runtimeAgent.systemPrompt,
+                      rejectedMessages: messagesForAgent,
+                      rebuild: (tightened) => {
+                        promptBudget = tightened;
+                        return buildPrompt();
+                      },
+                      abortSignal: abortController.signal,
+                      log: {
+                        agentName: agent.name,
+                        modelName: runtimeAgent.modelId,
+                        provider: runtimeAgent.provider,
+                        threadName,
+                        threadId: session.threadId,
+                        sessionId,
+                        runId,
+                        iteration: iterations,
+                      },
+                    });
+                    wsService.broadcastToChannel(session.threadId, {
+                      type: 'socket:agent:stream:retry',
+                      payload: { sessionId, agentId: agent.id, runId, delayMs: 0 },
+                    });
+                    partialIterationVisibleText = '';
+                    continue;
+                  }
+
                   const isStall = isProviderStreamStallError(streamErr);
                   const canRetrySameModel =
                     !abortController.signal.aborted &&
@@ -757,6 +808,19 @@ export async function runAgentTurnLoop(
               }
             })();
             const { result, emittedTyping } = streamResult;
+            const estimateRatio = recordPromptUsage({
+              threadId: session.threadId,
+              model: budget,
+              estimatedPromptTokens:
+                estimateSessionTokens(
+                  messagesForAgent,
+                  runtimeAgent.systemPrompt,
+                  budget.provider,
+                  budget.modelId
+                ) + budget.toolCatalogTokens,
+              reportedPromptTokens: result.usage?.inputTokens,
+            });
+            if (estimateRatio !== null) promptBudget = calibrateBudget(budget, estimateRatio);
             // The provider accepted this attempt's payload and answered (text
             // or tool calls). That — not assembling the payload — is the moment
             // the agent can be said to have perceived the vision context, so it
@@ -827,6 +891,20 @@ export async function runAgentTurnLoop(
               (!result.toolCalls ||
                 result.toolCalls.length === 0 ||
                 result.stopReason !== 'tool_use');
+
+            const responseMessage: ProviderMessage = {
+              role: 'assistant',
+              content: buildAssistantContentBlocks(result),
+              ...(result.responses ? { responses: result.responses } : {}),
+            };
+            const saveProviderReplay = async (tail: ProviderMessage[]): Promise<void> => {
+              if (!runId) return;
+              const replay = buildProviderReplaySnapshot(messagesForAgent, tail);
+              if (replay || providerReplaySaved) {
+                await Runs.saveProviderReplay(runId, replay ?? []);
+                providerReplaySaved = Boolean(replay);
+              }
+            };
 
             // Persist this iteration's spoken text as a first-class assistant
             // message row. A mention that appears only in private reasoning
@@ -912,8 +990,14 @@ export async function runAgentTurnLoop(
                 maxOutputTokens: requestMaxOutputTokens(budget),
               });
               const cutOffTurn = keepThinking(buildCutOffTurnBlocks(result));
-              if (cutOffTurn.length > 0) {
-                agentMessages.push({ role: 'assistant', content: cutOffTurn } as Message);
+              if (cutOffTurn.length > 0 || (result.responses && !result.toolCalls?.length)) {
+                agentMessages.push({
+                  role: 'assistant',
+                  content: cutOffTurn,
+                  ...(!result.toolCalls?.length && result.responses
+                    ? { responses: result.responses }
+                    : {}),
+                } as Message);
               }
               agentMessages.push({
                 role: 'user',
@@ -930,6 +1014,7 @@ export async function runAgentTurnLoop(
 
             // If no tool calls, we're done
             if (isTerminalIteration) {
+              await saveProviderReplay([responseMessage]);
               await handleFinalReply({
                 deps,
                 shared,
@@ -977,7 +1062,11 @@ export async function runAgentTurnLoop(
 
             // Model requested tool use — build assistant message with content blocks
             const assistantContent = keepThinking(buildAssistantContentBlocks(result));
-            agentMessages.push({ role: 'assistant', content: assistantContent } as Message);
+            agentMessages.push({
+              role: 'assistant',
+              content: assistantContent,
+              ...(result.responses ? { responses: result.responses } : {}),
+            } as Message);
 
             // Dropping into silent tool execution: release the floor immediately
             // so a parked peer may generate while this agent works —
@@ -1012,9 +1101,10 @@ export async function runAgentTurnLoop(
               abortSignal: abortController.signal,
               wakeOrigin: deps.wakeOrigin,
               unattended: deps.unattended,
-              contextBudget: budget,
+              contextBudget: promptBudget,
             });
             latestThinking = toolDispatchResult.latestThinking;
+            await saveProviderReplay([responseMessage, agentMessages[agentMessages.length - 1]]);
             // The advertised tools never change mid-run: a tool fetched with
             // tool(op:schema) arrives as that call's result and is invoked
             // through the `action` gateway, so the cached prefix (tools,

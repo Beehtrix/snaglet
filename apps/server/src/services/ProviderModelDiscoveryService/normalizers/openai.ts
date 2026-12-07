@@ -148,5 +148,6 @@ function inferVision(id: string): boolean {
 }
 
 function inferReasoning(id: string): boolean {
-  return /^o[134]/.test(id) || /^gpt-5/.test(id);
+  const generation = /^gpt-(\d+)(?:[.-]|$)/.exec(id);
+  return /^o\d+(?:-|$)/.test(id) || (generation !== null && Number(generation[1]) >= 5);
 }

@@ -1,3 +1,4 @@
+import { EDITOR_CHIP_KEY, fileChipPath } from '@desktop/utils/oneOffFile';
 import {
   useEffect,
   useState,
@@ -42,14 +43,11 @@ import {
 import { AuthenticatedImageContent } from '@desktop/components/AuthenticatedImageContent';
 import styles from './ChipNodeView.module.scss';
 
-/** Map a chip `kind` to the preview modal's `WikiNodeKind`, where a doc is
- *  `page`. Returns null for kinds the modal can't render. */
+/** Map a chip `kind` to the preview modal's `WikiNodeKind`, returning null for kinds the modal can't render. */
 function toWikiKind(kind: string): WikiNodeKind | null {
-  if (kind === 'doc') return 'page';
   const allowed: WikiNodeKind[] = [
-    'page',
+    'doc',
     'container',
-    'library_node',
     'thread',
     'thread_summary',
     'message',
@@ -142,7 +140,7 @@ export const ChipNodeView: FC<NodeViewProps> = ({
   const { copied, copy } = useChipCopy();
   const nodeSelected = useChipNodeSelected(editor, getPos);
   // The modal takes `parseNodeRef`'s id: `doc-abc-123` stays as-is,
-  // `page:uuid` becomes `uuid`.
+  // `doc:uuid` becomes `uuid`.
   const parsedRef = parseNodeRef(href);
   const previewId = parsedRef?.id ?? href;
   const anchor = parsedRef?.anchor;
@@ -285,6 +283,7 @@ export const ChipNodeView: FC<NodeViewProps> = ({
         >
           <AuthenticatedImageContent
             imageId={previewId}
+            thumbnail
             alt={title || 'image'}
             className={styles.imageCardImg}
           />
@@ -478,14 +477,17 @@ export const ChipNodeView: FC<NodeViewProps> = ({
               // copy silently does nothing.
               e.preventDefault();
               e.stopPropagation();
+              if (kind === 'file' && !chipPath) return;
               void copy(
-                entry
-                  ? nodeToChipMarkdown({ kind: 'entry', id: previewId, title: entryName })
-                  : href
+                kind === 'file' && chipPath
+                  ? fileChipPath(chipPath)
+                  : entry
+                    ? nodeToChipMarkdown({ kind: 'entry', id: previewId, title: entryName })
+                    : href
               );
             }}
-            aria-label={copied ? 'Copied' : 'Copy link'}
-            title={copied ? 'Copied!' : 'Copy reference'}
+            aria-label={copied ? 'Copied' : kind === 'file' ? 'Copy path' : 'Copy link'}
+            title={copied ? 'Copied!' : kind === 'file' ? 'Copy path' : 'Copy reference'}
             data-copied={copied ? 'true' : undefined}
           >
             {copied ? '✓' : '⧉'}
@@ -511,7 +513,11 @@ export const ChipNodeView: FC<NodeViewProps> = ({
         </span>
       </NodeViewWrapper>
       {showPreview && kind === 'file' && chipPath && (
-        <FilePreviewModal path={chipPath} onClose={() => setShowPreview(false)} />
+        <FilePreviewModal
+          path={chipPath}
+          chipKey={EDITOR_CHIP_KEY}
+          onClose={() => setShowPreview(false)}
+        />
       )}
       {showPreview && kind === 'folder' && chipPath && (
         <FolderPreviewModal path={chipPath} onClose={() => setShowPreview(false)} />

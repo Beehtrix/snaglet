@@ -54,29 +54,6 @@
   padding-top: 2px;
 }
 
-.saveBtn {
-  padding: 4px 10px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-wider);
-  color: var(--color-on-primary);
-  background: var(--color-primary);
-  border: 1px solid var(--color-primary);
-  border-radius: 0;
-  cursor: pointer;
-  transition: filter 120ms ease;
-
-  &:hover:not(:disabled) {
-    filter: brightness(1.1);
-  }
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-}
-
 .resetBtn {
   padding: 4px 8px;
   font-family: var(--font-mono);
@@ -111,4 +88,34 @@
 .modelEditorError {
   @include theme-mono-label;
   color: var(--color-error);
+}
+
+// Compact: label-left rows for a narrow surface.
+.compact {
+  gap: var(--space-2);
+
+  .modelEditorGrid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+}
+
+.compactField {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+
+  .compact[data-quiet='true'] & {
+    font-size: var(--text-2xs);
+  }
+}
+
+.compactNote {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
 }

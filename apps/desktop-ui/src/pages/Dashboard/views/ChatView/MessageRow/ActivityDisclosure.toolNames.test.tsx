@@ -1,11 +1,9 @@
 /**
- * Chat tool-call rows show canonical tool ids. A call logged under an alias id
- * (`exec_command`) reads as its canonical id (`shell`) with a
- * "was exec_command" hint. A merged tool's op reads beside the id
- * (`shell(op:run)`).
+ * Chat tool-call rows show the tool name as logged. A merged tool's op reads
+ * beside the id (`shell(op:run)`).
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
@@ -32,7 +30,9 @@ function toolStep(id: string, toolName: string, input: Record<string, unknown> =
 
 type ToolStep = ReturnType<typeof toolStep>;
 
-function renderRun(...steps: Array<ToolStep | (Omit<ToolStep, 'status'> & { status: 'running' })>) {
+async function renderRun(
+  ...steps: Array<ToolStep | (Omit<ToolStep, 'status'> & { status: 'running' })>
+) {
   const activity: RunActivity = {
     runId: 'run-1',
     agentId: 'test-agent-a',
@@ -42,45 +42,28 @@ function renderRun(...steps: Array<ToolStep | (Omit<ToolStep, 'status'> & { stat
     startedAt: '2026-01-01T00:00:00Z',
     finishedAt: '2026-01-01T00:00:05Z',
   };
-  return render(<ActivityDisclosure activity={activity} agentName="Test Agent" />);
+  const view = render(<ActivityDisclosure activity={activity} agentName="Test Agent" />);
+  const summary = view.container.querySelector('summary');
+  if (summary) fireEvent.click(summary);
+  await waitFor(() => {
+    expect(view.container.querySelector('details > div')).not.toBeNull();
+  });
+  return view;
 }
 
 describe('ActivityDisclosure — tool names', () => {
-  it('shows a call logged under an old id as its canonical tool, with a hint', () => {
-    renderRun(toolStep('s1', 'exec_command'));
-
-    expect(screen.getByText('shell')).toBeInTheDocument();
-    expect(screen.getByText('was exec_command')).toBeInTheDocument();
-    expect(screen.queryByText('exec_command')).toBeNull();
-  });
-
-  it('maps old ids inside a bundle and behind the action gateway prefix', () => {
-    renderRun(toolStep('s1', 'get_node'), toolStep('s2', 'action__file_read'));
-
-    expect(screen.getByText('node')).toBeInTheDocument();
-    expect(screen.getByText('was get_node')).toBeInTheDocument();
-    expect(screen.getByText('action__file')).toBeInTheDocument();
-    expect(screen.getByText('was file_read')).toBeInTheDocument();
-  });
-
-  it('shows Ask for the historical get_clarification id, with a hint', () => {
-    renderRun(toolStep('s1', 'get_clarification'));
-
-    expect(screen.getByText('ask')).toBeInTheDocument();
-    expect(screen.getByText('was get_clarification')).toBeInTheDocument();
-    expect(screen.queryByText(/^get_clarification$/)).toBeNull();
-  });
-
-  it('leaves canonical, MCP and removed ids as they are', () => {
-    renderRun(
+  it('shows each name as logged', async () => {
+    await renderRun(
       toolStep('s1', 'shell'),
       toolStep('s2', 'mcp__notion__search'),
-      toolStep('s3', 'sandbox_run')
+      toolStep('s3', 'sandbox_run'),
+      toolStep('s4', 'exec_command')
     );
 
     expect(screen.getByText('shell')).toBeInTheDocument();
     expect(screen.getByText('mcp__notion__search')).toBeInTheDocument();
     expect(screen.getByText('sandbox_run')).toBeInTheDocument();
+    expect(screen.getByText('exec_command')).toBeInTheDocument();
     expect(screen.queryByText(/^was /)).toBeNull();
   });
 });
@@ -89,15 +72,15 @@ describe('ActivityDisclosure — tool ops', () => {
   /** The name cell of the row whose tool id reads `id`. */
   const nameCell = (id: string) => screen.getByText(id).closest('span') as HTMLElement;
 
-  it('shows the op a call ran next to its tool id', () => {
-    renderRun(toolStep('s1', 'shell', { op: 'run', command: 'ls' }));
+  it('shows the op a call ran next to its tool id', async () => {
+    await renderRun(toolStep('s1', 'shell', { op: 'run', command: 'ls' }));
 
     expect(nameCell('shell')).toHaveTextContent(/^shell\(op:run\)$/);
     expect(nameCell('shell')).toHaveAttribute('title', 'shell(op:run)');
   });
 
-  it('leaves a call without an op as the bare id', () => {
-    renderRun(
+  it('leaves a call without an op as the bare id', async () => {
+    await renderRun(
       toolStep('s1', 'web_search', { query: 'test' }),
       toolStep('s2', 'doc', { op: '  ' }),
       toolStep('s3', 'memory', { op: 3 })
@@ -109,26 +92,13 @@ describe('ActivityDisclosure — tool ops', () => {
     expect(screen.queryByText(/\(op:/)).toBeNull();
   });
 
-  it('shows the op on a running call, in a bundle and behind the action gateway', () => {
-    renderRun(
+  it('shows the op on a running call, in a bundle and behind the action gateway', async () => {
+    await renderRun(
       { ...toolStep('s1', 'file', { op: 'read', path: 'a.txt' }), status: 'running' },
       toolStep('s2', 'action__node', { op: 'move' })
     );
 
     expect(nameCell('file')).toHaveTextContent(/^file\(op:read\)$/);
     expect(nameCell('action__node')).toHaveTextContent(/^action__node\(op:move\)$/);
-  });
-
-  it('shows the op an old id pins, before its "was …" hint', () => {
-    renderRun(toolStep('s1', 'exec_command', { command: 'ls' }));
-
-    expect(nameCell('shell')).toHaveTextContent(/^shell\(op:run\)was exec_command$/);
-    expect(nameCell('shell')).toHaveAttribute('title', 'shell(op:run) (was exec_command)');
-  });
-
-  it("prefers the old id's pinned op over one in its input, as the call ran", () => {
-    renderRun(toolStep('s1', 'memory_forget', { op: 'search' }));
-
-    expect(nameCell('memory')).toHaveTextContent(/^memory\(op:delete\)was memory_forget$/);
   });
 });

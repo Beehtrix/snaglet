@@ -5,8 +5,18 @@ Pick the operation with `op`:
 
 - `search` — recall by relevance (vector + keyword). `query`, optional `limit`.
   Check here before asking the user for something you may already know.
+- `browse` — list your key tree one level at a time. No `path` gives the top
+  level (`user (12)`, `tools (4)`); `path: "user"` gives what is under it, and a
+  path with a single memory shows that memory. Use it to see what you hold on a
+  subject and to find the branch a new fact belongs on.
 - `create` — save a verified, durable, reusable fact. `content`, optional `key`;
-  reusing a key updates that memory instead of duplicating it.
+  reusing a key updates that memory instead of duplicating it. Write the key as
+  a dot-separated path from general to specific, kebab-case inside a segment:
+  `user.preferences`, `user.preferences.reply-tone`, `tools.shell.timeout-errors`.
+  Use as many levels as the fact needs and reuse the leading segments of related
+  memories. A single kebab-case key is fine for a one-off fact. The reply names
+  the branches beside the new key: if one of them is where the fact belonged,
+  save it there and delete the stray.
 - `update` — change one existing memory. Target it with `memory_id` **or** `key`
   (exactly one), then `mode`:
   - `overwrite` — replace the content with `content`.
@@ -16,7 +26,3 @@ Pick the operation with `op`:
     `update` never creates or blanks a memory.
 - `delete` — remove by `memory_id`, or every memory whose key/content matches
   the substring `query`.
-
-Old ids keep working as aliases pinned to one op: `memory_search`/`memory_recall`
-→ search, `memory_save`/`memory_store` → create, `memory_edit` → update,
-`memory_forget` → delete. Access rules naming an old id cover only that op.

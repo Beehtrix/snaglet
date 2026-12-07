@@ -43,7 +43,7 @@ router.get(
       : undefined;
     // Optional thread scoping. When set, list narrows to memories the
     // agent recorded inside this thread (source_thread_id). Drives the
-    // per-thread memory panel in the thread settings → Agents tab.
+    // Memories list in the agent's popover above the thread's composer.
     const threadId = typeof req.query.threadId === 'string' ? req.query.threadId : undefined;
 
     const memories = await memoryService.list(agentId, { limit, offset, threadId });

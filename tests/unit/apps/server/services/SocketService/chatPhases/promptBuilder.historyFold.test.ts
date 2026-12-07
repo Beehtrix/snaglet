@@ -113,6 +113,35 @@ const compactorWith = (d: ReturnType<typeof deps>) =>
   );
 
 describe('buildPromptMessagesForIteration with a history compactor', () => {
+  it('drops native reasoning from the kept tail when earlier context is folded', async () => {
+    const list = history();
+    for (const message of list) {
+      if (message.role === 'assistant')
+        message.responses = {
+          provider: 'openai',
+          model: 'test-model',
+          credentialId: null,
+          contentHash: 'test-hash',
+          reasoningTokens: 12,
+          items: [
+            {
+              type: 'reasoning',
+              id: 'rs_test',
+              summary: [],
+              encrypted_content: 'opaque-test-state',
+            },
+          ],
+        };
+    }
+    const payload = await build({
+      list,
+      state: { units: spans(), compaction: null },
+      compactor: compactorWith(deps()),
+    });
+    expect(payload.map(text).join('\n')).toContain(COMPACTION_SUMMARY_HEADER);
+    expect(JSON.stringify(payload)).not.toContain('opaque-test-state');
+    expect(JSON.stringify(list)).not.toContain('opaque-test-state');
+  });
   it('folds whole units, saves the cut, and sends the model summary instead of the folded lines', async () => {
     const d = deps();
     const list = history();

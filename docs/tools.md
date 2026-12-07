@@ -15,7 +15,8 @@ tools it may call and which ones ask you first.
 ## Tool access
 
 On the agent's **Capabilities** tab, **Tools** has three modes. A thread can override it on the
-**Agents** tab of its settings.
+agent's avatar above the composer, under **More settings**, where the modes read **All tools**,
+**Only these** and **All except**.
 
 | Mode           | Meaning                                                                  |
 | -------------- | ------------------------------------------------------------------------ |
@@ -255,7 +256,7 @@ Server paths are relative to `apps/server/src/services/`.
   `ToolService/lib/guardedTools.ts`.
 - Chat asks a person. `/api/tools/execute` with an agent id refuses a call that would ask (403).
 - A hook with no agent runs as a system actor limited to `GHOST_TOOL_ACCESS` (`table`,
-  `thread_send`, `thread_read`, `database_query`).
+  `thread` send and read, `database_query`).
 - Server and UI parse rules with the same code: `packages/shared/utils/toolRules.ts`.
 
 ### MCP servers

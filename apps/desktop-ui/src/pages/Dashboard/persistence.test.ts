@@ -127,99 +127,65 @@ describe('pane ratio persistence repair', () => {
   });
 });
 
-describe('embedding selection persistence migration', () => {
-  it('keeps the restored Embeddings tab and redirects removed subtabs to it', () => {
+describe('Data pane tab persistence', () => {
+  it('restores a Backups pane as the Backups pane', () => {
+    const backups = { kind: 'embeddings', tab: 'backups' };
+    const embeddings = { kind: 'embeddings', tab: 'embeddings' };
+    const layout = {
+      kind: 'leaf',
+      id: 'leaf-1',
+      selection: backups,
+      history: { entries: [embeddings, backups], index: 1 },
+    };
     window.localStorage.setItem(
       LAYOUT_STORAGE_KEY,
-      JSON.stringify({
-        version: LAYOUT_STORAGE_VERSION,
-        activeLeafId: 'leaf-1',
-        layout: {
-          kind: 'leaf',
-          id: 'leaf-1',
-          selection: { kind: 'embeddings', tab: 'storage' },
-          history: {
-            entries: [
-              { kind: 'embeddings', tab: 'embeddings' },
-              { kind: 'embeddings', tab: 'storage' },
-            ],
-            index: 1,
-          },
-        },
-      })
+      JSON.stringify({ version: LAYOUT_STORAGE_VERSION, activeLeafId: 'leaf-1', layout })
     );
 
-    const restored = loadPersistedDashboard();
-
-    expect(restored?.layout).toMatchObject({
-      kind: 'leaf',
-      selection: { kind: 'embeddings', tab: 'embeddings' },
-      history: {
-        entries: [
-          { kind: 'embeddings', tab: 'embeddings' },
-          { kind: 'embeddings', tab: 'embeddings' },
-        ],
-      },
+    expect(loadPersistedDashboard()).toEqual({
+      version: LAYOUT_STORAGE_VERSION,
+      activeLeafId: 'leaf-1',
+      layout,
     });
   });
 });
 
-describe('workspace selection persistence migration', () => {
-  it('converts a v3 image wrapper to the current image selection', () => {
+describe('snapshots that cannot be restored', () => {
+  const leaf = {
+    kind: 'leaf',
+    id: 'leaf-1',
+    selection: { kind: 'calendar' },
+    history: { entries: [{ kind: 'calendar' }], index: 0 },
+  };
+
+  it.each([2, 3])('discards a version %i snapshot', (version) => {
     window.localStorage.setItem(
       LAYOUT_STORAGE_KEY,
-      JSON.stringify({
-        version: 3,
-        activeLeafId: 'leaf-1',
-        layout: {
-          kind: 'leaf',
-          id: 'leaf-1',
-          selection: {
-            kind: 'library',
-            node: {
-              kind: 'image',
-              id: 'image-1',
-              name: 'Diagram',
-            },
-          },
-          history: {
-            entries: [
-              {
-                kind: 'library',
-                node: {
-                  kind: 'image',
-                  id: 'image-1',
-                  name: 'Diagram',
-                },
-              },
-            ],
-            index: 0,
-          },
-        },
-      })
+      JSON.stringify({ version, activeLeafId: 'leaf-1', layout: leaf })
     );
 
-    const restored = loadPersistedDashboard();
+    expect(loadPersistedDashboard()).toBeNull();
+  });
 
-    expect(restored).toMatchObject({
-      version: LAYOUT_STORAGE_VERSION,
-      layout: {
-        kind: 'leaf',
-        selection: {
-          kind: 'image',
-          image_id: 'image-1',
-          node: { kind: 'image', id: 'image-1', name: 'Diagram' },
-        },
-        history: {
-          entries: [
-            {
-              kind: 'image',
-              image_id: 'image-1',
-            },
-          ],
-        },
+  it.each([
+    ['a leaf without history', { kind: 'leaf', id: 'leaf-1', selection: null }],
+    [
+      'a split holding something that is not a pane',
+      {
+        kind: 'split',
+        id: 'split-1',
+        direction: 'horizontal',
+        ratios: [50, 50],
+        children: [leaf, null],
       },
-    });
+    ],
+  ])('discards a current-version snapshot with %s', (_name, layout) => {
+    window.localStorage.setItem(
+      LAYOUT_STORAGE_KEY,
+      JSON.stringify({ version: LAYOUT_STORAGE_VERSION, activeLeafId: 'leaf-1', layout })
+    );
+
+    expect(loadPersistedDashboard()).toBeNull();
   });
 });
 
@@ -271,31 +237,6 @@ describe('thread selections restore without container repair', () => {
     // Nothing was repaired, so nothing is written back on load.
     expect(setItem).not.toHaveBeenCalled();
   });
-
-  it('migrates a pre-v4 wrapped thread selection to an id-based thread pane', () => {
-    window.localStorage.setItem(
-      LAYOUT_STORAGE_KEY,
-      JSON.stringify({
-        version: 3,
-        activeLeafId: 'leaf-1',
-        layout: {
-          kind: 'leaf',
-          id: 'leaf-1',
-          selection: { kind: 'library', node: staleNode },
-          history: { entries: [{ kind: 'library', node: staleNode }], index: 0 },
-        },
-      })
-    );
-
-    expect(loadPersistedDashboard()).toMatchObject({
-      version: LAYOUT_STORAGE_VERSION,
-      layout: {
-        kind: 'leaf',
-        selection: { kind: 'thread', thread_id: THREAD_ID, node: staleNode },
-        history: { entries: [{ kind: 'thread', thread_id: THREAD_ID }], index: 0 },
-      },
-    });
-  });
 });
 
 describe('saved MCP singleton panes', () => {
@@ -327,38 +268,8 @@ describe('saved MCP singleton panes', () => {
   });
 });
 
-describe('saved Board and prototypes panes', () => {
-  it('drops a saved discussion pane and its history, since there is no Board', () => {
-    window.localStorage.setItem(
-      LAYOUT_STORAGE_KEY,
-      JSON.stringify({
-        version: LAYOUT_STORAGE_VERSION,
-        activeLeafId: 'leaf-1',
-        layout: {
-          kind: 'leaf',
-          id: 'leaf-1',
-          selection: { kind: 'board', board_id: 'discussion-1', post_id: 'post-1' },
-          history: {
-            entries: [
-              { kind: 'board', board_id: null },
-              { kind: 'board', board_id: 'discussion-1' },
-            ],
-            index: 1,
-          },
-        },
-      })
-    );
-
-    expect(loadPersistedDashboard()).toMatchObject({
-      layout: {
-        kind: 'leaf',
-        selection: null,
-        history: { entries: [], index: -1 },
-      },
-    });
-  });
-
-  it('keeps the surviving history entries when the rest are Board or prototypes panes', () => {
+describe('saved panes with unsupported kinds', () => {
+  it('keeps the surviving history entries when other panes are unsupported', () => {
     window.localStorage.setItem(
       LAYOUT_STORAGE_KEY,
       JSON.stringify({
@@ -369,12 +280,8 @@ describe('saved Board and prototypes panes', () => {
           id: 'leaf-1',
           selection: { kind: 'calendar' },
           history: {
-            entries: [
-              { kind: 'board', board_id: null },
-              { kind: 'prototypes' },
-              { kind: 'calendar' },
-            ],
-            index: 2,
+            entries: [{ kind: 'unknown-pane' }, { kind: 'calendar' }],
+            index: 1,
           },
         },
       })
@@ -389,7 +296,7 @@ describe('saved Board and prototypes panes', () => {
     });
   });
 
-  it('drops a saved repeat-prototypes pane now that quotas are gone', () => {
+  it('drops an unknown pane from the selection and history', () => {
     window.localStorage.setItem(
       LAYOUT_STORAGE_KEY,
       JSON.stringify({
@@ -398,8 +305,8 @@ describe('saved Board and prototypes panes', () => {
         layout: {
           kind: 'leaf',
           id: 'leaf-1',
-          selection: { kind: 'prototypes' },
-          history: { entries: [{ kind: 'prototypes' }], index: 0 },
+          selection: { kind: 'unknown-pane' },
+          history: { entries: [{ kind: 'unknown-pane' }], index: 0 },
         },
       })
     );

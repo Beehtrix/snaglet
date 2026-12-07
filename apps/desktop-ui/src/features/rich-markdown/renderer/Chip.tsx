@@ -1,3 +1,4 @@
+import { fileChipPath } from '@desktop/utils/oneOffFile';
 import {
   useState,
   type DragEvent as ReactDragEvent,
@@ -14,7 +15,6 @@ import {
   setChipDragPayload,
   fallbackTitleForKind,
   isChipKind,
-  isRetiredKind,
   nodeToChipMarkdown,
   parseEntryChipId,
 } from '@desktop/utils/nodeChip';
@@ -37,6 +37,7 @@ import { useChipCopy } from './useChipCopy';
 import { useWorkspaceAncestors } from './useWorkspaceAncestors';
 
 interface ChipProps {
+  chipKey?: string;
   /** Lowercased node kind ('doc', 'thread', 'memory', etc.). */
   kind: string;
   /** Bare node id (scheme/prefix stripped if applicable). */
@@ -47,8 +48,7 @@ interface ChipProps {
   title: ReactNode;
   /** Partial-doc link: the lines or heading section this chip points at. */
   anchor?: DocAnchor;
-  /** True when the source used the `![]()` form. Only meaningful for
-   *  doc/page kinds; ignored otherwise. */
+  /** True when the source used the `![]()` form. Only meaningful for docs. */
   include?: boolean;
   /** Render the link/include toggle, for a host that owns the markdown.
    *  Default false: read-only surfaces (chat messages, previews) show none. */
@@ -74,13 +74,9 @@ interface ChipProps {
  * kinds the modal can't render.
  */
 function toWikiKind(kind: string): WikiNodeKind | null {
-  // Workspace nodes use `doc`; markdown links and the preview modal use the
-  // `page` scheme.
-  if (kind === 'doc') return 'page';
   const allowed: WikiNodeKind[] = [
-    'page',
+    'doc',
     'container',
-    'library_node',
     'thread',
     'thread_summary',
     'message',
@@ -100,6 +96,7 @@ function toWikiKind(kind: string): WikiNodeKind | null {
  * and shift-clicks bubble to the host surface, which owns the markdown.
  */
 export const Chip: FC<ChipProps> = ({
+  chipKey,
   kind,
   nodeId,
   href,
@@ -123,6 +120,9 @@ export const Chip: FC<ChipProps> = ({
   const liveEntry = useLiveEntryName(entry ? nodeId : null, knownEntryName);
   const ancestors = useWorkspaceAncestors(kind === 'model' || isTable || entry ? null : nodeId);
   const path = ancestors && ancestors.length > 0 ? ancestors.join(' / ') : '';
+  // Keep the clicked path, not live markdown props: a streamed edit while the
+  // modal is open must not start a preview of a different file.
+  const [clickedFile, setClickedFile] = useState<{ path: string; chipKey?: string } | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const { copied, copy } = useChipCopy();
   const nav = useDashboardNavigation();
@@ -132,15 +132,10 @@ export const Chip: FC<ChipProps> = ({
   // An archived table keeps its name and opens its (archived) pane.
   const liveTable = useLiveTableName(isTable ? nodeId : null);
   const tableUnavailable = isTable && liveTable.unavailable;
-  // A retired kind (`sketch-…`, `post-…`) has no row to open: it keeps its
-  // label and renders as unavailable.
-  const retired = isRetiredKind(kind);
-  const itemUnavailable = availability === 'unavailable' || retired;
+  const itemUnavailable = availability === 'unavailable';
   const itemArchived = availability === 'archived';
   const unavailable = tableUnavailable || liveEntry.unavailable || itemUnavailable;
   const entryName = liveEntry.name ?? (typeof title === 'string' ? title : '');
-  // A chip written with no label (`![](sketch-…)`, `[](doc-…)`) shows the
-  // kind's default title instead of an empty pill.
   const titleIsBlank = title == null || (typeof title === 'string' && title.trim() === '');
   // The link label as written, so a copied chip pastes back with it whole
   // (the shown title may drop a trailing range, see chipTitleWithoutRange).
@@ -170,7 +165,7 @@ export const Chip: FC<ChipProps> = ({
       ? `${baseClasses} md-chip-archived`
       : baseClasses;
   const stateTitle = itemUnavailable
-    ? `This ${retired ? kind : itemNoun} no longer exists`
+    ? `This ${itemNoun} no longer exists`
     : itemArchived
       ? `This ${itemNoun} is archived`
       : unavailable
@@ -181,7 +176,7 @@ export const Chip: FC<ChipProps> = ({
   const canDrag = draggable && !unavailable && !itemArchived;
 
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    // Chip hrefs (`doc-…`, `page:uuid`) aren't real URLs; never navigate.
+    // Chip hrefs (`doc-…`, `doc:uuid`) aren't real URLs; never navigate.
     e.preventDefault();
     // Remove button. Stop propagation so the host's toggle handler doesn't
     // also fire.
@@ -190,14 +185,15 @@ export const Chip: FC<ChipProps> = ({
       if (onRemove) onRemove(href);
       return;
     }
-    // Copy button: copies the reference in its link or include form, so a
-    // paste recreates the same chip.
+    // Files copy their native path; workspace references retain their chip syntax.
     if ((e.target as Element).closest?.('.md-chip-copy')) {
       e.stopPropagation();
       void copy(
-        entry
-          ? nodeToChipMarkdown({ kind: 'entry', id: nodeId, title: entryName })
-          : `${isInclude ? '!' : ''}${href}`
+        kind === 'file'
+          ? fileChipPath(nodeId)
+          : entry
+            ? nodeToChipMarkdown({ kind: 'entry', id: nodeId, title: entryName })
+            : `${isInclude ? '!' : ''}${href}`
       );
       return;
     }
@@ -227,7 +223,11 @@ export const Chip: FC<ChipProps> = ({
     }
     // File and folder chips hold an absolute path, not a node id, so they
     // open the path-based File/FolderPreviewModal instead of the wiki modal.
-    if (kind === 'file' || kind === 'folder') {
+    if (kind === 'file') {
+      setClickedFile({ path: nodeId, chipKey });
+      return;
+    }
+    if (kind === 'folder') {
       setShowPreview(true);
       return;
     }
@@ -318,8 +318,8 @@ export const Chip: FC<ChipProps> = ({
             className="md-chip-copy"
             role="button"
             tabIndex={-1}
-            aria-label={copied ? 'Copied' : 'Copy link'}
-            title={copied ? 'Copied!' : 'Copy reference'}
+            aria-label={copied ? 'Copied' : kind === 'file' ? 'Copy path' : 'Copy link'}
+            title={copied ? 'Copied!' : kind === 'file' ? 'Copy path' : 'Copy reference'}
             data-copied={copied ? 'true' : undefined}
           >
             {copied ? '✓' : '⧉'}
@@ -337,8 +337,8 @@ export const Chip: FC<ChipProps> = ({
           )}
         </span>
       </a>
-      {showPreview && kind === 'file' && (
-        <FilePreviewModal path={nodeId} onClose={() => setShowPreview(false)} />
+      {clickedFile && kind === 'file' && (
+        <FilePreviewModal {...clickedFile} onClose={() => setClickedFile(null)} />
       )}
       {showPreview && kind === 'folder' && (
         <FolderPreviewModal path={nodeId} onClose={() => setShowPreview(false)} />

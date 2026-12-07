@@ -75,6 +75,14 @@ function relayScript(lines: string[], mention: string) {
   return lines.map((line) => ({ reply: `${line} @${mention} your move.` }));
 }
 
+/** Distinct replies with no mention and no pass, for all-mode fan-out storms. */
+function chatterScript(lines: string[], firstDelayMs?: number) {
+  return lines.map((line, index) => ({
+    reply: line,
+    ...(index === 0 && firstDelayMs ? { delayMs: firstDelayMs } : {}),
+  }));
+}
+
 describe('wave characterization — current behavior', () => {
   it('(a3) an absurd maxWaves override is not clamped — the per-agent dispatch ceiling is the backstop', async () => {
     // There is no server wave ceiling: `maxWaves` is deliberately not a
@@ -209,8 +217,8 @@ describe('wave characterization — current behavior', () => {
       dispatchMode: 'all',
       maxAgentDispatches: 2,
       agents: [
-        { key: 'alpha', script: [{ reply: 'Alpha take.' }] },
-        { key: 'beta', script: [{ reply: 'Beta take.', delayMs: 150 }] },
+        { key: 'alpha', script: chatterScript(RELAY_LINES) },
+        { key: 'beta', script: chatterScript([...RELAY_LINES].reverse(), 150) },
       ],
     });
 
@@ -236,9 +244,39 @@ describe('wave characterization — current behavior', () => {
     // (wave 1); the "waves" never advanced while the ping-pong ran.
     const continuing = scenario.events.filter((e) => e.type === 'socket:agent:continuing');
     expect(continuing).toHaveLength(0);
-    // The literal [PASS] rows persisted (round-0 pass tokens are inert).
+  });
+
+  it('(d1) a re-woken agent that replies [PASS] in the first wave ends the all-mode conversation', async () => {
+    // Beta's reply wakes alpha a second time inside wave 1 and alpha's script
+    // is out of turns, so it answers a bare [PASS]. That pass is not posted,
+    // so it wakes no one and the two agents do not trade [PASS] messages.
+    scenario = await createScenario({
+      prefix: 'wavepass',
+      dispatchMode: 'all',
+      agents: [
+        { key: 'alpha', script: [{ reply: 'Alpha take.' }] },
+        { key: 'beta', script: [{ reply: 'Beta take.', delayMs: 150 }] },
+      ],
+    });
+
+    const result = await scenario.send('Everyone, thoughts?');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.reason).toBe('completed');
+    expect(result.stopReason).toBe('all-passed');
+    expect(scenario.callsFor('alpha')).toHaveLength(2);
+    expect(scenario.callsFor('beta')).toHaveLength(1);
     const rows = await scenario.assistantMessages();
-    expect(rows.some((m) => m.content === '[PASS]')).toBe(true);
+    expect(rows.map((m) => m.content).sort()).toEqual(['Alpha take.', 'Beta take.']);
+    const alphaDone = doneFrames(scenario, scenario.ids.alpha!);
+    expect(alphaDone).toHaveLength(2);
+    expect(alphaDone[1]!.payload['passed']).toBe(true);
+    const ended = scenario.conversationEndedEvents();
+    expect(ended).toHaveLength(1);
+    expect(ended[0]!.payload['stop_reason']).toBe('all-passed');
+    // The whole exchange stayed in wave 1.
+    expect(scenario.events.filter((e) => e.type === 'socket:agent:continuing')).toHaveLength(0);
   });
 
   it('(d2) a default thread (absent max_agent_dispatches) gets the settings ceiling, bounding the all-mode ping-pong', async () => {
@@ -253,8 +291,8 @@ describe('wave characterization — current behavior', () => {
       prefix: 'wavehole',
       dispatchMode: 'all',
       agents: [
-        { key: 'alpha', script: [{ reply: 'Alpha take.' }] },
-        { key: 'beta', script: [{ reply: 'Beta take.', delayMs: 150 }] },
+        { key: 'alpha', script: chatterScript(RELAY_LINES) },
+        { key: 'beta', script: chatterScript([...RELAY_LINES].reverse(), 150) },
       ],
     });
 

@@ -54,7 +54,7 @@ function defaultNameFor(kind: CreatableKind): string {
 /** The error surfaced when a thread was created but some agents did not join it. */
 function missingAgentsMessage(failedAgentIds: string[]): string {
   const count = failedAgentIds.length;
-  return `Thread created without ${count} agent${count === 1 ? '' : 's'} — add them from the thread's Agents tab`;
+  return `Thread created without ${count} agent${count === 1 ? '' : 's'} — add them with + above the thread's composer`;
 }
 
 const CreateMenu: FC<CreateMenuProps> = ({

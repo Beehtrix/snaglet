@@ -9,7 +9,7 @@
 // + content hash, see `drop_path_recovery.rs`). Without Tauri it always
 // resolves to `not_found`.
 import { isTauriEnv } from '../tauriEnv';
-import { computeSha256Hex } from './sha256';
+import { SAMPLE_BYTES, computeSha256Hex } from './sha256';
 
 type DropPathResolution =
   | { status: 'unique'; path: string }
@@ -49,6 +49,7 @@ export async function resolveDroppedFilePath(
       name: file.name,
       size: file.size,
       contentHash,
+      sampleBytes: SAMPLE_BYTES,
       isDirectory,
     });
   } catch {

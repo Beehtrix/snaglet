@@ -1,0 +1,125 @@
+@use '../../../../../styles/abstracts' as *;
+
+$dot-size: 11px;
+$rail: 24px;
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 12px;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.error {
+  color: var(--color-error);
+}
+
+.timeline {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 12px 4px;
+  list-style: none;
+  overflow-y: auto;
+  @include layout-scrollbar-thin;
+}
+
+.entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 0 4px 14px $rail;
+
+  // The line runs from this dot to the next entry's.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 4px + $dot-size;
+    bottom: -4px;
+    left: ($dot-size - 1px) * 0.5;
+    border-left: 1px dotted var(--color-border-strong);
+  }
+
+  &:last-child::before {
+    content: none;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 0;
+    box-sizing: border-box;
+    width: $dot-size;
+    height: $dot-size;
+    border: 2px solid var(--color-primary);
+    border-radius: 50%;
+    background: var(--color-foreground);
+  }
+
+  &[data-current]::after {
+    background: var(--color-primary);
+  }
+
+  &[data-focused] {
+    animation: focusedEntry 1600ms ease-out;
+  }
+}
+
+@keyframes focusedEntry {
+  from {
+    background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+  }
+
+  to {
+    background: transparent;
+  }
+}
+
+.when {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.meta {
+  font-size: var(--text-2xs);
+  letter-spacing: var(--letter-spacing-wide);
+  color: var(--color-text-muted);
+}
+
+.preview {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+// The attribute outranks Modal's own 520px cap whatever the stylesheet order.
+.fullPanel[role='dialog'] {
+  max-width: 680px;
+}
+
+.fullText {
+  margin: 0;
+  max-width: 68ch;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

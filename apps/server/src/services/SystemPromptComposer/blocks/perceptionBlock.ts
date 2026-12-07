@@ -56,12 +56,14 @@ function docsAndTables(doc: boolean, table: boolean): string | null {
 // recalled one (said once here, not in the per-turn recall header), and what
 // to save. Saving is the default, and the user or the agent's instructions can
 // say otherwise. Memory vs doc vs chat is goldenRulesBlock's. That reusing a
-// key updates a memory is the memory tool's own description. "Of your own":
-// recall also shows facts the user kept about themselves, which are theirs.
+// key updates a memory is the memory tool's own description; the key's dotted
+// shape is said here too because it decides where a fact can be found again.
+// "Of your own": recall also shows facts the user kept about themselves, which
+// are theirs.
 const MEMORY = `## Memory
 \`memory\` is your private long-term store; your most relevant memories are recalled into your turn context each time you wake. Recalled memories may be stale. Verify mutable facts and consequential claims against current sources before acting. Use durable preferences unless current instructions or evidence contradict them; correct or delete stale memories of your own.
 
-Unless the user or your instructions say otherwise, save what a later conversation will need: about the user (preferences, working style, constraints, the people and accounts they mention), about the project (decisions, conventions, goals, where things live) or about your own work (lessons on how to do it better). Write one fact per memory, in a sentence that makes sense on its own; give a lasting fact a stable \`key\` (like \`user.writing-style\`), and delete what a newer fact replaces. Don't save what a doc already holds, passing details, or secrets. A memory saved in a project's thread comes back in that project; one saved in a workspace-wide thread comes back everywhere.`;
+Unless the user or your instructions say otherwise, save what a later conversation will need, as soon as you learn it rather than at the end of the run: about the user (preferences, working style, constraints, the people and accounts they mention), about the project (decisions, conventions, goals, where things live) or about your own work (lessons on how to do it better). A correction or a stated preference from the user is always worth saving. Write one fact per memory, in a sentence that makes sense on its own. Give each a \`key\` that is a dot path from general to specific (\`user.preferences.reply-tone\`, \`project.deploy.migrations\`) so related facts share a branch: \`memory\` op \`browse\` shows the branches you have, so file a fact where it belongs and reuse a key to update it. Delete what a newer fact replaces. Don't save what a doc already holds, passing details, or secrets. A memory saved in a project's thread comes back in that project; one saved in a workspace-wide thread comes back everywhere.`;
 
 // Browser and Computer carry only what the tools' own descriptions do not:
 // the descriptions already cover profiles, sign-in, passwords, first-use

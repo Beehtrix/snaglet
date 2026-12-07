@@ -31,9 +31,13 @@ const stubs = await vi.hoisted(async () => {
   /** A stand-in view that remembers which item it was first mounted for. */
   const stubView =
     (label: string) =>
-    ({ node }: { node: { id: string } }) => {
+    ({ node, propertiesRequestId }: { node: { id: string }; propertiesRequestId?: number }) => {
       const [mountedFor] = useState(node.id);
-      return createElement('div', null, `${label} ${node.id} (mounted for ${mountedFor})`);
+      return createElement(
+        'div',
+        { 'data-properties-request': propertiesRequestId },
+        `${label} ${node.id} (mounted for ${mountedFor})`
+      );
     };
   /** A stand-in table draft that shows the scope it was given. */
   const draftView = ({ draftId, projectId }: { draftId: string; projectId?: string | null }) =>
@@ -60,7 +64,13 @@ vi.mock('./ImageView', () => ({ ImageView: stubs.stubView('image') }));
 vi.mock('./ContainerView', () => {
   const View = stubs.stubView('container');
   return {
-    ContainerView: ({ container }: { container: { id: string } }) => View({ node: container }),
+    ContainerView: ({
+      container,
+      propertiesRequestId,
+    }: {
+      container: { id: string };
+      propertiesRequestId?: number;
+    }) => View({ node: container, propertiesRequestId }),
   };
 });
 vi.mock('./AgentView', async () => {
@@ -231,6 +241,40 @@ describe('DetailRouter per-item view keys', () => {
     view.rerender(<DetailRouter selection={select('item-b')} />);
     expect(screen.getByText(`${label} item-b (mounted for item-b)`)).toBeInTheDocument();
   });
+});
+
+it('passes project settings requests into an already mounted container pane', () => {
+  const project = containerNode('container-1111111111111-aaaaaaaaa');
+  const view = render(
+    <DetailRouter
+      selection={{
+        kind: 'container',
+        container_id: project.id,
+        node: project,
+        focusTab: 'properties',
+        focusRequestId: 1,
+      }}
+    />
+  );
+  expect(screen.getByText(`container ${project.id} (mounted for ${project.id})`)).toHaveAttribute(
+    'data-properties-request',
+    '1'
+  );
+  view.rerender(
+    <DetailRouter
+      selection={{
+        kind: 'container',
+        container_id: project.id,
+        node: project,
+        focusTab: 'properties',
+        focusRequestId: 2,
+      }}
+    />
+  );
+  expect(screen.getByText(`container ${project.id} (mounted for ${project.id})`)).toHaveAttribute(
+    'data-properties-request',
+    '2'
+  );
 });
 
 describe('DetailRouter table draft', () => {

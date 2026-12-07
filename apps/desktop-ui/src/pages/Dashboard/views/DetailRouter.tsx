@@ -249,6 +249,9 @@ const DetailRouter: FC<DetailRouterProps> = ({ selection, onReplaceSelection, on
         <ContainerView
           key={selection.node.id}
           container={selection.node}
+          propertiesRequestId={
+            selection.focusTab === 'properties' ? selection.focusRequestId : undefined
+          }
           onOpenNode={(node) => onReplaceSelection?.(selectionFromWorkspaceNode(node))}
         />
       );
@@ -262,11 +265,6 @@ const DetailRouter: FC<DetailRouterProps> = ({ selection, onReplaceSelection, on
     }
     return unresolved(selection.doc_id);
   }
-
-  // There is no Sketch view. A stray `sketch-…` id (restored layout or a
-  // stale chip) resolves to the generic unresolved-item pane, which reports
-  // it archived or gone.
-  if (selection.kind === 'sketch') return unresolved(selection.sketch_id);
 
   // The Calendar pane is a singleton. Its selection carries the view (zoom and
   // day) so the pane's back / forward arrows step through the views visited.

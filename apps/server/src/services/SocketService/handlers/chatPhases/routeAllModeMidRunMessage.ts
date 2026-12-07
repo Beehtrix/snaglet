@@ -10,9 +10,11 @@ export interface RouteAllModeMidRunMessageInput {
   targetAgentIds?: readonly string[];
   runningAgents: Set<string>;
   agentDispatchCount: Map<string, number>;
+  agentSoftThresholdNotified: Set<string>;
   dispatchSet: Set<string>;
   passedAgents: Set<string>;
   wokenByMention: Set<string>;
+  softDispatchThreshold: number;
   hardDispatchCeiling: number;
   effectiveParallelDispatch: boolean;
   content: string;
@@ -111,6 +113,9 @@ export function routeAllModeMidRunMessage(
     input.dispatchSet.add(participantId);
     input.passedAgents.delete(participantId);
     input.wokenByMention.add(participantId);
+    if (dispatches >= input.softDispatchThreshold) {
+      input.agentSoftThresholdNotified.add(participantId);
+    }
     wokenAgentIds.push(participantId);
 
     if (input.effectiveParallelDispatch) {

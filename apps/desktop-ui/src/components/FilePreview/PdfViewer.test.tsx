@@ -94,13 +94,16 @@ describe('PdfViewer', () => {
     });
   });
 
-  it('shows an error when the raw fetch fails', async () => {
-    mockFetch.mockResolvedValue({ ok: false, status: 404, statusText: 'Not Found' });
+  it.each([
+    [404, 'This file is unavailable.'],
+    [413, 'This file is too large to preview.'],
+  ])('explains a %i PDF read failure in plain language', async (status, message) => {
+    mockFetch.mockResolvedValue({ ok: false, status, statusText: 'HTTP error' });
 
     render(<PdfViewer source={{ kind: 'id', fileId: 'missing' }} />);
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Could not load PDF');
+      expect(screen.getByRole('alert')).toHaveTextContent(`Could not load PDF: ${message}`);
     });
   });
 

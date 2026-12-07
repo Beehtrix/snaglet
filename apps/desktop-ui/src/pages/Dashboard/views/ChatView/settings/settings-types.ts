@@ -1,9 +1,3 @@
-/**
- * Shared local types used by ChatSettings sub-components.
- *
- * Extracted so AgentsSection, AgentDetail, and the parent ChatSettings
- * can all import a single canonical definition without circular deps.
- */
 import type { SnagletAgent } from '@snaglet/shared/types';
 import type { ThreadParticipant } from '@desktop/utils/api';
 
