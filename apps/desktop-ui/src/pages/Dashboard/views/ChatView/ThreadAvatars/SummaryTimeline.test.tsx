@@ -155,7 +155,8 @@ describe('SummaryTimeline', () => {
     expect(linked).toHaveAttribute('data-focused');
     expect(newest).not.toHaveAttribute('data-focused');
     const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    // The scroll runs in an effect after the list paints.
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
     expect(scrollIntoView.mock.instances[0]).toBe(linked);
     expect(modal()).toBeNull();
   });
