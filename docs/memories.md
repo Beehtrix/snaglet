@@ -6,7 +6,8 @@ which teammates can't read. Knowledge to share belongs in a doc.
 ## Using it
 
 - On every wake, Snaglet hands the agent up to five memories that match the incoming message.
-- Facts about you that an agent picks up at compaction are saved straight away. Patty looks for useful
+- Facts about you that an agent picks up at compaction are saved straight away, in any thread where
+  you are the only person who has written. Patty looks for useful
   facts about how you work in any conversation, not just onboarding. If she spots a connection you
   haven’t confirmed, she should check with you before treating it as fact.
 - Agent page → **Memories** lists every memory the agent holds, newest first, with its thread.
@@ -60,6 +61,12 @@ Paths are relative to `apps/server/src/services/` unless they start with `apps/`
 - After a summary or fold, a second utility-model call reads the same span and saves at most three
   memories (`summary/memoryExtraction.ts`). Facts about the person are saved for that person,
   marked **About you**, with no approval step.
+- The person is the thread's human (`summary/threadHuman.ts`): its one human participant, or, in
+  a thread with no human participant row (any thread made in the app), the one user who wrote its
+  user messages. Automation prompts and event rows don't count as anyone's writing. Two users, a
+  message from an external client or an unmatched `from` label, or no human message at all means
+  there is no single human: facts about a person are dropped with a log line, and recall and
+  `search` return only the agent's own memories.
 - Keys are dotted paths from general to specific, kebab-case inside a segment
   (`user.preferences.reply-tone`), at any depth; the `memory` tool and extraction share the rule
   in `memoryKey.ts`. An extracted key with no dot gets its kind as the first segment. Saves upsert

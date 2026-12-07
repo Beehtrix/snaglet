@@ -6,7 +6,7 @@
  * every memory branch matches nothing (the SQL params are null).
  */
 
-import { resolveProposalMemberId } from '@server/services/summary/threadHuman';
+import { resolveThreadHumanMemberId } from '@server/services/summary/threadHuman';
 
 export interface MemorySearchScope {
   agentId: string;
@@ -43,7 +43,7 @@ export async function resolveMemorySearchScope(
   const agentId = context?.agentId;
   if (!agentId) return null;
   const memberId = context?.threadId
-    ? await resolveProposalMemberId(context.threadId).catch(() => null)
+    ? await resolveThreadHumanMemberId(context.threadId).catch(() => null)
     : null;
   return { agentId, memberId };
 }

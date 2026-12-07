@@ -40,7 +40,7 @@ jest.mock('@snaglet/db/tables/messages', () => ({
   },
 }));
 jest.mock('@server/services/summary/threadHuman', () => ({
-  resolveProposalMemberId: (...args: unknown[]) => resolveMemberId(...(args as [string])),
+  resolveThreadHumanMemberId: (...args: unknown[]) => resolveMemberId(...(args as [string])),
   resolveMemberName: (...args: unknown[]) => resolveMemberName(...(args as [string])),
 }));
 jest.mock('@server/services/summary/memoryRecallScope', () => ({
