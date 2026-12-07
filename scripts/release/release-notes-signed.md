@@ -5,6 +5,10 @@ Mac can run this (macOS 14 is a free update).
 
 Download **`Snaglet-{{VERSION}}-macos-arm64.dmg`** from the Assets below.
 
+## What's new
+
+{{WHATS_NEW}}
+
 ## Install
 
 1. Open the DMG and drag **Snaglet** onto the **Applications** folder.

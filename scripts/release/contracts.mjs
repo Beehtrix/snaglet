@@ -14,6 +14,20 @@ export function assertReleaseVersion(tag, sourceVersion, bundleVersion) {
   }
 }
 
+/**
+ * The body of one version's section in CHANGELOG.md, without its heading.
+ * Throws when the version has no section or the section is empty, so a release
+ * never ships notes with nothing under "What's new".
+ */
+export function changelogSection(changelog, version) {
+  const wanted = version.replace(/^v/, '');
+  const sections = changelog.split(/^## /m).slice(1);
+  const section = sections.find((text) => text.startsWith(`[${wanted}]`));
+  const body = section?.slice(section.indexOf('\n') + 1).trim();
+  if (!body) throw new Error(`CHANGELOG.md has no entries under [${wanted}]`);
+  return body;
+}
+
 const PLACEHOLDER = /\{\{([A-Z][A-Z0-9_]*)\}\}/g;
 
 /**

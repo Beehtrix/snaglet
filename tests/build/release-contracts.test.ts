@@ -9,6 +9,7 @@ import {
   assertAppEntitlements,
   assertReleaseNativeHelpers,
   assertReleaseVersion,
+  changelogSection,
   renderReleaseNotes,
   verifyAppEntitlements,
 } from '../../scripts/release/contracts.mjs';
@@ -77,11 +78,27 @@ test('both release-notes templates render with the values ship-desktop supplies'
     SOURCE_REPOSITORY: 'owner/source',
     COMMIT_SHORT: 'abcdef012',
     COMMIT: 'abcdef0123456789',
+    WHATS_NEW: '- A change.',
   };
   for (const name of ['release-notes.md', 'release-notes-signed.md']) {
     const notes = renderReleaseNotes(readFileSync(`scripts/release/${name}`, 'utf8'), values);
     assert.match(notes, /https:\/\/github\.com\/owner\/source\/commit\/abcdef0123456789/, name);
+    assert.match(notes, /## What's new\n\n- A change\.\n\n## Install/, name);
   }
+});
+
+test("changelogSection returns one version's entries, and refuses a missing or empty one", () => {
+  const changelog =
+    '# Changelog\n\n## [Unreleased]\n\n## [1.2.3] - 2026-01-02\n\n### Added\n\n- New.\n\n## [1.2.2]\n\n- Old.\n';
+  assert.equal(changelogSection(changelog, 'v1.2.3'), '### Added\n\n- New.');
+  assert.equal(changelogSection(changelog, '1.2.2'), '- Old.');
+  assert.throws(() => changelogSection(changelog, 'v9.9.9'), /no entries under \[9\.9\.9\]/);
+  assert.throws(() => changelogSection(changelog, 'Unreleased'), /no entries under \[Unreleased\]/);
+});
+
+test('CHANGELOG.md has entries for the version in package.json', () => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+  assert.ok(changelogSection(readFileSync('CHANGELOG.md', 'utf8'), version).length > 0);
 });
 
 test('release.json names the repository as owner/repo', () => {
