@@ -1,22 +1,28 @@
 /**
- * The human of a thread: whose facts an agent may propose there, and whose
- * kept facts recall and search may surface there. Kept apart from
- * memoryExtraction so recall and search can use it without pulling in the
- * extraction pipeline.
+ * The human of a thread: whose facts an agent may save there, and whose kept
+ * facts recall and search may surface there. Kept apart from memoryExtraction
+ * so recall and search can use it without pulling in the extraction pipeline.
  */
 
 import { Members } from '@snaglet/db/tables/members';
+import { Messages } from '@snaglet/db/tables/messages';
 import { ThreadParticipants } from '@snaglet/db/tables/thread_participants';
 import { Users } from '@snaglet/db/tables/users';
 
 /**
- * The member id of the thread's single human participant. Zero or several
- * humans is ambiguous, so the answer is null rather than a guess.
+ * The member id of the thread's single human: its one human participant, or,
+ * when it has none (a thread made in the app), the one person who wrote its
+ * user messages. Nobody or several people is ambiguous, so the answer is null
+ * rather than a guess.
  */
-export async function resolveProposalMemberId(threadId: string): Promise<string | null> {
+export async function resolveThreadHumanMemberId(threadId: string): Promise<string | null> {
   const participants = await ThreadParticipants.listByThread(threadId);
   const humans = participants.filter((participant) => participant.kind === 'user');
-  return humans.length === 1 ? (humans[0]?.memberId ?? null) : null;
+  if (humans.length > 0) return humans.length === 1 ? (humans[0]?.memberId ?? null) : null;
+  const userId = await Messages.findSoleHumanAuthorId(threadId);
+  if (!userId) return null;
+  const member = (await Members.findByUser(userId)) ?? (await Members.ensureForUser(userId));
+  return member.id;
 }
 
 /** A member's display name (the user's name), or null when there is none to give. */

@@ -605,6 +605,32 @@ class MessageModelClass extends Model<MessageRow, MessageInsert, MessageUpdate> 
   }
 
   /**
+   * The user id of the one person who wrote the thread's user messages, or
+   * null when nobody did or the author is unclear: two different users, or a
+   * message from an external sender (a client key or an unresolved `from`
+   * label, both stored under the local user). Automation prompts and event
+   * rows are not anyone's writing and are skipped.
+   */
+  async findSoleHumanAuthorId(threadId: string): Promise<string | null> {
+    const row = await this.queryOne<{ userId: string | null }>(
+      `SELECT MIN(user_id) AS user_id
+         FROM ${this.qualifiedTable}
+        WHERE thread_id = $1
+          AND role = 'user'
+          AND message_type = 'message'
+          AND user_id IS NOT NULL
+          AND NOT (COALESCE(metadata, '{}'::jsonb) ? 'automation')
+       HAVING COUNT(DISTINCT user_id) = 1
+          AND NOT bool_or(
+                external_sender IS NOT NULL
+                OR COALESCE(metadata, '{}'::jsonb) ? 'externalSender'
+              )`,
+      [threadId]
+    );
+    return row?.userId ?? null;
+  }
+
+  /**
    * Insert an author-less `thread_event` row: role='user', no user_id and no
    * agent_id, message_type='thread_event'. This is machine narration of
    * thread-variable state (roster/dispatch-mode changes, the turn-zero line),

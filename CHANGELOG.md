@@ -56,6 +56,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Facts about you that an agent picks up at compaction are saved, recalled and searchable in
+  threads created in the app. They were dropped unless the thread listed you as a participant.
 - A stale desktop lock file whose PID belongs to an unrelated process no longer blocks launch.
 - Failed voice downloads keep their error message and Retry button visible.
 - File preview errors explain unavailable, inaccessible and oversized files, and failed clipboard copies show a message.
