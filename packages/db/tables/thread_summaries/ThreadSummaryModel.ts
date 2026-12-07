@@ -125,19 +125,6 @@ class ThreadSummaryModelClass extends Model<ThreadSummaryRow> {
     `.trim();
   }
 
-  /**
-   * Override base Model.list so the custom projection is used.
-   */
-  override async list(opts?: { limit?: number; offset?: number }): Promise<ThreadSummaryRow[]> {
-    const limit = opts?.limit ?? 100;
-    const offset = opts?.offset ?? 0;
-    const { rows } = await this.pool.query<ThreadSummaryRawRow>(
-      `${this.summarySelect} ORDER BY ts.created_at DESC LIMIT $1 OFFSET $2`,
-      [limit, offset]
-    );
-    return rows.map(toThreadSummaryRow);
-  }
-
   /** Get the current summary for a specific agent in a thread. */
   async getByThreadAndAgent(threadId: string, agentId: string): Promise<ThreadSummaryRow | null> {
     const { rows } = await this.pool.query<ThreadSummaryRawRow>(
