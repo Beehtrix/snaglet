@@ -68,7 +68,12 @@ test('Windows line endings are fine', () => {
 });
 
 test('words that only start like None are real notes', () => {
-  for (const note of ['Nonexistent files are skipped.', 'NAS drives show in Files.'])
+  for (const note of [
+    'Nonexistent files are skipped.',
+    'NAS drives show in Files.',
+    'None of the error toasts repeat now.',
+    'N/A values sort last in tables.',
+  ])
     assert.deepEqual(readReleaseNote(body(note)), { status: 'note', text: note });
 });
 

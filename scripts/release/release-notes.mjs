@@ -21,8 +21,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HEADING = /^##[ \t]+release note[ \t]*$/im;
-/** `None`, `None (internal only)`, `N/A`, `NA`: the author says users won't notice. */
-const NONE = /^(?:none|n\/?a)\b/i;
+/** `None`, `None.`, `None (internal only)`, `N/A`, `NA`, alone: the author says users won't notice. */
+const NONE = /^(?:none|n\/?a)\.?(?:\s*\([^)]*\)\.?)?$/i;
 
 /**
  * The release note in a pull request body.
