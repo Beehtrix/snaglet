@@ -31,7 +31,16 @@ test('a body without the section fails the check', () => {
 });
 
 test('None passes and is left out of the draft', () => {
-  for (const none of ['None', 'none', 'None.', '- None'])
+  for (const none of [
+    'None',
+    'none',
+    'None.',
+    '- None',
+    'None (internal only)',
+    'N/A',
+    'n/a',
+    'NA',
+  ])
     assert.deepEqual(readReleaseNote(body(none)), { status: 'none', text: '' });
   assert.equal(releaseNoteProblem(body('None')), null);
 });
@@ -48,12 +57,28 @@ test('a written note passes, without the comment, bullet or the next section', (
   assert.equal(releaseNoteProblem(filled), null);
 });
 
-test('Windows line endings and a level-3 heading inside the note are fine', () => {
-  const note = readReleaseNote(
-    '## Release note\r\n\r\nArchive says 2 memories.\r\n### detail\r\n## Changes\r\n'
+test('Windows line endings are fine', () => {
+  assert.deepEqual(
+    readReleaseNote('## Release note\r\n\r\nArchive says 2 memories.\r\n## Changes\r\n'),
+    {
+      status: 'note',
+      text: 'Archive says 2 memories.',
+    }
   );
-  assert.equal(note.status, 'note');
-  assert.equal(note.text, 'Archive says 2 memories. ### detail');
+});
+
+test('words that only start like None are real notes', () => {
+  for (const note of ['Nonexistent files are skipped.', 'NAS drives show in Files.'])
+    assert.deepEqual(readReleaseNote(body(note)), { status: 'note', text: note });
+});
+
+test('more than one line fails the check', () => {
+  const two = body('- Fixed a thing\n- And another');
+  assert.deepEqual(readReleaseNote(two), {
+    status: 'multiple',
+    text: 'Fixed a thing\nAnd another',
+  });
+  assert.match(String(releaseNoteProblem(two)), /more than one line/);
 });
 
 test('changeType groups Conventional Commit types', () => {
@@ -93,7 +118,18 @@ test('draftReleaseNotes groups notes, links each pull request and lists missing 
       body: body('The error screen is styled.'),
       url: url(182),
     },
-    { number: 163, title: 'refactor(desktop-ui): cn', body: body('None'), url: url(163) },
+    {
+      number: 163,
+      title: 'refactor(desktop-ui): cn',
+      body: body('None (internal only)'),
+      url: url(163),
+    },
+    {
+      number: 99,
+      title: 'fix(chat): two',
+      body: body('- First fix.\n- Second fix.'),
+      url: url(99),
+    },
     { number: 19, title: 'Make onboarding conversational', body: '## Summary', url: url(19) },
   ]);
   assert.equal(
@@ -106,6 +142,8 @@ test('draftReleaseNotes groups notes, links each pull request and lists missing 
       '### Fixed',
       '',
       `- The error screen is styled. ([#182](${url(182)}))`,
+      `- First fix. ([#99](${url(99)}))`,
+      `- Second fix. ([#99](${url(99)}))`,
       '',
       '### Needs a note',
       '',
