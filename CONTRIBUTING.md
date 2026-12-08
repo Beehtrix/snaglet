@@ -93,8 +93,13 @@ The [agent guide](AGENTS.md) links shared playbooks in `.agents/skills/`. They a
 Docs describe what the code does now, in present tense. Proposals, plans and
 notes belong in issues and pull requests, not in the repository. When you
 change behavior, update the closest doc, and add any new doc to
-[docs/INDEX.md](docs/INDEX.md). For a change users will notice, add a line to
-[CHANGELOG.md](CHANGELOG.md) under the `[Unreleased]` heading.
+[docs/INDEX.md](docs/INDEX.md).
+
+Don't edit [CHANGELOG.md](CHANGELOG.md) in a pull request. Write the release note in the
+pull request description instead, under **Release note**: one line for users, or `None` if
+they won't notice the change. A check fails while that section is empty, and the release
+notes are drafted from these lines when a version ships (see
+[Release process](docs/release-process.md)).
 
 `pnpm lint:docs` (part of `pnpm lint`) checks every tracked markdown file. It
 fails on:
