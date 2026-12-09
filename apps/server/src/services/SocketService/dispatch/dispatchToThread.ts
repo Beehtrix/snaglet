@@ -69,6 +69,8 @@ import { isThreadSummaryHalted } from '@server/services/summary/summaryHalt';
 import { holdWakeForSummaryHalt, liftSummaryHaltAndReplayWakes } from './summaryHaltedWakes';
 import { finalizeDispatchRun } from './dispatchRunTeardown';
 import { createLiveRoster } from './liveRoster';
+import { registerLiveAgentWake } from './liveAgentWake';
+import { wakeIdleAgent } from './wakeIdleAgent';
 import type { DispatchResult, InternalDispatchDeps } from './dispatchTypes';
 
 // `createPausableAgentTimeout`, `DispatchResult` and `InternalDispatchDeps` live
@@ -242,6 +244,7 @@ export async function dispatchToThreadInternal(
     dispatchMode: isDm ? null : dispatchRouting,
   });
 
+  let unregisterLiveWake: (() => void) | undefined;
   try {
     // The client creates pending bubbles for all participants when a
     // message is sent. If @mentions narrowed the dispatch set, send
@@ -511,6 +514,28 @@ export async function dispatchToThreadInternal(
       }
     };
 
+    // One live wake for the whole dispatch (a subagent result for an idle
+    // agent in a busy group thread). Registered once, not per wave, so a
+    // result that lands between two waves still joins this run: it queues
+    // the agent for the next wave instead of falling back to a fresh wake
+    // after the run ends.
+    const currentWave: {
+      current: { inflight: Map<string, Promise<void>>; failure: { failed: boolean } } | null;
+    } = { current: null };
+    unregisterLiveWake = registerLiveAgentWake(session.threadId, (agentId, beforeWake) => {
+      if (runToken === undefined || !activeRunTracker.isSessionRun(sessionId, runToken))
+        return false;
+      if (!effectiveParallelDispatch || !isGroup) return false;
+      if (abortController.signal.aborted) return false;
+      if (convBudget.exhaustedNonWave() || !roster.ids.includes(agentId)) return false;
+      if (runningAgents.has(agentId)) return false;
+      const wave = currentWave.current;
+      if (wave && (wave.failure.failed || wave.inflight.has(agentId))) return false;
+      if ((agentDispatchCount.get(agentId) ?? 0) >= HARD_DISPATCH_CEILING) return false;
+      beforeWake();
+      wakeIdleAgent(turnDeps, sharedState, agentId);
+      return true;
+    });
     while (true) {
       // Conversation wave cap — the unified counter (ConversationBudget owns
       // it; the effective limit is min(threadMaxWaves ?? settingsDefault,
@@ -655,6 +680,7 @@ export async function dispatchToThreadInternal(
       // Bind the forward holder so the runAgentTurn factory's lazy thunk
       // resolves to this wave's startAgent closure.
       startAgentHolder.current = startAgent;
+      currentWave.current = { inflight, failure: parallelWaveFailure };
 
       // Dispatch: parallel or sequential
       if (effectiveParallelDispatch && isGroup) {
@@ -704,6 +730,10 @@ export async function dispatchToThreadInternal(
         }
       }
 
+      // Between waves a wake only queues the agent for the next wave; this
+      // wave's startAgent would add it to an `inflight` nobody awaits.
+      currentWave.current = null;
+      startAgentHolder.current = null;
       // If the run was aborted, stop the conversation loop. A watchdog/reaper
       // abort carries an attributed system actor on the signal reason; a plain
       // Stop (or an unattributed abort) is the user's.
@@ -795,6 +825,7 @@ export async function dispatchToThreadInternal(
       });
     }
   } finally {
+    unregisterLiveWake?.();
     // End-of-run teardown (abort-controller cleanup, run flush, budget-summary
     // log, stop-reason emission, straggler persistence, lock release, and the
     // undelivered re-dispatch) lives in finalizeDispatchRun. Awaited here so it
