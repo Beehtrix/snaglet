@@ -37,6 +37,7 @@ export {
   wordCount,
   withLineNumbers,
   truncate,
+  plural,
   getInitial,
   getInitials,
   findAndReplace,

@@ -23,6 +23,7 @@ import {
   normalizeWhitespace,
   parseCsv,
   parseOptionalPositiveInt,
+  plural,
   readTrimmedString,
   recencyScore,
   requirePositiveInt,
@@ -35,6 +36,19 @@ import {
 } from '@snaglet/shared/utils';
 
 describe('Shared Utilities', () => {
+  describe('plural', () => {
+    it('should add an s for a default plural', () => {
+      expect(plural(0, 'row')).toBe('0 rows');
+      expect(plural(1, 'row')).toBe('1 row');
+      expect(plural(2, 'row')).toBe('2 rows');
+    });
+
+    it('should use the given plural form', () => {
+      expect(plural(1, 'entry', 'entries')).toBe('1 entry');
+      expect(plural(2, 'entry', 'entries')).toBe('2 entries');
+    });
+  });
+
   describe('formatTimestamp', () => {
     it('should return ISO 8601 formatted string', () => {
       const date = new Date('2024-12-08T14:30:00.000Z');
