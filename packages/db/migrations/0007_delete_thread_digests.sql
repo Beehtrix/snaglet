@@ -8,7 +8,8 @@
 --     the `context` links memories had to it; the memories stay);
 --   * the activity rows the digest logged (tool 'thread_summary').
 --
--- Folds are not touched. Where a deleted digest was the current version, the
+-- Folds are not touched, except one whose `compaction` a trim cleared, which
+-- reads as a digest. Where a deleted digest was the current version, the
 -- newest remaining version for that thread and agent becomes current, so
 -- search and memory provenance keep pointing at a summary.
 
