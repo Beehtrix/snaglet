@@ -22,12 +22,7 @@ import { build as esbuild, type Plugin } from 'esbuild';
 import { mkdir, readFile, rename, writeFile } from 'fs/promises';
 import path from 'path';
 import { safeJsonParse } from '@snaglet/shared/utils';
-import {
-  removeLegacySdkCopy,
-  SDK_RUNTIME_HASH,
-  SDK_RUNTIME_SOURCE,
-  SDK_SPECIFIER,
-} from './vendorSdk';
+import { SDK_RUNTIME_HASH, SDK_RUNTIME_SOURCE, SDK_SPECIFIER } from './vendorSdk';
 
 const SDK_NAMESPACE = 'snaglet-sdk-runtime';
 const BUNDLE_METADATA_SUFFIX = '.snaglet-build.json';
@@ -108,7 +103,6 @@ export async function bundleVendoredEntry(
   });
 
   await writeBundleMetadata(opts.outfile);
-  await removeLegacySdkCopy(opts.dir);
 
   return { warnings: result.warnings.map((w) => w.text).join('\n') };
 }
