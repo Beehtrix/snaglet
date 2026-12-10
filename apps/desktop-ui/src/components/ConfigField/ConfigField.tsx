@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from 'react';
-import styles from '../AgentConfigCard/parts.module.scss';
+import styles from './ConfigField.module.scss';
 
 interface ConfigFieldProps {
   label: string;
