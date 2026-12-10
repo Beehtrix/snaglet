@@ -2,12 +2,11 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { Links } from '@snaglet/db/tables/links';
 import { ThreadSummaries } from '@snaglet/db/tables/thread_summaries';
 import {
-  isSummaryBookkeepingActivity,
   loadLatestCompaction,
   parseFoldRow,
   saveCompaction,
   serializeFoldColumn,
-} from '@server/services/summary/compactionRecord';
+} from '@server/services/compaction/compactionRecord';
 
 const record = {
   through: {
@@ -18,15 +17,6 @@ const record = {
   summary: 'The retry budget stays at three.',
   foldedUnits: 2,
 };
-
-describe('summary bookkeeping activity', () => {
-  it('marks the thread summary tool as bookkeeping, not a tool call', () => {
-    expect(isSummaryBookkeepingActivity({ tool: 'thread_summary' })).toBe(true);
-    expect(isSummaryBookkeepingActivity({ tool: 'compaction_summary' })).toBe(false);
-    expect(isSummaryBookkeepingActivity({ tool: 'file' })).toBe(false);
-    expect(isSummaryBookkeepingActivity({ tool: null })).toBe(false);
-  });
-});
 
 describe('a fold saved as a thread summary', () => {
   const restore: Array<() => void> = [];

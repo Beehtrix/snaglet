@@ -82,14 +82,6 @@ jest.mock('@server/services/ContextWindowService', () => ({
   >('@server/services/contextWindow/budget').requestMaxOutputTokens,
 }));
 
-jest.mock('@server/services/SummaryService', () => ({
-  summaryService: {
-    getThreadSummary: jest.fn().mockResolvedValue(null),
-    getSummariesForThread: jest.fn().mockResolvedValue([]),
-    generateSummary: jest.fn().mockResolvedValue(null),
-  },
-}));
-
 jest.mock('@server/services/EmbeddingService', () => ({
   syncMessageEmbedding: jest.fn().mockResolvedValue(undefined),
 }));

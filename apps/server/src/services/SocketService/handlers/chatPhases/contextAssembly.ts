@@ -37,7 +37,7 @@ import { logger } from '@server/config/logger';
 import { toolSettings } from '@server/services/settings/categories/tool';
 import { buildReplayPayload, type ReplayWatermark } from './replayLoader';
 import { buildMemoryRecallSegment } from '@server/services/summary/memoryRecallSegment';
-import { saveCompaction } from '@server/services/summary/compactionRecord';
+import { saveCompaction } from '@server/services/compaction/compactionRecord';
 import { flattenTextBlocks } from '@snaglet/shared/utils';
 import type { ToolAccessConfig } from '@snaglet/shared/types';
 import { buildModelCandidates, type ModelCandidate } from '../modelCandidates';

@@ -110,6 +110,9 @@ export type {
   RunErrorKind,
   SocketErrorMsg,
   SocketThreadMemoryExtractionMsg,
+  SocketThreadCompactingMsg,
+  SocketThreadCompactedMsg,
+  CompactionReason,
 } from './socket';
 
 // Static tool execution metadata (declared in definition.ts, drives the panel)

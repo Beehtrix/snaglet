@@ -92,7 +92,7 @@ describe('SummaryTimeline', () => {
   it('builds the meta line only from what the row holds', async () => {
     listAgentSummaries.mockResolvedValue([
       summary(3, { isCurrent: true }),
-      summary(2, { compaction: { kind: 'fold' }, messagesInWindow: 1, modelUsed: 'qwen2.5:3b' }),
+      summary(2, { messagesInWindow: 1, modelUsed: 'qwen2.5:3b' }),
       summary(1, { messagesInWindow: 0, modelUsed: null }),
     ]);
     renderTimeline();
@@ -101,7 +101,7 @@ describe('SummaryTimeline', () => {
     const [current, fold, bare] = entries();
     expect(
       within(current).getByText(
-        'Version 3 · in use · 12 messages summarized · via anthropic/claude-opus-4'
+        'Version 3 · in use · 12 turns summarized · via anthropic/claude-opus-4'
       )
     ).toBeInTheDocument();
     expect(

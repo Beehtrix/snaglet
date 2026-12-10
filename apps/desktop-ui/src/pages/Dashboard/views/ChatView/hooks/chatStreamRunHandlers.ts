@@ -10,6 +10,8 @@ import type {
   ClarificationRequestPayload,
   SocketAgentStatusMsg,
   SocketSessionCreatedMsg,
+  SocketThreadCompactedMsg,
+  SocketThreadCompactingMsg,
   SocketThreadMemoryExtractionMsg,
   ToolConfirmationRequestPayload,
   WsMessage,
@@ -442,13 +444,13 @@ export function handleAgentStatus(raw: WsMessage, ctx: FrameHandlerCtx): void {
   });
 }
 
-// The per-agent compact route (the Compact button in an agent's popover)
-// broadcasts compact:* events with that agent's `agentId` on the thread
-// channel, so the channel guard above already scoped them to us.
-export function handleCompactStarted(raw: WsMessage, ctx: FrameHandlerCtx): void {
+// A fold brackets itself with socket:thread:compacting / compacted on the thread channel, so the
+// channel guard above already scoped them to us. Only a manual one marks the agent: an automatic
+// fold runs inside a turn whose own status stays on show.
+export function handleCompacting(raw: WsMessage, ctx: FrameHandlerCtx): void {
   const { setAgentStatuses } = ctx;
-  const p = raw.payload as { agentId?: string };
-  if (!p.agentId) return;
+  const p = raw.payload as SocketThreadCompactingMsg['payload'];
+  if (!p.agentId || p.reason !== 'manual') return;
   const agentId = p.agentId;
   setAgentStatuses((prev) => {
     const next = new Map(prev);
@@ -457,9 +459,9 @@ export function handleCompactStarted(raw: WsMessage, ctx: FrameHandlerCtx): void
   });
 }
 
-export function handleCompactCompleteOrError(raw: WsMessage, ctx: FrameHandlerCtx): void {
+export function handleCompacted(raw: WsMessage, ctx: FrameHandlerCtx): void {
   const { setAgentStatuses } = ctx;
-  const p = raw.payload as { agentId?: string };
+  const p = raw.payload as SocketThreadCompactedMsg['payload'];
   if (!p.agentId) return;
   const agentId = p.agentId;
   setAgentStatuses((prev) => {
@@ -479,7 +481,7 @@ const MAX_MEMORY_EXTRACTION_NOTICES = 20;
 /**
  * Compaction-time memory extraction wrote something for one agent: show a
  * "N memories saved · M proposed" meta line. Arrives after
- * `socket:thread:compact:complete`. Not persisted, so it is gone on reload.
+ * `socket:thread:compacted`. Not persisted, so it is gone on reload.
  * The payload's `dropped` count is not kept; it undercounts by design.
  */
 export function handleMemoryExtraction(raw: WsMessage, ctx: FrameHandlerCtx): void {

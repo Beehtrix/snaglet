@@ -17,16 +17,10 @@ import { Links } from '@snaglet/db/tables/links';
 import { ThreadSummaries, type ThreadSummaryRow } from '@snaglet/db/tables/thread_summaries';
 import { generateId, isoNow, isRecord } from '@snaglet/shared/utils';
 import type { ReplayCompaction } from '@server/services/SocketService/handlers/chatPhases/replayAssembly';
-import { THREAD_SUMMARY_ACTIVITY_TOOL } from './threadSummaryActivity';
 
 export interface CompactionRecord extends ReplayCompaction {
   /** How many replay units the summary stands in for (for logs and the UI). */
   foldedUnits: number;
-}
-
-/** True for the summary bookkeeping rows replay must not turn into tool calls. */
-export function isSummaryBookkeepingActivity(row: { tool: string | null }): boolean {
-  return row.tool === THREAD_SUMMARY_ACTIVITY_TOOL;
 }
 
 /** What a fold row keeps in its `compaction` column; the summary text is the row's own. */
