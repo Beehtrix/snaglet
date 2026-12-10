@@ -38,6 +38,7 @@ jest.mock('@server/services/summary/memoryExtraction', () => ({
 import { getDb, getDbClient, Messages, Threads, Users } from '@snaglet/db';
 import { Agents } from '@snaglet/db/tables/agents';
 import { ThreadParticipants } from '@snaglet/db/tables/thread_participants';
+import { ThreadSummaries } from '@snaglet/db/tables/thread_summaries';
 import { ensureBuiltinCatalog } from '@snaglet/db/migrations';
 import { errorHandler } from '@server/middleware';
 import { registerSummaryRoutes } from '@server/domains/threads/handlers/summaryHandlers';
@@ -248,6 +249,21 @@ describe('POST /threads/:id/compact', () => {
       .map((m) => m.content);
     expect(events).toHaveLength(1);
     expect(events[0]).toContain(`anthropic/${RETIRED_MODEL}`);
+  });
+
+  it('a fold that cannot be saved answers 503, not "nothing to fold"', async () => {
+    const insert = jest
+      .spyOn(ThreadSummaries, 'insertNewVersion')
+      .mockRejectedValueOnce(new Error('db down'));
+    try {
+      const res = await compact(app);
+
+      expect(res.status).toBe(503);
+      expect(res.body.error.message).toBe('The compaction could not be saved');
+      expect(await folds()).toBe(0);
+    } finally {
+      insert.mockRestore();
+    }
   });
 
   it('a failed pass releases the claim, so the next Compact runs', async () => {

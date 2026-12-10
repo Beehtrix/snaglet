@@ -138,6 +138,13 @@ export function registerSummaryRoutes(router: Router): void {
           HTTP_STATUS.CONFLICT
         );
       }
+      if (result.kind === 'skipped' && result.reason === 'not-saved') {
+        throw new AppError(
+          'The compaction could not be saved',
+          ErrorCode.SERVICE_UNAVAILABLE,
+          HTTP_STATUS.SERVICE_UNAVAILABLE
+        );
+      }
       if (result.kind === 'failed') {
         throw new AppError(
           result.halt
