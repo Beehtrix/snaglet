@@ -871,8 +871,8 @@ describe('useChatStream — send-stage failure surfacing', () => {
     const { result } = renderHook(() => useChatStream(THREAD_ID));
     openSession();
     push({
-      type: 'socket:thread:compact:started',
-      payload: { threadId: THREAD_ID, agentId: 'agent-1' },
+      type: 'socket:thread:compacting',
+      payload: { threadId: THREAD_ID, agentId: 'agent-1', reason: 'manual' },
     });
     expect(result.current.agentStatuses.get('agent-1')).toBe('compacting');
     expect(result.current.agentStatuses.has('agent-2')).toBe(false);
@@ -895,25 +895,35 @@ describe('useChatStream — send-stage failure surfacing', () => {
     const { result } = renderHook(() => useChatStream(THREAD_ID));
     openSession();
     push({
-      type: 'socket:thread:compact:started',
-      payload: { threadId: THREAD_ID, agentId: 'agent-1' },
+      type: 'socket:thread:compacting',
+      payload: { threadId: THREAD_ID, agentId: 'agent-1', reason: 'manual' },
     });
     push({
-      type: 'socket:thread:compact:started',
-      payload: { threadId: THREAD_ID, agentId: 'agent-2' },
+      type: 'socket:thread:compacting',
+      payload: { threadId: THREAD_ID, agentId: 'agent-2', reason: 'manual' },
     });
     push({
-      type: 'socket:thread:compact:complete',
-      payload: { threadId: THREAD_ID, agentId: 'agent-1' },
+      type: 'socket:thread:compacted',
+      payload: { threadId: THREAD_ID, agentId: 'agent-1', reason: 'manual', foldedUnits: 3 },
     });
     expect(result.current.agentStatuses.has('agent-1')).toBe(false);
     expect(result.current.agentStatuses.get('agent-2')).toBe('compacting');
 
     push({
-      type: 'socket:thread:compact:error',
-      payload: { threadId: THREAD_ID, agentId: 'agent-2', message: 'boom' },
+      type: 'socket:thread:compacted',
+      payload: { threadId: THREAD_ID, agentId: 'agent-2', reason: 'manual', foldedUnits: 0 },
     });
     expect(result.current.agentStatuses.size).toBe(0);
+  });
+
+  it('an automatic fold inside a run does not mark the agent compacting', () => {
+    const { result } = renderHook(() => useChatStream(THREAD_ID));
+    openSession();
+    push({
+      type: 'socket:thread:compacting',
+      payload: { threadId: THREAD_ID, agentId: 'agent-1', reason: 'auto' },
+    });
+    expect(result.current.agentStatuses.has('agent-1')).toBe(false);
   });
 
   it('a send turned away while another run is going leaves that run live', () => {
@@ -1343,7 +1353,7 @@ describe('useChatStream — re-session reconciliation', () => {
   it('a new session clears a compacting indicator whose end was missed', () => {
     const { result } = renderHook(() => useChatStream(THREAD_ID));
     session('s1');
-    push({ type: 'socket:thread:compact:started', payload: { agentId: 'agent-1' } });
+    push({ type: 'socket:thread:compacting', payload: { agentId: 'agent-1', reason: 'manual' } });
     expect(result.current.agentStatuses.get('agent-1')).toBe('compacting');
 
     session('s2');

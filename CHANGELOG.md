@@ -17,6 +17,8 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A repeating calendar event that spans a daylight saving change ended an hour early or late.
 - A helper's result wakes an idle orchestrator in a group thread while other agents are still
   running.
+- Compact now shrinks what the agent sees on its next turn and saves memories from the folded
+  turns. Before, the usage bar dropped and came back on reload.
 
 ### Removed
 

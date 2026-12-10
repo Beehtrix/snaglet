@@ -7,7 +7,7 @@ import { useWs } from '@desktop/ws/useWs';
 export const CONTEXT_WARNING_PERCENT = 80;
 
 const THREAD_EVENTS: ReadonlySet<string> = new Set([
-  'socket:thread:compact:complete',
+  'socket:thread:compacted',
   'socket:thread:summary',
   'socket:thread:cleared',
   'socket:thread:trimmed',
@@ -16,7 +16,7 @@ const THREAD_EVENTS: ReadonlySet<string> = new Set([
 // A new summary counts at once, even while the thread is still under the
 // auto-compaction threshold: otherwise a compaction would change no figure.
 const SUMMARY_EVENTS: ReadonlySet<string> = new Set([
-  'socket:thread:compact:complete',
+  'socket:thread:compacted',
   'socket:thread:summary',
 ]);
 

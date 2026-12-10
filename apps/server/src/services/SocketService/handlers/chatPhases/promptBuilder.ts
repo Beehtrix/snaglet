@@ -12,7 +12,7 @@ import { settingsService } from '@server/services/settings';
 import { toolSettings } from '@server/services/settings/categories/tool';
 import { condenseProcessedToolResults, logLlmPayload } from '../chatHelpers';
 import type { RunCompactor } from './runCompactor';
-import type { HistoryCompactor, HistoryCompactResult } from './historyCompactor';
+import type { HistoryCompactor } from './historyCompactor';
 import type { HistoryFoldState } from '@server/services/contextWindow/historyFold';
 import { stripResponsesState } from '@server/services/ProviderChatService/responsesReplay';
 
@@ -128,8 +128,8 @@ export async function buildPromptMessagesForIteration({
   runCompactor?: RunCompactor;
   /**
    * Folds the replayed history into a persisted compaction when compression would cut it.
-   * Omitted (or without `historyFold`) → compressMessages' synthesized digest stands in, as it
-   * did before compactions were persisted.
+   * Omitted (or without `historyFold`) → compressMessages' synthesized summary of the span stands
+   * in.
    */
   historyCompactor?: HistoryCompactor;
   /** The replay's unit spans and applied compaction; rewritten in place by a fold. */
@@ -138,10 +138,7 @@ export async function buildPromptMessagesForIteration({
    * A fold removed messages from the front of `agentMessages` (`removed` net of the one summary
    * message that replaced them): everything the caller indexes into the list shifts by that.
    */
-  onHistoryFolded?: (
-    result: Extract<HistoryCompactResult, { kind: 'compacted' }>,
-    removed: number
-  ) => void;
+  onHistoryFolded?: (removed: number) => void;
 }): Promise<ProviderMessage[]> {
   const condenseMinChars = await settingsService.read(toolSettings.condenseMinChars);
   const toolBulkBudget = await settingsService.read(toolSettings.toolBulkTokenBudget);
@@ -204,7 +201,7 @@ export async function buildPromptMessagesForIteration({
     if (result.kind === 'compacted') {
       const removed = messagesBefore - agentMessages.length;
       runBoundary -= removed;
-      onHistoryFolded?.(result, removed);
+      onHistoryFolded?.(removed);
       compression = buildPayload();
     }
   }

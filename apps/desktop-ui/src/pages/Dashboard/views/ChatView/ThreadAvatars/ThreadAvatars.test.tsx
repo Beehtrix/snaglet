@@ -147,7 +147,7 @@ describe('the avatar row', () => {
     act(() => {
       for (const listener of ws.listeners) {
         listener({
-          type: 'socket:thread:compact:complete',
+          type: 'socket:thread:compacted',
           payload: { threadId: THREAD_ID, agentId: 'a1' },
         });
       }

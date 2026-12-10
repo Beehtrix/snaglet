@@ -47,9 +47,6 @@ jest.mock('@server/services/SummaryService', () => ({
   summaryService: { generateSummary: jest.fn().mockResolvedValue({ status: 'not-due' }) },
 }));
 jest.mock('@server/services/summary/summaryHalt', () => ({ haltOnSummaryFailure: jest.fn() }));
-jest.mock('@server/services/summary/scheduleCompactionMemoryExtraction', () => ({
-  scheduleCompactionMemoryExtraction: jest.fn(),
-}));
 jest.mock('@server/services/SocketService/outboundMessageLinter', () => ({
   lintWorkspaceReferencesInMessage: jest.fn().mockResolvedValue({ issues: [] }),
 }));

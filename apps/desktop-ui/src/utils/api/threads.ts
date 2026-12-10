@@ -884,11 +884,14 @@ export const threadsApi = {
    * so callers should show progress UI for the duration.
    */
   compactAgent: (threadId: string, agentId: string) =>
-    fetchData<{ agentId: string; durationMs: number }>(getApiUrl(`/threads/${threadId}/compact`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agentId }),
-    }),
+    fetchData<{ agentId: string; durationMs: number; folded: boolean; skipped?: string }>(
+      getApiUrl(`/threads/${threadId}/compact`),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId }),
+      }
+    ),
 
   /** Update a message's content (e.g. checkbox toggle autosave). */
   updateMessageContent: (threadId: string, messageId: string, content: string) =>

@@ -34,8 +34,8 @@ import {
   handleAgentStatus,
   handleClarificationRequest,
   handleClarificationTimeout,
-  handleCompactCompleteOrError,
-  handleCompactStarted,
+  handleCompacted,
+  handleCompacting,
   handleDelta,
   handleDispatchHint,
   handleMemoryExtraction,
@@ -419,12 +419,11 @@ export function useChatStream(threadId: string, opts: UseChatStreamOpts = {}): U
           }
           break;
         }
-        case 'socket:thread:compact:started':
-          handleCompactStarted(raw, ctx);
+        case 'socket:thread:compacting':
+          handleCompacting(raw, ctx);
           break;
-        case 'socket:thread:compact:complete':
-        case 'socket:thread:compact:error':
-          handleCompactCompleteOrError(raw, ctx);
+        case 'socket:thread:compacted':
+          handleCompacted(raw, ctx);
           break;
         case 'socket:thread:memory-extraction':
           handleMemoryExtraction(raw, ctx);

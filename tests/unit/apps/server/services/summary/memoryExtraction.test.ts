@@ -235,7 +235,7 @@ describe('extractMemoriesFromCompaction', () => {
       { ...msg('m3', 'assistant', 'a standalone row that was not folded'), runId: null },
     ]);
 
-    // historyCompactor reports a standalone unit by its message id (the replay sortId prefix
+    // The compaction service reports a standalone unit by its message id (the replay sortId prefix
     // `__standalone:` is stripped), so the row is found here.
     await extractMemoriesFromCompaction({
       threadId: THREAD,

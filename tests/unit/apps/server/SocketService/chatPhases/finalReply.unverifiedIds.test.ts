@@ -45,9 +45,6 @@ jest.mock('@server/services/SummaryService', () => ({
 jest.mock('@server/services/summary/summaryHalt', () => ({
   haltOnSummaryFailure: jest.fn(),
 }));
-jest.mock('@server/services/summary/scheduleCompactionMemoryExtraction', () => ({
-  scheduleCompactionMemoryExtraction: jest.fn(),
-}));
 jest.mock('@server/services/SocketService/outboundMessageLinter', () => ({
   lintWorkspaceReferencesInMessage: (...a: unknown[]) => lintMock(...a),
 }));
