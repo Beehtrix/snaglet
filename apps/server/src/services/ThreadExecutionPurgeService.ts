@@ -152,8 +152,7 @@ async function purgeReservedThreads(
     [threadIds]
   );
   // A fold is execution state too: replay applies its summary as the first message, so one left
-  // behind would put the conversation being purged straight back into the next prompt. (An
-  // ordinary digest is never replayed, so those stay unless the caller deletes them.) Removed
+  // behind would put the conversation being purged straight back into the next prompt. Removed
   // through the node spine, which cascades the row and its embeddings.
   await tx.query(
     `DELETE FROM public.nodes

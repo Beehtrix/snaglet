@@ -25,7 +25,7 @@ jest.mock('@server/config/localIntelligencePolicy', () => ({
 jest.mock('@server/services/summary/historyCompactionSummary', () => ({
   summarizeFoldedHistory: (args: unknown) => summarize(args),
 }));
-jest.mock('@server/services/summary/compactionRecord', () => ({
+jest.mock('@server/services/compaction/compactionRecord', () => ({
   saveCompaction: (args: unknown) => save(args),
 }));
 jest.mock('@server/services/summary/memoryExtraction', () => ({
@@ -269,7 +269,7 @@ describe('compact', () => {
     });
     expect(halt).toHaveBeenCalledWith(
       expect.objectContaining({
-        status: 'skipped',
+        ok: false,
         reason: 'generation-failed',
         modelId: 'retired',
       }),

@@ -12,7 +12,7 @@ import {
   isSummaryBookkeepingActivity,
   loadLatestCompaction,
   type CompactionRecord,
-} from '@server/services/summary/compactionRecord';
+} from '@server/services/compaction/compactionRecord';
 import { Agents } from '@snaglet/db/tables/agents';
 import { ThreadParticipants } from '@snaglet/db/tables/thread_participants';
 import { Users } from '@snaglet/db/tables/users';

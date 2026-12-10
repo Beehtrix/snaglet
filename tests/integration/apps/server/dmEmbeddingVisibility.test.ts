@@ -39,7 +39,7 @@ import { ThreadSummaries } from '@snaglet/db/tables/thread_summaries';
 import { Threads } from '@snaglet/db/tables/threads';
 import { Users } from '@snaglet/db/tables/users';
 import { syncMessageEmbedding } from '@server/services/EmbeddingService';
-import { syncThreadSummaryEmbedding } from '@server/services/SummaryService';
+import { syncThreadSummaryEmbedding } from '@server/services/compaction/summaryEmbedding';
 import { buildEmbeddingTarget } from '@server/services/embedding/EmbeddingNodeClassifier';
 import { DmService } from '@server/services/dm/DmService';
 import { isHelperThread, isHiddenThread } from '@server/services/subagents/helperVisibility';

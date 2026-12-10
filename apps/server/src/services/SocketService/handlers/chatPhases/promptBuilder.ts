@@ -163,9 +163,9 @@ export async function buildPromptMessagesForIteration({
       stripResponsesState(agentMessages);
       stripResponsesState(condensedMessages);
     }
-    // When it trims, compressMessages injects the synthesized digest of the folded span as
+    // When it trims, compressMessages injects a synthesized summary of the folded span as
     // message[0], carrying the current roster/mode forward (a persisted compaction, below,
-    // replaces that digest with a model-written summary). `runBoundary` indexes
+    // replaces it with a model-written summary). `runBoundary` indexes
     // agentMessages, and stays valid against
     // condensedMessages because the condenser only rewrites tool_result content
     // in place — it never removes or reorders messages (see its module doc).
@@ -175,10 +175,6 @@ export async function buildPromptMessagesForIteration({
       condensedMessages,
       budget,
       runtimeAgent.systemPrompt,
-      // The thread digest is never context: a fold uses the persisted compaction, or the
-      // synthesized digest of exactly the folded span.
-      null,
-      undefined,
       compactionCarryForward,
       undefined, // quiet: no — the live turn path logs compactions at info
       runBoundary

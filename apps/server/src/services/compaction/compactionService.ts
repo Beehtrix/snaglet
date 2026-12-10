@@ -22,17 +22,14 @@
 
 import { getErrorMessage } from '@snaglet/shared/utils';
 import type { CompactionReason } from '@snaglet/shared/types';
-import { Embeddings } from '@snaglet/db/tables/embeddings';
 import { Threads } from '@snaglet/db/tables/threads';
 import type { ThreadSummaryRow } from '@snaglet/db/tables/thread_summaries';
 import { logger } from '@server/config/logger';
 import { isConversationCompactionEnabled } from '@server/config/conversationCompactionPolicy';
-import { isAutomaticLocalIntelligenceEnabled } from '@server/config/localIntelligencePolicy';
 import { agentService } from '@server/services/AgentService';
 import type { ProviderMessage } from '@server/services/ProviderChatService';
-import { embedNode } from '@server/services/embedding/EmbeddingOrchestrator';
-import { isHiddenThread } from '@server/services/subagents/helperVisibility';
 import { wsService } from '@server/services/WebSocketService';
+import { syncThreadSummaryEmbedding } from './summaryEmbedding';
 import { resolveContextBudget, type ContextBudget } from '@server/services/contextWindow/budget';
 import { buildCompactionSummaryMessage } from '@server/services/contextWindow/compactionMessage';
 import {
@@ -45,14 +42,18 @@ import {
   unitSourceId,
   type ReplayUnitSpan,
 } from '@server/services/SocketService/handlers/chatPhases/replayAssembly';
-import { saveCompaction, type CompactionRecord } from '@server/services/summary/compactionRecord';
-import { appendFoldSection } from '@server/services/summary/compactionSummarySections';
 import {
-  summarizeFoldedHistory,
-  type HistorySummaryResult,
-} from '@server/services/summary/historyCompactionSummary';
+  saveCompaction,
+  type CompactionRecord,
+} from '@server/services/compaction/compactionRecord';
+import { appendFoldSection } from '@server/services/summary/compactionSummarySections';
+import { summarizeFoldedHistory } from '@server/services/summary/historyCompactionSummary';
 import { extractMemoriesFromCompaction } from '@server/services/summary/memoryExtraction';
-import { haltOnSummaryFailure, type SummaryHalt } from '@server/services/summary/summaryHalt';
+import {
+  haltOnSummaryFailure,
+  type SummaryFailure,
+  type SummaryHalt,
+} from '@server/services/summary/summaryHalt';
 
 /** A run's live replay, for a compaction made inside the run. */
 interface CompactionRunContext {
@@ -273,20 +274,14 @@ export function manualSplitIndex(units: readonly ReplayUnitSpan[]): number {
 
 async function raiseHalt(
   request: CompactRequest,
-  result: Extract<HistorySummaryResult, { ok: false }>
+  failure: SummaryFailure
 ): Promise<SummaryHalt | null> {
   try {
-    return await haltOnSummaryFailure(
-      {
-        status: 'skipped',
-        reason: result.reason,
-        ...(result.detail ? { detail: result.detail } : {}),
-        ...(result.providerId ? { providerId: result.providerId } : {}),
-        ...(result.modelId ? { modelId: result.modelId } : {}),
-        ...(result.retryable ? { retryable: true as const } : {}),
-      },
-      { threadId: request.threadId, agentId: request.agentId, agentName: request.agentName }
-    );
+    return await haltOnSummaryFailure(failure, {
+      threadId: request.threadId,
+      agentId: request.agentId,
+      agentName: request.agentName,
+    });
   } catch (err) {
     logger.warn(`[compaction] could not raise the summary halt: ${getErrorMessage(err)}`);
     return null;
@@ -295,28 +290,6 @@ async function raiseHalt(
 
 function abortError(): DOMException {
   return new DOMException('run aborted during context compaction', 'AbortError');
-}
-
-/** Embed a thread summary for search, in chunks. Hidden threads and empty summaries get none. */
-async function syncThreadSummaryEmbedding(summaryRow: ThreadSummaryRow): Promise<void> {
-  if (!isAutomaticLocalIntelligenceEnabled()) return;
-  const summaryText = summaryRow.summaryText?.trim() ?? '';
-  if (!summaryText) return;
-  // A subagent helper's summaries compact its own context until it is removed, and a DM thread's
-  // stay with its two parties; neither is ever searched, so they get no vector.
-  if (await isHiddenThread(summaryRow.threadId)) return;
-  // Already embedded: re-embeds happen in the sweep.
-  const existing = await Embeddings.listByNode(summaryRow.id);
-  if (existing.length > 0) return;
-  // A long summary is cut at its headings and paragraph breaks and embedded piece by piece, so a
-  // search can reach any part of it.
-  const result = await embedNode({ nodeId: summaryRow.id, content: summaryText });
-  if (!result.ok && result.skipped !== 'empty') {
-    logger.debug(
-      `[compaction] summary ${summaryRow.id} was not embedded (${result.skipped ?? 'unknown'}): ` +
-        `${result.error ?? 'no detail'}`
-    );
-  }
 }
 
 /**

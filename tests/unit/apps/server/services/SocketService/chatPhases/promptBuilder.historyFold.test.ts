@@ -12,7 +12,7 @@ const halt = jest.fn<(outcome: unknown, ctx: unknown) => Promise<unknown>>();
 jest.mock('@server/services/summary/historyCompactionSummary', () => ({
   summarizeFoldedHistory: (args: unknown) => summarize(args),
 }));
-jest.mock('@server/services/summary/compactionRecord', () => ({
+jest.mock('@server/services/compaction/compactionRecord', () => ({
   saveCompaction: (args: unknown) => save(args),
 }));
 jest.mock('@server/services/summary/memoryExtraction', () => ({

@@ -153,7 +153,7 @@ Tables:
 - `threads`: `kind` (`chat` or `dm`), `dispatch_mode` (`all` or `mentioned`),
   `thread_system_prompt`, limits, tool access, `working_directory`, `dm_pair_key`.
 - `thread_participants`: one row per member, with per-thread overrides and `last_read_at`.
-- `messages`, and `thread_summaries` for digests and compactions.
+- `messages`, and `thread_summaries` for compactions.
 
 ### Membership rules
 

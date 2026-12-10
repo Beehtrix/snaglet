@@ -24,12 +24,9 @@ export interface ContextCompressionMeta {
 export interface SummaryMeta {
   /** Provider-level only: which model on this provider runs summarization. */
   defaultModelId?: string;
-  /** Max words in a generated thread summary. */
+  /** Accepted by the model tool and stored; no compaction path reads it. */
   maxWords?: number;
-  /**
-   * Estimated tokens of new conversation that make the thread digest due (default 20,000). The
-   * digest feeds search, embeddings and the thread list; it is never put in an agent's context.
-   */
+  /** Accepted by the model tool and stored; no compaction path reads it. */
   tokenThreshold?: number;
 }
 

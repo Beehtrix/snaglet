@@ -7,7 +7,7 @@ import {
   parseFoldRow,
   saveCompaction,
   serializeFoldColumn,
-} from '@server/services/summary/compactionRecord';
+} from '@server/services/compaction/compactionRecord';
 
 const record = {
   through: {

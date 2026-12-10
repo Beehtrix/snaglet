@@ -859,29 +859,13 @@ export const threadsApi = {
       method: 'POST',
       body: JSON.stringify({ title: input.title, projectId: input.projectId ?? null }),
     }).then((data) => normalizeThreadSummary(data)),
-  getContextUsage: (
-    threadId: string,
-    agentId: string,
-    options?: {
-      /**
-       * Force the server to apply the latest thread summary regardless
-       * of the auto-compression threshold. Set this on the refresh that
-       * fires right after a user-triggered compact so the bar visibly
-       * drops on the same client that initiated the compact.
-       */
-      applySummary?: 'force';
-    }
-  ) => {
-    const params = new URLSearchParams({ agentId });
-    if (options?.applySummary === 'force') params.set('applySummary', 'force');
-    return fetchData<ThreadContextUsage>(
-      getApiUrl(`/threads/${threadId}/context-usage?${params.toString()}`)
-    );
-  },
+  getContextUsage: (threadId: string, agentId: string) =>
+    fetchData<ThreadContextUsage>(
+      getApiUrl(`/threads/${threadId}/context-usage?${new URLSearchParams({ agentId })}`)
+    ),
   /**
-   * Compact one agent's view of the thread synchronously — the response
-   * resolves once the per-agent summary is persisted. Slow (calls the model),
-   * so callers should show progress UI for the duration.
+   * Fold one agent's older turns now. Resolves once the fold is saved (`folded`), or with the
+   * reason nothing was folded. Slow (calls the summary model), so show progress meanwhile.
    */
   compactAgent: (threadId: string, agentId: string) =>
     fetchData<{ agentId: string; durationMs: number; folded: boolean; skipped?: string }>(
@@ -934,7 +918,6 @@ export interface ThreadContextUsage {
     /** Number of messages retained after compression. */
     keptMessages?: number;
     /** Whether a thread summary was substituted in. */
-    threadSummaryUsed?: boolean;
     messagesCounted: number;
     /** Message payload only, post-compression — tool calls and results included. */
     messageTokens: number;

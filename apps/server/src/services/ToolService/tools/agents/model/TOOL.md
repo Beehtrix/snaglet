@@ -16,8 +16,7 @@ same as "add custom model" in the Providers UI (`POST /api/models`).
   ids and the live catalog.
 - `metadata` takes only the per-model tuning keys: `safetyMarginPct` (0–90),
   `cacheTtl` (`5m` | `1h`), `contextCompression` {`tokenBudgetRatio`,
-  `tailMessages`}, and `summary` {`maxWords`, `tokenThreshold`: estimated tokens of new conversation that make the
-  thread digest due, default 20,000}.
+  `tailMessages`}, and `summary` {`maxWords`, `tokenThreshold`} (stored, not used by compaction).
 - If the model already exists on the provider, it is updated: fields you leave
   out keep their values, metadata you pass replaces the old metadata, and a
   model the user removed is restored.

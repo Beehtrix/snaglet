@@ -162,8 +162,8 @@ jest.mock('@server/services/summary/historyCompactionSummary', () => ({
   summarizeFoldedHistory: (...a: unknown[]) => summarizeFoldedHistoryMock(...a),
 }));
 
-jest.mock('@server/services/summary/compactionRecord', () => ({
-  ...jest.requireActual('@server/services/summary/compactionRecord'),
+jest.mock('@server/services/compaction/compactionRecord', () => ({
+  ...jest.requireActual('@server/services/compaction/compactionRecord'),
   saveCompaction: (...a: unknown[]) => saveCompactionMock(...a),
 }));
 

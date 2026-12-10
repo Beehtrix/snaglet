@@ -66,11 +66,8 @@ export function registerSummaryRoutes(router: Router): void {
         );
       }
 
-      const applySummaryUnconditionally = req.query.applySummary === 'force';
       const { estimateThreadUsage } = await import('@server/services/ContextWindowService');
-      const result = await estimateThreadUsage(req.params.id, agentId, {
-        applySummaryUnconditionally,
-      });
+      const result = await estimateThreadUsage(req.params.id, agentId);
       if (!result.ok) {
         const message =
           result.reason === 'thread_not_found' ? 'Thread not found' : 'Agent not found';

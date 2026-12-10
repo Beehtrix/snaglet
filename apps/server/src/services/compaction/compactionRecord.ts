@@ -17,7 +17,7 @@ import { Links } from '@snaglet/db/tables/links';
 import { ThreadSummaries, type ThreadSummaryRow } from '@snaglet/db/tables/thread_summaries';
 import { generateId, isoNow, isRecord } from '@snaglet/shared/utils';
 import type { ReplayCompaction } from '@server/services/SocketService/handlers/chatPhases/replayAssembly';
-import { THREAD_SUMMARY_ACTIVITY_TOOL } from './threadSummaryActivity';
+import { THREAD_SUMMARY_ACTIVITY_TOOL } from '@server/services/summary/threadSummaryActivity';
 
 export interface CompactionRecord extends ReplayCompaction {
   /** How many replay units the summary stands in for (for logs and the UI). */

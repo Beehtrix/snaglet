@@ -38,7 +38,8 @@ export interface ThreadSummaryRow {
   isCurrent: boolean;
   /**
    * Set on a fold (the summary the agent reads in place of the history it folded): where it
-   * stopped, how many replay units it stands in for, the carry-forward note. Null on a digest.
+   * stopped, how many replay units it stands in for, the carry-forward note. Null once a trim
+   * has cleared it.
    */
   compaction?: Record<string, unknown> | null;
   createdAt: string;
@@ -145,8 +146,7 @@ class ThreadSummaryModelClass extends Model<ThreadSummaryRow> {
 
   /**
    * The newest fold for an agent in a thread: the latest version whose `compaction` is set. Not
-   * necessarily the current row; a digest written later can be current while the fold is still
-   * what the agent reads.
+   * necessarily the current row: a trim clears the column on the rows it leaves behind.
    */
   async getLatestCompaction(threadId: string, agentId: string): Promise<ThreadSummaryRow | null> {
     const { rows } = await this.pool.query<ThreadSummaryRawRow>(
