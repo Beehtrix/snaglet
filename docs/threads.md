@@ -42,10 +42,7 @@ confirm.
 - **Who replies**: shown only when the thread has more than one agent.
 - **Thread instructions**: guidance given to every agent in the thread.
 - **Limits**: max dispatch waves and the conversation's output-token budget.
-- **History**: the thread's size, **Trim…** to delete a range of messages after you confirm, and
-  **Compact all**, which summarizes older messages for every agent.
-
-A subagent helper's thread shows **History** with **Trim…** only.
+- **History**: the thread's size and **Trim…** to delete a range of messages after you confirm.
 
 ### Agents in a thread
 

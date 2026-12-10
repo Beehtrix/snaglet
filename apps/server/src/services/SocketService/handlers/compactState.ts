@@ -1,7 +1,6 @@
 import { isoStamp } from '@snaglet/shared/utils';
 /**
- * In-flight compaction tracking shared between the socket-driven and
- * REST-driven compact paths.
+ * In-flight compaction tracking for the per-agent compact route.
  *
  * - `compactingAgents` keys are `${threadId}::${agentId}` so a single agent on
  *   a thread can't be double-compacted (the button rejects re-clicks until

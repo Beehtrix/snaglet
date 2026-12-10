@@ -465,12 +465,12 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
         (m) => m.type === 'socket:thread:memory-extraction',
         60_000
       );
-      ws.send(
-        JSON.stringify({
-          type: 'socket:thread:compact',
-          payload: { sessionId: session.sessionId },
-        })
-      );
+      const compactResponse = await fetch(`${scratch.api}/threads/${threadId}/compact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId }),
+      });
+      expect(compactResponse.ok).toBe(true);
       expect(((await compactComplete).payload as { threadId: string }).threadId).toBe(threadId);
 
       // The delta broadcast, with the extraction's real counts.

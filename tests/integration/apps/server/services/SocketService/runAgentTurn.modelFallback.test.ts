@@ -109,10 +109,6 @@ jest.mock('@server/services/SocketService/store', () => ({
   setSessionParticipants: jest.fn(),
 }));
 
-jest.mock('@server/services/SocketService/handlers/compactHandlers', () => ({
-  isThreadCompacting: jest.fn().mockReturnValue(false),
-}));
-
 jest.mock('@server/services/SocketService/handlers/chatPhases/providerRetryPolicy', () => {
   const actual = jest.requireActual(
     '@server/services/SocketService/handlers/chatPhases/providerRetryPolicy'
