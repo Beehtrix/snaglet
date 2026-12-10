@@ -144,10 +144,10 @@ export function registerSummaryRoutes(router: Router): void {
           agentId,
           agentNameMap,
         });
-        // Compaction-time memory extraction, same as the socket compact
-        // path: the shared helper fires only for a summary that was actually
-        // written, mines just the span it newly covered, and runs detached so
-        // this route answers as fast as it did before.
+        // Compaction-time memory extraction: the shared helper fires only for
+        // a summary that was actually written, mines just the span it newly
+        // covered, and runs detached so this route answers as fast as it did
+        // before.
         const { scheduleCompactionMemoryExtraction } =
           await import('@server/services/summary/scheduleCompactionMemoryExtraction');
         scheduleCompactionMemoryExtraction({

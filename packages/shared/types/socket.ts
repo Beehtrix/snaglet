@@ -34,8 +34,6 @@ export interface SocketSessionCreatedMsg {
     activeAgentIds?: string[];
     /** Each of those agents' status, keyed by agent ID. */
     activeAgentStatuses?: Record<string, AgentShownStatus>;
-    /** True when a thread-wide compaction is in progress (so the UI can rehydrate state). */
-    compacting?: boolean;
     /** If the session was interrupted, the last partial message to restore in the UI. */
     interruptedMessage?: string;
   };

@@ -21,7 +21,6 @@ const RAW_EXTRACTOR = 'extractMemoriesFromCompaction';
 
 /** Every user-triggered path that writes a thread summary as a compaction. */
 const WIRED_PATHS = {
-  'manual socket compact': 'apps/server/src/services/SocketService/handlers/compactHandlers.ts',
   'per-agent REST compact route': 'apps/server/src/domains/threads/handlers/summaryHandlers.ts',
 } as const;
 

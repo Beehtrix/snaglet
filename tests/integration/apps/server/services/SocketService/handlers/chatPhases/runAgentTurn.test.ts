@@ -110,10 +110,6 @@ jest.mock('@server/services/SocketService/store', () => ({
   setSessionParticipants: jest.fn(),
 }));
 
-jest.mock('@server/services/SocketService/handlers/compactHandlers', () => ({
-  isThreadCompacting: jest.fn().mockReturnValue(false),
-}));
-
 jest.mock('@server/services/SocketService/abortStore', () => ({
   createAbortController: jest.fn().mockReturnValue({
     signal: new AbortController().signal,

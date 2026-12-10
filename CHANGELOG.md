@@ -22,6 +22,10 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A helper's result wakes an idle orchestrator in a group thread while other agents are still
   running.
 
+### Removed
+
+- Compact all is gone from thread settings; use Compact on each agent's avatar.
+
 ## [1.0.2] - 2026-12-06
 
 ### Added

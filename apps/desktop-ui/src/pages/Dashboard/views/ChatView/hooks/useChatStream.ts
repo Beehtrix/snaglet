@@ -35,7 +35,6 @@ import {
   handleClarificationRequest,
   handleClarificationTimeout,
   handleCompactCompleteOrError,
-  handleCompactProgress,
   handleCompactStarted,
   handleDelta,
   handleDispatchHint,
@@ -333,7 +332,6 @@ export function useChatStream(threadId: string, opts: UseChatStreamOpts = {}): U
       threadId,
       send,
       failSend,
-      participantAgentIds,
       correlation,
       streamingRef,
       pendingSendRef,
@@ -424,9 +422,6 @@ export function useChatStream(threadId: string, opts: UseChatStreamOpts = {}): U
         case 'socket:thread:compact:started':
           handleCompactStarted(raw, ctx);
           break;
-        case 'socket:thread:compact:progress':
-          handleCompactProgress(raw, ctx);
-          break;
         case 'socket:thread:compact:complete':
         case 'socket:thread:compact:error':
           handleCompactCompleteOrError(raw, ctx);
@@ -468,7 +463,6 @@ export function useChatStream(threadId: string, opts: UseChatStreamOpts = {}): U
     streamBuffer,
     flushPendingChunks,
     discardPendingChunks,
-    participantAgentIds,
     failSend,
     send,
     reloadHistory,
