@@ -84,6 +84,19 @@ body:
       required: false
 
   - type: textarea
+    id: related_prs
+    attributes:
+      label: Related PRs
+      description: >-
+        One pull request per line, as
+        `- #<number> by @<author> (<state>): <PR title>. <What it does, in one or two sentences, and how it relates to this issue.> cc @<participants, if relevant>`.
+        GitHub turns `#<number>` and `@<author>` into links, so the people who wrote and reviewed that work get notified.
+      placeholder: |-
+        - #85 by @samu-haer (merged): feat(markdown): add copy buttons to rendered code blocks. Adds the shared CodeBlock component used by the read-only renderer; this issue reuses it in the editor.
+    validations:
+      required: false
+
+  - type: textarea
     id: context
     attributes:
       label: Additional context
