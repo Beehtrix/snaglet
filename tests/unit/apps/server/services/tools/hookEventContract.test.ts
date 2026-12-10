@@ -1,7 +1,7 @@
 /**
  * The hook event list exists in two places that cannot import each other:
  * packages/snaglet-sdk/src/index.ts (the published contract external authors
- * compile against) and vendorSdk.ts (what this server vendors into a hook
+ * compile against) and vendorSdk.ts (what this server embeds in a hook
  * build and offers in hook(op:create)). Inside the server vendorSdk's tuple is
  * the single source; across the package boundary only this test keeps them
  * equal. Drift is quiet: an agent writes a hook for an event that never fires.
@@ -16,14 +16,14 @@ import createHookDefinition from '@server/services/ToolService/tools/hooks/hook/
 import { HOOK_EVENT_NAMES as PUBLISHED_EVENTS } from '../../../../../../packages/snaglet-sdk/src';
 
 describe('hook event contract', () => {
-  it('vendored events match the published @snaglet/sdk contract exactly', () => {
+  it('bundled events match the published @snaglet/sdk contract exactly', () => {
     // Order matters as much as membership: both are surfaced to authors as a
     // list, and a reordering diff is a signal someone edited one side only.
     expect([...VENDORED_EVENTS]).toEqual([...PUBLISHED_EVENTS]);
   });
 
   it('the runtime source a hook imports declares that same list', () => {
-    // The vendored text is what `import { HOOK_EVENT_NAMES } from '@snaglet/sdk'`
+    // The bundled text is what `import { HOOK_EVENT_NAMES } from '@snaglet/sdk'`
     // resolves to inside a built hook. It is generated from the tuple above,
     // so this pins the generation rather than a hand-copied literal.
     const emitted = `export const HOOK_EVENT_NAMES = [\n${VENDORED_EVENTS.map(

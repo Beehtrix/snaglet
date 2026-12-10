@@ -13,7 +13,7 @@ import type { HookEventMap } from '@server/services/HookService';
 export const SDK_SPECIFIER = '@snaglet/sdk';
 
 /**
- * The author-facing hook events, as this server vendors them.
+ * The author-facing hook events, as this server embeds them.
  *
  * MIRRORS the published contract in `packages/snaglet-sdk/src/index.ts`. It is a
  * mirror, not the single source — the SDK package ships to external authors
@@ -21,7 +21,7 @@ export const SDK_SPECIFIER = '@snaglet/sdk';
  * `tests/unit/apps/server/services/tools/hookEventContract.test.ts` rather
  * than by the type system.
  *
- * Within the server this IS the one binding: it produces the vendored runtime
+ * Within the server this IS the one binding: it produces the embedded runtime
  * text below (so the compiled `@snaglet/sdk` a hook imports cannot disagree with
  * it) and backs `hook(op:create)`'s parameter enum.
  *

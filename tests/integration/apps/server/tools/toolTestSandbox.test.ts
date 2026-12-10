@@ -1,6 +1,6 @@
 /**
  * POST /api/tools/execute/test really bundles and runs unsaved tool code: real
- * esbuild, real node, and the vendored @snaglet/sdk a deployed tool gets, written
+ * esbuild, real node, and the bundled @snaglet/sdk a deployed tool gets, written
  * as the sandbox module. Pins that the runner starts (it once exited with
  * ERR_INPUT_TYPE_NOT_ALLOWED before loading anything) and that the SDK's
  * exports resolve under Test. The tool makes no server call, so no Snaglet server
