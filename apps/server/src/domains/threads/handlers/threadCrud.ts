@@ -235,7 +235,8 @@ export function registerThreadCrudRoutes(router: Router): void {
 
       // Thread budget / tool-access settings are typed columns. There is no
       // `config_json` passthrough (it would let a client write keys nothing
-      // validates); unknown body keys are ignored.
+      // validates), and a body key outside `THREAD_UPDATE_KEYS` is refused by
+      // `rejectUnknownUpdateKeys` above rather than ignored.
       /**
        * Read a settings field that distinguishes three cases: absent (leave
        * alone), explicit null (clear the override), and a value.
