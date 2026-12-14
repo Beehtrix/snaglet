@@ -46,6 +46,45 @@ const SORT_ORDER_KEYS = ['sort_order', 'sortOrder'] as const;
  * replaced it. A new thread always starts at the top of its list, so a create
  * refuses a sort order too.
  */
+/**
+ * The body keys a PATCH /api/threads/:id may carry, in both spellings. The
+ * thread tool refuses unknown keys (see threadUpdate.ts); the API refuses the
+ * same ones here, so a typo like `max_wave` is a 400 instead of a quiet no-op.
+ */
+const THREAD_UPDATE_KEYS = new Set([
+  'title',
+  'project_id',
+  'projectId',
+  'sort_order',
+  'sortOrder',
+  'max_waves',
+  'maxWaves',
+  'max_total_output_tokens',
+  'maxTotalOutputTokens',
+  'thread_system_prompt',
+  'threadSystemPrompt',
+  'dispatch_mode',
+  'dispatchMode',
+]);
+
+// The dispatch limit was removed from threads; a body that still carries it
+// gets the required-field error without the field named, which is the shape
+// the route has always returned for it. Naming it would also name a setting a
+// client can no longer use.
+const SILENTLY_IGNORED_UPDATE_KEYS = new Set(['max_agent_dispatches', 'maxAgentDispatches']);
+
+function rejectUnknownUpdateKeys(body: Record<string, unknown>): void {
+  const unknown = Object.keys(body).filter(
+    (key) => !THREAD_UPDATE_KEYS.has(key) && !SILENTLY_IGNORED_UPDATE_KEYS.has(key)
+  );
+  if (unknown.length === 0) return;
+  throw new AppError(
+    `unknown field(s): ${unknown.join(', ')}`,
+    ErrorCode.VALIDATION_ERROR,
+    HTTP_STATUS.BAD_REQUEST
+  );
+}
+
 function rejectPlacementFields(body: Record<string, unknown>, op: 'create' | 'update'): void {
   const keys =
     op === 'create' ? [...FOLDER_PLACEMENT_KEYS, ...SORT_ORDER_KEYS] : FOLDER_PLACEMENT_KEYS;
@@ -189,6 +228,7 @@ export function registerThreadCrudRoutes(router: Router): void {
     asyncHandler(async (req, res) => {
       const body = (req.body ?? {}) as Record<string, unknown>;
       rejectPlacementFields(body, 'update');
+      rejectUnknownUpdateKeys(body);
       const title = asNonEmptyString(body.title);
       const projectId = readProjectId(body);
       const sortOrder = readSortOrder(body);

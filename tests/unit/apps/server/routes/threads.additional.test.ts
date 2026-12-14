@@ -490,6 +490,27 @@ describe('Threads Routes (additional coverage)', () => {
       expect(mockUpdateThreadSettings).not.toHaveBeenCalled();
     });
 
+    it('rejects an unknown field instead of dropping it silently', async () => {
+      const res = await request(app)
+        .patch('/api/threads/thread-1')
+        .send({ title: 'New name', max_wave: 3 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toContain('unknown field(s): max_wave');
+      expect(mockUpdateThreadSettings).not.toHaveBeenCalled();
+    });
+
+    it('still accepts both spellings of the settings it knows', async () => {
+      mockUpdateThreadSettings.mockResolvedValue({ id: 'thread-1', title: 'New name' });
+
+      const res = await request(app)
+        .patch('/api/threads/thread-1')
+        .send({ title: 'New name', maxWaves: 4, threadSystemPrompt: null });
+
+      expect(res.status).toBe(200);
+      expect(mockUpdateThreadSettings).toHaveBeenCalledTimes(1);
+    });
+
     it('returns 404 when thread is missing', async () => {
       mockUpdateThreadSettings.mockResolvedValue(null);
 
