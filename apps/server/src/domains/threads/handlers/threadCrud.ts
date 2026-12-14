@@ -67,10 +67,10 @@ const THREAD_UPDATE_KEYS = new Set([
   'dispatchMode',
 ]);
 
-// The dispatch limit was removed from threads; a body that still carries it
-// gets the required-field error without the field named, which is the shape
-// the route has always returned for it. Naming it would also name a setting a
-// client can no longer use.
+// The dispatch limit is not a thread setting. A body that carries it gets the
+// required-field error, which does not name it: a client that still sends the
+// field learns that the body names no setting, not a spelling hint for a
+// setting the server cannot store.
 const SILENTLY_IGNORED_UPDATE_KEYS = new Set(['max_agent_dispatches', 'maxAgentDispatches']);
 
 function rejectUnknownUpdateKeys(body: Record<string, unknown>): void {
