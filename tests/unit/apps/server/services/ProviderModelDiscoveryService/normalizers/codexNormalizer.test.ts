@@ -68,7 +68,7 @@ describe('discoverCodexModels', () => {
 
     expect(ids).toContain('gpt-6.1-sol');
     expect(ids).toContain('gpt-6-astra');
-    // Only codex-latest is gone for everyone (#228); the rest still work with an API key.
+    // Only codex-latest is unavailable to every caller; the rest work with an API key.
     expect(ids).toContain('gpt-5.5');
     expect(ids).toContain('gpt-5.4');
     expect(ids).toContain('gpt-5.4-mini');
