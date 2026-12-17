@@ -39,14 +39,6 @@ const FOLDER_PLACEMENT_KEYS = ['container_id', 'containerId'] as const;
 const SORT_ORDER_KEYS = ['sort_order', 'sortOrder'] as const;
 
 /**
- * Threads are not placed in the folder tree: a thread is scoped by
- * `project_id` (a project container id, or null for a flat thread) and
- * ordered by `sort_order` within that list. A body that still carries a
- * folder placement is refused up front so the caller learns the field that
- * replaced it. A new thread always starts at the top of its list, so a create
- * refuses a sort order too.
- */
-/**
  * The body keys a PATCH /api/threads/:id may carry, in both spellings. The
  * thread tool refuses unknown keys (see threadUpdate.ts); the API refuses the
  * same ones here, so a typo like `max_wave` is a 400 instead of a quiet no-op.
@@ -67,16 +59,8 @@ const THREAD_UPDATE_KEYS = new Set([
   'dispatchMode',
 ]);
 
-// The dispatch limit is not a thread setting. A body that carries it gets the
-// required-field error, which does not name it: a client that still sends the
-// field learns that the body names no setting, not a spelling hint for a
-// setting the server cannot store.
-const SILENTLY_IGNORED_UPDATE_KEYS = new Set(['max_agent_dispatches', 'maxAgentDispatches']);
-
 function rejectUnknownUpdateKeys(body: Record<string, unknown>): void {
-  const unknown = Object.keys(body).filter(
-    (key) => !THREAD_UPDATE_KEYS.has(key) && !SILENTLY_IGNORED_UPDATE_KEYS.has(key)
-  );
+  const unknown = Object.keys(body).filter((key) => !THREAD_UPDATE_KEYS.has(key));
   if (unknown.length === 0) return;
   throw new AppError(
     `unknown field(s): ${unknown.join(', ')}`,
@@ -85,6 +69,14 @@ function rejectUnknownUpdateKeys(body: Record<string, unknown>): void {
   );
 }
 
+/**
+ * Threads are not placed in the folder tree: a thread is scoped by
+ * `project_id` (a project container id, or null for a flat thread) and
+ * ordered by `sort_order` within that list. A body that still carries a
+ * folder placement is refused up front so the caller learns the field that
+ * replaced it. A new thread always starts at the top of its list, so a create
+ * refuses a sort order too.
+ */
 function rejectPlacementFields(body: Record<string, unknown>, op: 'create' | 'update'): void {
   const keys =
     op === 'create' ? [...FOLDER_PLACEMENT_KEYS, ...SORT_ORDER_KEYS] : FOLDER_PLACEMENT_KEYS;
